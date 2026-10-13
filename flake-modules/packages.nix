@@ -36,6 +36,7 @@ in
       memory-recall = (pkgsFor system).memory-recall;
       token-tools = (pkgsFor system).token-tools;
       rootly-cli = (pkgsFor system).rootly-cli;
+      aquaero-ctl = (pkgsFor system).aquaero-ctl;
       vr-foveation-bench = (pkgsFor system).vr-foveation-bench;
       # Disabled while unused (see enablePrepopulatedContainerdStore in
       # ami-images.nix and hetzner-images.nix); uncomment to build it again.
