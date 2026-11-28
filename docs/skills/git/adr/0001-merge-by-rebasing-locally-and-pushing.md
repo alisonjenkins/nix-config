@@ -1,6 +1,6 @@
 # 0001. Merge by rebasing locally and pushing, not with GitHub's rebase
 
-- Status: Accepted
+- Status: Accepted; fallback order superseded by [0003](0003-fall-back-to-merge-commits.md)
 - Date: 2026-11-26
 
 ## Context

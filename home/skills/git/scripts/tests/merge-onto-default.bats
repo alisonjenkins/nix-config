@@ -279,7 +279,7 @@ HOOK
   [[ "$output" != *"signatures intact"* ]]
 }
 
-@test "a protected branch (rejected direct push) reports the gh pr merge fallback plainly" {
+@test "a protected branch (rejected direct push) reports the merge-commit fallback plainly" {
   feature_branch_with_commit "one"
 
   # Simulate branch protection blocking direct pushes to main by
@@ -303,8 +303,9 @@ HOOK
   # what this script says, so assert on this script's own added text
   # specifically, not on git's boilerplate.
   [[ "$output" == *"likely branch protection requires merging via a pull request"* ]]
-  [[ "$output" == *"gh pr merge"* ]]
-  [[ "$output" == *"will be unsigned"* ]]
+  [[ "$output" == *"gh pr merge <number> --merge"* ]]
+  [[ "$output" != *"--rebase' will"* ]]
+  [[ "$output" == *"Never --rebase (lands unsigned) or --squash"* ]]
 }
 
 @test "refuses to merge while a fixup! commit is ahead of main" {

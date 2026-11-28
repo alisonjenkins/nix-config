@@ -2195,11 +2195,34 @@
         }
       ]
     },
+    "git/scripts/land-stack.sh": {
+      "hash": "6ebaf1aa2ab151368ea3d33203383fa1dcfda52cbbaec91127f5545c829bfe0c",
+      "killed": 81,
+      "mutants": 83,
+      "ran_at": "2026-11-28T14:21:41Z",
+      "status": "tested",
+      "survivors": [
+        {
+          "line": 188,
+          "line_hash": "3764867cb297",
+          "occurrence": 0,
+          "op": "return1-to-return0",
+          "text": "check_runs=\"$(gh api \"repos/{owner}/{repo}/commits/$1/check-runs\" --jq .total_count)\" || return 1"
+        },
+        {
+          "line": 189,
+          "line_hash": "468980c2d796",
+          "occurrence": 0,
+          "op": "return1-to-return0",
+          "text": "statuses=\"$(gh api \"repos/{owner}/{repo}/commits/$1/status\" --jq .total_count)\" || return 1"
+        }
+      ]
+    },
     "git/scripts/lib/default-branch.sh": {
-      "hash": "a79109c863133a1221433baa208412c0a6bd0ab792f51b68701c0a0efa1144d0",
+      "hash": "e17872f97c3c5e7a5b6bcd41028273e2b575d9f1a96eef8d89d348ff34a4fddd",
       "killed": 0,
       "mutants": 3,
-      "ran_at": "2026-11-26T15:06:53Z",
+      "ran_at": "2026-11-28T17:40:18Z",
       "status": "tested",
       "survivors": [
         {
@@ -2234,10 +2257,10 @@
       "survivors": []
     },
     "git/scripts/merge-onto-default.sh": {
-      "hash": "5b3dae69fd29611d6f5af15e3bc75c818a98c3cc0a63abc4656a4578d7b39562",
+      "hash": "0fe167b03f927e08bea1292a680e7878d3b2f2d6e2835cdf1a472c8714820f50",
       "killed": 36,
       "mutants": 44,
-      "ran_at": "2026-11-26T15:06:53Z",
+      "ran_at": "2026-11-28T17:40:18Z",
       "status": "tested",
       "survivors": [
         {
@@ -2295,6 +2318,57 @@
           "occurrence": 0,
           "op": "or-to-and",
           "text": "echo \"warning: HEAD moved during the wait (now $(git rev-parse --short HEAD) on $(git symbolic-ref --short -q HEAD || echo 'detached HEAD')); pushing the gated $local_head_sha regardless\" >&2"
+        }
+      ]
+    },
+    "git/scripts/merge-train.sh": {
+      "hash": "fc353aff180d03d6e7afe11b0bde3a0e1f8f7ad4b5a1b42f26e4bc5c30cf25f1",
+      "killed": 72,
+      "mutants": 78,
+      "ran_at": "2026-11-28T17:40:18Z",
+      "status": "tested",
+      "survivors": [
+        {
+          "line": 26,
+          "line_hash": "1432e8c9e232",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "worktree=\"${QUEUE_WORKTREE:-$(git rev-parse --show-toplevel 2>/dev/null || true)}\""
+        },
+        {
+          "line": 54,
+          "line_hash": "afc967ac41f9",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "if [[ -z \"$worktree\" ]] || ! cd \"$worktree\" 2>/dev/null; then"
+        },
+        {
+          "line": 142,
+          "line_hash": "8726056e1c41",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "remote_head=\"$(git rev-parse --verify -q \"refs/remotes/$remote/$branch\" 2>/dev/null || true)\""
+        },
+        {
+          "line": 255,
+          "line_hash": "19bed89f4a62",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "git merge --abort 2>/dev/null || true"
+        },
+        {
+          "line": 385,
+          "line_hash": "f274722f1ab6",
+          "occurrence": 0,
+          "op": "n-to-z",
+          "text": "if [[ -n \"$push_err\" ]]; then"
+        },
+        {
+          "line": 389,
+          "line_hash": "9242fbbd26f0",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "gh pr comment \"$train_pr_num\" --body \"error: $msg\" || true"
         }
       ]
     },
