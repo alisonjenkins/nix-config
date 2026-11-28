@@ -21,9 +21,9 @@ metadata:
   `scripts/check-no-fixups.sh` must be green before any merge route.
 - **Merging PRs and branches:** rebase locally onto the default branch and
   push it as a fast-forward (`scripts/merge-onto-default.sh`), which keeps
-  the signatures. Only if that push is rejected, `gh pr merge --rebase`;
-  if rebase merges are also off, `gh pr merge --merge`. Never
-  `gh pr merge --squash` (decision git/0001).
+  the signatures. Only if that push is rejected, fall back to
+  `gh pr merge --merge`, which keeps the source commits signed. Never
+  `gh pr merge --rebase` or `--squash` (decisions git/0001, git/0003).
 - **Sign every commit.** Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`,
   and never work around a failing signature by disabling it — fix the
   signing setup instead.

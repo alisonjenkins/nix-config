@@ -53,9 +53,9 @@ non-obvious flags.
 - The guard is `scripts/check-no-fixups.sh [range]` (default
   `origin/<default>..HEAD`; exits 1 and names each offender).
   `scripts/merge-onto-default.sh` runs it before touching anything, so the
-  preferred merge route cannot land a fixup. **`gh pr merge --rebase` /
-  `--merge` and the GitHub UI have no such gate** — run the script yourself
-  immediately before either fallback, and never merge with it red.
+  preferred merge route cannot land a fixup. **`gh pr merge --merge` and the
+  GitHub UI have no such gate** — run the script yourself immediately before
+  the fallback, and never merge with it red.
 - A fix for something that predates this PR (a pre-existing bug noticed in
   passing): a normal commit — it's not part of this PR's history to keep
   legible.
@@ -81,13 +81,10 @@ non-obvious flags.
   CI wait is often minutes — run in the background or with a raised
   timeout.
 - If it's rejected (branch protection requires a PR — the script says
-  so plainly), fall back to `gh pr merge --rebase`, or `--merge` if
-  rebase merges are disabled. **Never** `--squash`. Ask the user first
-  if signed history on the default branch matters for this repo:
-  `--rebase` lands the commits unsigned regardless of the source commits
-  (GitHub limitation); `--merge` keeps them signed but adds a merge
-  commit. See [commit-messages.md](commit-messages.md)'s "Preserving
-  signatures".
+  so plainly), fall back to `gh pr merge --merge` with the user's OK: it
+  keeps the source commits signed under a merge commit signed by GitHub.
+  **Never** `--rebase` (lands unsigned) or `--squash`. See
+  [commit-messages.md](commit-messages.md)'s "Preserving signatures".
 
 ## Reviewing and receiving review
 

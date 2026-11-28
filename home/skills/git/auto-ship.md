@@ -2,10 +2,10 @@
 
 End-to-end automation for "commit this, open a PR, get it reviewed, and merge
 it once it's clean" without asking at each step. Every parent-skill rule still
-applies — atomic commits, never squash, rebase-merge preferred — chained
-without pausing between stages. Ask before starting only if it is unclear the
-user wants this unattended; once started, stop only for something a human must
-decide, never for a status update.
+applies — atomic commits, never squash, local rebase and fast-forward push
+preferred — chained without pausing between stages. Ask before starting only
+if it is unclear the user wants this unattended; once started, stop only for
+something a human must decide, never for a status update.
 
 ## 1. Commit atomically
 
@@ -111,10 +111,9 @@ All of these, not just checks green (`pr-status.sh` reports all of them):
 Once satisfied: `scripts/merge-onto-default.sh` — rebases locally, gates on
 the PR's checks itself, and pushes straight to the default branch,
 signatures intact (see [pr-workflow.md](pr-workflow.md)'s Merging section).
-Only fall back to `gh pr merge --rebase`/`--merge` (never `--squash`) if it's
-rejected because the repo requires merging via a pull request — `--rebase`
-lands unsigned regardless of the source commits and `--merge` adds a merge
-commit, so ask the user first if that matters for this repo.
+Only fall back to `gh pr merge --merge` (never `--rebase` or `--squash`),
+with the user's OK, if it's rejected because the repo requires merging via a
+pull request.
 
 ## Stopping conditions
 
