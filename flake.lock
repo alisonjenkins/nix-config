@@ -1363,22 +1363,6 @@
         "type": "github"
       }
     },
-    "nixpkgs_stable_darwin": {
-      "locked": {
-        "lastModified": 1782904953,
-        "narHash": "sha256-ESJ4VgytmAt+98YLM8466luln4HyEZ9Q36b9+Bb4P5w=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "0921fdb3e13e40fe25fbc52b89661a9d6d32ac68",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "ref": "nixpkgs-25.11-darwin",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nixpkgs_unstable": {
       "locked": {
         "lastModified": 1795546490,
@@ -1641,7 +1625,6 @@
         "nixpkgs_old": "nixpkgs_old",
         "nixpkgs_rea_pin": "nixpkgs_rea_pin",
         "nixpkgs_stable": "nixpkgs_stable",
-        "nixpkgs_stable_darwin": "nixpkgs_stable_darwin",
         "nixpkgs_unstable": "nixpkgs_unstable",
         "nixvirt": "nixvirt",
         "noctalia": "noctalia",
