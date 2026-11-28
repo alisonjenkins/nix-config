@@ -21,6 +21,7 @@ history.
 | # | Decision | Status |
 |---|---|---|
 | [0001](git/adr/0001-merge-by-rebasing-locally-and-pushing.md) | Merge by rebasing locally and pushing, not with GitHub's rebase | Accepted |
+| [0002](git/adr/0002-land-stacks-by-pushing-each-base.md) | Land a stack by pushing the trunk, then each layer's base | Accepted |
 
 ## nix
 
