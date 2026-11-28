@@ -1,0 +1,495 @@
+#!/usr/bin/env bash
+# A batching merge queue ("merge train") for a user-owned GitHub repository.
+#
+# Picks every ready PR, merges them into one train branch, has CI test the
+# train once through a train PR, then fast-forwards the default branch to the
+# tested train head. No PR commit is rewritten, so commit signatures survive;
+# train merge commits follow local commit.gpgsign configuration.
+#
+# Usage: merge-train.sh [--dry-run]
+set -euo pipefail
+
+usage() {
+  echo "usage: $0 [--dry-run]" >&2
+}
+
+dry_run=false
+if [[ "${1:-}" == "--dry-run" && $# -eq 1 ]]; then
+  dry_run=true
+elif [[ $# -ne 0 ]]; then
+  usage
+  exit 2
+fi
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+worktree="${QUEUE_WORKTREE:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
+remote="${QUEUE_REMOTE:-origin}"
+base="${QUEUE_BASE:-main}"
+batch_max="${QUEUE_BATCH_MAX:-8}"
+allowed_repos="${QUEUE_ALLOWED_REPOS:-}"
+required_checks="${QUEUE_REQUIRED_CHECKS:-}"
+train_branch="${QUEUE_TRAIN_BRANCH:-queue/train}"
+poll_interval="${QUEUE_POLL_INTERVAL:-30}"
+checks_register_timeout="${QUEUE_CHECKS_REGISTER_TIMEOUT:-600}"
+ci_timeout="${QUEUE_CI_TIMEOUT:-10800}"
+max_rebuilds="${QUEUE_MAX_REBUILDS:-3}"
+
+readonly required_owner="alisonjenkins"
+readonly ready_label="queue:ready"
+readonly hold_label="queue:hold"
+readonly conflict_label="queue:conflict"
+readonly failed_label="queue:failed"
+
+log() {
+  printf '%s merge-train: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
+}
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
+
+# 1. Work-safety guards
+if [[ -z "$worktree" ]] || ! cd "$worktree" 2>/dev/null; then
+  die "QUEUE_WORKTREE is not a valid directory: ${worktree:-<empty>}"
+fi
+
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  die "not inside a git repository: $worktree"
+fi
+
+if ! git remote get-url "$remote" >/dev/null 2>&1; then
+  die "no '$remote' remote configured in $worktree"
+fi
+
+# The run checks out detached trains, so it needs a checkout of its own.
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  die "$worktree has uncommitted changes; the merge train needs a dedicated clean checkout"
+fi
+
+if [[ -z "$allowed_repos" ]]; then
+  die "QUEUE_ALLOWED_REPOS is empty; refusing to run"
+fi
+
+repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+owner="$(gh repo view --json owner --jq .owner.login)"
+
+if [[ "$owner" != "$required_owner" ]]; then
+  die "repository owner '$owner' is not '$required_owner'; refusing to run"
+fi
+
+repo_allowed=false
+for allowed in $allowed_repos; do
+  if [[ "$allowed" == "$repo" ]]; then
+    repo_allowed=true
+    break
+  fi
+done
+if ! $repo_allowed; then
+  die "repository '$repo' is not in QUEUE_ALLOWED_REPOS ($allowed_repos); refusing to run"
+fi
+
+lock_file="$(git rev-parse --git-common-dir)/merge-train.lock"
+exec {lock_fd}>"$lock_file"
+if ! flock --nonblock "$lock_fd"; then
+  log "another run holds the lock; exiting"
+  exit 0
+fi
+
+# Print "ok", "pending", "failing" or "none" for the checks on a commit.
+checks_state() {
+  local sha="$1"
+  if [[ -z "$required_checks" ]]; then
+    # shellcheck disable=SC2016 # jq variables, not shell ones
+    gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" \
+      --jq '
+        .check_runs as $runs
+        | if ($runs | length) == 0 then "none"
+          elif any($runs[]; .status != "completed") then "pending"
+          elif all($runs[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") then "ok"
+          else "failing" end'
+  else
+    local req_json
+    local -a req=()
+    read -ra req <<<"$required_checks"
+    req_json="$(jq -n '$ARGS.positional' --args "${req[@]}")"
+    # shellcheck disable=SC2016 # jq variables, not shell ones
+    gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -r --argjson req "$req_json" '
+      .check_runs as $runs
+      | if ($runs | length) == 0 then "none"
+        else
+          ($runs | map(select(.name as $n | ($req | index($n) != null)))) as $rel
+          | if ($rel | length) == 0 then "pending"
+            elif any($req[]; . as $r | ([ $rel[] | select(.name == $r) ] | length) == 0) then "pending"
+            elif any($rel[]; .status != "completed") then "pending"
+            elif all($rel[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") then "ok"
+            else "failing" end
+        end'
+  fi
+}
+
+declare -A pr_title=()
+declare -A pr_branch=()
+declare -A pr_head=()
+
+eligible() {
+  local number="$1"
+  local branch="${pr_branch[$number]}"
+  local head="${pr_head[$number]}"
+  local remote_head state
+
+  remote_head="$(git rev-parse --verify -q "refs/remotes/$remote/$branch" 2>/dev/null || true)"
+  if [[ "$remote_head" != "$head" ]]; then
+    log "PR #$number: $remote/$branch ($remote_head) != headRefOid ($head); skipping"
+    return 1
+  fi
+
+  state="$(checks_state "$head")"
+  if [[ "$state" != "ok" ]]; then
+    log "PR #$number: checks state is '$state' on $head; skipping"
+    return 1
+  fi
+
+  if ! "$script_dir/check-no-fixups.sh" "$remote/$base..$head" >/dev/null 2>&1; then
+    log "PR #$number: contains fixup/squash/amend commits; skipping"
+    return 1
+  fi
+
+  if [[ "$(git config --get commit.gpgsign || echo false)" == "true" ]]; then
+    if ! "$script_dir/verify-signed.sh" "$remote/$base..$head" >/dev/null 2>&1; then
+      log "PR #$number: contains unsigned commits; skipping"
+      return 1
+    fi
+  fi
+
+  return 0
+}
+
+# 2. Pick candidates
+git fetch --quiet --prune "$remote"
+
+raw_prs="$(gh pr list --base "$base" --state open --label "$ready_label" --limit 100 \
+  --json number,title,headRefName,headRefOid,isDraft,labels,isCrossRepository,author)"
+
+# shellcheck disable=SC2016 # jq expressions
+candidate_rows="$(jq -r \
+  --arg owner "$required_owner" \
+  --arg hold "$hold_label" \
+  --arg conflict "$conflict_label" \
+  --arg failed "$failed_label" '
+  sort_by(.number)
+  | .[]
+  | select(.isDraft | not)
+  | select(.isCrossRepository | not)
+  | select(
+      .author.login == $owner
+      or (.author.is_bot == true)
+      or (.author.login | endswith("[bot]"))
+      or (.author.login | startswith("app/"))
+    )
+  | [.labels[]?.name] as $names
+  | select(($names | index($hold)) == null
+      and ($names | index($conflict)) == null
+      and ($names | index($failed)) == null)
+  | [.number, .headRefName, .headRefOid, (.title | gsub("[\t\r\n]+"; " "))]
+  | @tsv
+' <<<"$raw_prs")"
+
+declare -a pending=()
+while IFS=$'\t' read -r num branch head title; do
+  [[ -z "$num" ]] && continue
+  pr_branch["$num"]="$branch"
+  pr_head["$num"]="$head"
+  pr_title["$num"]="$title"
+  if eligible "$num"; then
+    pending+=("$num")
+  fi
+done <<<"$candidate_rows"
+
+if ((${#pending[@]} == 0)); then
+  log "nothing to land"
+  exit 0
+fi
+
+if $dry_run; then
+  local_cap="$batch_max"
+  if ((${#pending[@]} < local_cap)); then
+    local_cap="${#pending[@]}"
+  fi
+  dry_members=("${pending[@]:0:local_cap}")
+  log "dry-run: first train would include PRs: ${dry_members[*]}"
+  exit 0
+fi
+
+remove_from_pending() {
+  local drop="$1"
+  local -a next=()
+  local item
+  for item in "${pending[@]}"; do
+    if [[ "$item" != "$drop" ]]; then
+      next+=("$item")
+    fi
+  done
+  pending=("${next[@]}")
+}
+
+train_base=""
+train_head=""
+declare -a built_members=()
+declare -a conflicted_members=()
+
+# 3. Build a train
+build_train() {
+  local -a requested=("$@")
+  built_members=()
+  conflicted_members=()
+  train_base="$(git rev-parse "refs/remotes/$remote/$base")"
+  git checkout --quiet --detach "refs/remotes/$remote/$base"
+
+  local num head title
+  for num in "${requested[@]}"; do
+    head="${pr_head[$num]}"
+    title="${pr_title[$num]}"
+    if ! git merge --quiet --no-ff --no-edit -m "Merge PR #$num: $title" "$head" 2>/dev/null; then
+      git merge --abort 2>/dev/null || true
+      log "PR #$num: merge conflict; labelling $conflict_label"
+      gh pr edit "$num" --add-label "$conflict_label"
+      gh pr comment "$num" --body "The merge train could not merge this PR with the PRs ahead of it (conflict). Rebase it onto \`$base\` and remove the \`$conflict_label\` label to queue it again."
+      conflicted_members+=("$num")
+    else
+      built_members+=("$num")
+    fi
+  done
+  train_head="$(git rev-parse HEAD)"
+}
+
+format_hash_list() {
+  local out="" num
+  for num in "$@"; do
+    if [[ -z "$out" ]]; then
+      out="#$num"
+    else
+      out="$out, #$num"
+    fi
+  done
+  printf '%s' "$out"
+}
+
+format_space_hash_list() {
+  local out="" num
+  for num in "$@"; do
+    if [[ -z "$out" ]]; then
+      out="#$num"
+    else
+      out="$out #$num"
+    fi
+  done
+  printf '%s' "$out"
+}
+
+format_train_body() {
+  local num
+  for num in "$@"; do
+    printf -- '- #%s: %s\n' "$num" "${pr_title[$num]}"
+  done
+}
+
+wait_for_train_checks() {
+  local sha="$1"
+  local start_sec=$SECONDS
+  local reg_deadline=$((start_sec + checks_register_timeout))
+  local ci_deadline=$((start_sec + ci_timeout))
+  local state
+
+  while :; do
+    state="$(checks_state "$sha")"
+    case "$state" in
+      ok)
+        echo "ok"
+        return 0
+        ;;
+      failing)
+        echo "failing"
+        return 0
+        ;;
+      none)
+        if ((SECONDS >= reg_deadline)); then
+          die "no checks registered on the train ($sha) within ${checks_register_timeout}s"
+        fi
+        ;;
+      pending)
+        if ((SECONDS >= ci_deadline)); then
+          die "timed out waiting for checks on the train ($sha) after ${ci_timeout}s"
+        fi
+        ;;
+    esac
+    sleep "$poll_interval"
+  done
+}
+
+# 4. Test the train once (with flaky retry)
+train_pr_num=""
+train_pr_url=""
+declare -A joined=()
+
+test_train() {
+  local hash_list title body
+  hash_list="$(format_hash_list "${built_members[@]}")"
+  title="Merge train: $hash_list"
+  body="$(format_train_body "${built_members[@]}")"
+
+  git push --quiet --force "$remote" "HEAD:refs/heads/$train_branch"
+
+  train_pr_num="$(gh pr list --head "$train_branch" --base "$base" --state open --json number --jq '.[0].number // empty')"
+  if [[ -z "$train_pr_num" ]]; then
+    gh pr create --base "$base" --head "$train_branch" --title "$title" --body "$body" >/dev/null
+    train_pr_num="$(gh pr view "$train_branch" --json number --jq .number)"
+  else
+    gh pr edit "$train_pr_num" --title "$title" --body "$body"
+  fi
+  train_pr_url="$(gh pr view "$train_pr_num" --json url --jq .url)"
+
+  local num
+  for num in "${built_members[@]}"; do
+    [[ -n "${joined[$num]:-}" ]] && continue
+    joined["$num"]=1
+    gh pr comment "$num" --body "In merge train #$train_pr_num with $hash_list. CI: $train_pr_url"
+  done
+
+  local result
+  result="$(wait_for_train_checks "$train_head")"
+  if [[ "$result" == "failing" ]]; then
+    log "train #$train_pr_num failed on first attempt ($train_head); rerunning failed workflows once"
+    local run_id
+    while IFS= read -r run_id; do
+      [[ -z "$run_id" ]] && continue
+      log "rerunning failed workflow run $run_id"
+      gh run rerun "$run_id" --failed
+    done < <(gh run list --commit "$train_head" --json databaseId,conclusion --jq '.[] | select(.conclusion=="failure") | .databaseId')
+    result="$(wait_for_train_checks "$train_head")"
+  fi
+
+  train_test_result="$result"
+}
+
+# 5. Green: land
+land_train() {
+  local push_err=""
+  if ! push_err="$(git push --quiet "$remote" "$train_head:refs/heads/$base" 2>&1)"; then
+    local space_list msg
+    space_list="$(format_space_hash_list "${built_members[@]}")"
+    msg="direct push to $base was rejected — likely branch protection requires a pull request
+  fallback, only with the user's OK (decision git/0003): gh pr merge <n> --merge for each PR in train order: $space_list
+  never --rebase (lands unsigned) or --squash"
+    if [[ -n "$push_err" ]]; then
+      echo "$push_err" >&2
+    fi
+    echo "error: $msg" >&2
+    gh pr comment "$train_pr_num" --body "error: $msg" || true
+    exit 1
+  fi
+
+  local remote_line remote_sha
+  remote_line="$(git ls-remote "$remote" "refs/heads/$base")"
+  remote_sha="${remote_line%%[[:space:]]*}"
+  if [[ "$remote_sha" != "$train_head" ]]; then
+    die "push exited 0 but $base is not $train_head (got ${remote_sha:-<empty>})"
+  fi
+
+  local short_sha num branch child left
+  short_sha="$(git rev-parse --short "$train_head")"
+  for num in "${built_members[@]}"; do
+    branch="${pr_branch[$num]}"
+    # main already holds the PR, so a failed clean-up step must not stop the run.
+    gh pr comment "$num" --body "Merged in train #$train_pr_num at \`$short_sha\`." ||
+      log "PR #$num: could not post the landed comment"
+    gh pr edit "$num" --remove-label "$ready_label" ||
+      log "PR #$num: could not remove $ready_label"
+
+    while IFS= read -r child; do
+      [[ -z "$child" ]] && continue
+      log "PR #$child: retargeting base from $branch to $base"
+      gh pr edit "$child" --base "$base" ||
+        log "PR #$child: could not retarget to $base"
+    done < <(gh pr list --base "$branch" --state open --json number --jq '.[].number')
+
+    left="$(gh pr list --base "$branch" --state open --json number --jq '[.[].number] | join(" ")')"
+    if [[ -n "$left" ]]; then
+      log "PR #$num: keeping branch $branch (still base of open PRs: $left)"
+    else
+      git push --quiet "$remote" --delete "$branch" ||
+        log "PR #$num: could not delete $remote/$branch (already gone?)"
+    fi
+  done
+
+  git push --quiet "$remote" --delete "$train_branch" ||
+    log "could not delete $remote/$train_branch"
+
+  for num in "${built_members[@]}"; do
+    remove_from_pending "$num"
+  done
+}
+
+# 6. Main train loop (with red split and base-moved rebuild)
+cap="$batch_max"
+while ((${#pending[@]} > 0)); do
+  size="$cap"
+  if ((${#pending[@]} < size)); then
+    size="${#pending[@]}"
+  fi
+  members=("${pending[@]:0:size}")
+
+  rebuilds=0
+  while :; do
+    build_train "${members[@]}"
+    if ((${#conflicted_members[@]} > 0)); then
+      for c_num in "${conflicted_members[@]}"; do
+        remove_from_pending "$c_num"
+      done
+    fi
+    members=("${built_members[@]}")
+
+    if ((${#members[@]} == 0)); then
+      break
+    fi
+
+    train_test_result=""
+    test_train
+
+    if [[ "$train_test_result" == "ok" ]]; then
+      git fetch --quiet "$remote"
+      current_base="$(git rev-parse "refs/remotes/$remote/$base")"
+      if [[ "$current_base" != "$train_base" ]]; then
+        rebuilds=$((rebuilds + 1))
+        if ((rebuilds > max_rebuilds)); then
+          die "$base moved during CI more than QUEUE_MAX_REBUILDS ($max_rebuilds) times"
+        fi
+        log "$base moved from $train_base to $current_base; rebuilding train (rebuild $rebuilds/$max_rebuilds)"
+        continue
+      fi
+
+      # Keep a halved cap after a green half lands: the culprit is still queued.
+      land_train
+      break
+    else
+      if ((${#members[@]} == 1)); then
+        bad_num="${members[0]}"
+        log "PR #$bad_num: failed CI alone in train #$train_pr_num; labelling $failed_label"
+        gh pr edit "$bad_num" --add-label "$failed_label"
+        gh pr comment "$bad_num" --body "Failed CI alone in merge train #$train_pr_num: $train_pr_url. Fix it and remove the \`$failed_label\` label to queue it again."
+        remove_from_pending "$bad_num"
+        cap="$batch_max"
+      else
+        cap=$(( ${#members[@]} / 2 ))
+        if ((cap < 1)); then
+          cap=1
+        fi
+        log "train red; halving to $cap"
+      fi
+      break
+    fi
+  done
+done
+
+exit 0

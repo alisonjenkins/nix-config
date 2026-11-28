@@ -1,0 +1,740 @@
+#!/usr/bin/env bats
+
+load 'sandbox-path-helpers'
+
+setup() {
+  script_dir="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
+  script="$script_dir/../merge-train.sh"
+  stage_fakes_and_export_path "$script_dir"
+
+  export MT_FIX="$BATS_TEST_TMPDIR/mt-fix"
+  mkdir -p "$MT_FIX"
+  echo '[]' >"$MT_FIX/prs.json"
+  : >"$MT_FIX/calls.log"
+
+  export MT_ORIGIN="$BATS_TEST_TMPDIR/origin.git"
+  git init -q --bare "$MT_ORIGIN"
+
+  export MT_REPO="$BATS_TEST_TMPDIR/repo"
+  git clone -q "$MT_ORIGIN" "$MT_REPO"
+  cd "$MT_REPO"
+  git config user.email "test@example.com"
+  git config user.name "Test User"
+  git config commit.gpgsign false
+
+  echo "initial" >base.txt
+  git add base.txt
+  git commit -q -m "initial commit"
+  git branch -M main
+  git push -q -u origin main
+  git remote set-head origin main
+
+  mt_fake="$BATS_TEST_TMPDIR/mt-fake"
+  mkdir -p "$mt_fake"
+  cat >"$mt_fake/gh" <<EOF
+#!$(command -v bash)
+set -euo pipefail
+
+printf 'gh %s\n' "\$*" >>"\$MT_FIX/calls.log"
+
+apply_jq() {
+  local json="\$1" expr="\$2"
+  if [[ -n "\$expr" ]]; then
+    jq -r "\$expr" <<<"\$json"
+  else
+    printf '%s\n' "\$json"
+  fi
+}
+
+jq_expr=""
+args=("\$@")
+for ((i = 0; i < \${#args[@]}; i++)); do
+  if [[ "\${args[\$i]}" == "--jq" ]]; then
+    jq_expr="\${args[\$((i + 1))]:-}"
+  fi
+done
+
+cmd="\${1:-}"
+sub="\${2:-}"
+
+case "\$cmd:\$sub" in
+  repo:view)
+    owner="\$(cat "\$MT_FIX/owner" 2>/dev/null || echo "alisonjenkins")"
+    repo_name="\$(cat "\$MT_FIX/repo" 2>/dev/null || echo "\$owner/sandbox")"
+    json="\$(jq -n --arg nwo "\$repo_name" --arg login "\$owner" '{nameWithOwner: \$nwo, owner: {login: \$login}}')"
+    apply_jq "\$json" "\$jq_expr"
+    ;;
+
+  pr:list)
+    base_arg=""
+    head_arg=""
+    label_arg=""
+    for ((i = 2; i < \${#args[@]}; i++)); do
+      case "\${args[\$i]}" in
+        --base) base_arg="\${args[\$((i + 1))]:-}" ;;
+        --head) head_arg="\${args[\$((i + 1))]:-}" ;;
+        --label) label_arg="\${args[\$((i + 1))]:-}" ;;
+      esac
+    done
+    if [[ -n "\$head_arg" ]]; then
+      if [[ -f "\$MT_FIX/train-pr" ]]; then
+        tnum="\$(cat "\$MT_FIX/train-pr")"
+        json="\$(jq -n --argjson n "\$tnum" '[{number: \$n}]')"
+      else
+        json='[]'
+      fi
+      apply_jq "\$json" "\$jq_expr"
+    elif [[ -n "\$label_arg" ]]; then
+      json="\$(jq --arg b "\$base_arg" --arg l "\$label_arg" '
+        [ .[] | select((.baseRefName // "main") == \$b) | select([.labels[]?.name] | index(\$l) != null) ]
+      ' "\$MT_FIX/prs.json")"
+      apply_jq "\$json" "\$jq_expr"
+    else
+      json="\$(jq --arg b "\$base_arg" '[ .[] | select((.baseRefName // "main") == \$b) ]' "\$MT_FIX/prs.json")"
+      apply_jq "\$json" "\$jq_expr"
+    fi
+    ;;
+
+  pr:create)
+    echo "100" >"\$MT_FIX/train-pr"
+    echo "https://github.com/alisonjenkins/sandbox/pull/100"
+    ;;
+
+  pr:view)
+    target="\${3:-}"
+    if [[ "\$target" == "--json" || -z "\$target" ]]; then
+      tnum="\$(cat "\$MT_FIX/train-pr" 2>/dev/null || echo 100)"
+    elif [[ "\$target" =~ ^[0-9]+$ ]]; then
+      tnum="\$target"
+    else
+      tnum="\$(cat "\$MT_FIX/train-pr" 2>/dev/null || echo 100)"
+    fi
+    json="\$(jq -n --argjson n "\$tnum" --arg u "https://github.com/alisonjenkins/sandbox/pull/\$tnum" '{number: \$n, url: \$u}')"
+    apply_jq "\$json" "\$jq_expr"
+    ;;
+
+  pr:edit)
+    num="\${3:-}"
+    if [[ "\$num" =~ ^[0-9]+$ && -f "\$MT_FIX/prs.json" ]]; then
+      for ((i = 3; i < \${#args[@]}; i++)); do
+        case "\${args[\$i]}" in
+          --add-label)
+            lbl="\${args[\$((i + 1))]:-}"
+            tmp="\$(jq --argjson n "\$num" --arg l "\$lbl" '
+              map(if .number == \$n then .labels = ((.labels // []) + [{name: \$l}]) else . end)
+            ' "\$MT_FIX/prs.json")"
+            printf '%s\n' "\$tmp" >"\$MT_FIX/prs.json"
+            ;;
+          --remove-label)
+            lbl="\${args[\$((i + 1))]:-}"
+            tmp="\$(jq --argjson n "\$num" --arg l "\$lbl" '
+              map(if .number == \$n then .labels = [(.labels // [])[] | select(.name != \$l)] else . end)
+            ' "\$MT_FIX/prs.json")"
+            printf '%s\n' "\$tmp" >"\$MT_FIX/prs.json"
+            ;;
+          --base)
+            new_base="\${args[\$((i + 1))]:-}"
+            if [[ ! -f "\$MT_FIX/retarget-noop" ]]; then
+              tmp="\$(jq --argjson n "\$num" --arg b "\$new_base" '
+                map(if .number == \$n then .baseRefName = \$b else . end)
+              ' "\$MT_FIX/prs.json")"
+              printf '%s\n' "\$tmp" >"\$MT_FIX/prs.json"
+            fi
+            ;;
+        esac
+      done
+    fi
+    ;;
+
+  pr:comment)
+    # Mimics GitHub's "delete head branch on merge" setting.
+    if [[ -f "\$MT_FIX/auto-delete-branches" && "\${5:-}" == "Merged in train"* ]]; then
+      gone="\$(jq -r --argjson n "\$3" '.[] | select(.number == \$n) | .headRefName' "\$MT_FIX/prs.json")"
+      git -C "\$MT_ORIGIN" update-ref -d "refs/heads/\$gone"
+    fi
+    ;;
+
+  api:*)
+    endpoint="\${2:-}"
+    sha="\${endpoint#*commits/}"
+    sha="\${sha%/check-runs*}"
+
+    train_sha="\$(git -C "\$MT_ORIGIN" rev-parse --verify -q refs/heads/queue/train 2>/dev/null || true)"
+    is_train=false
+    if [[ -n "\$train_sha" && "\$sha" == "\$train_sha" ]]; then
+      is_train=true
+    fi
+
+    if \$is_train && [[ -f "\$MT_FIX/move-main-once" ]]; then
+      rm -f "\$MT_FIX/move-main-once"
+      side="\$BATS_TEST_TMPDIR/side-clone"
+      rm -rf "\$side"
+      git clone -q -b main "\$MT_ORIGIN" "\$side"
+      git -C "\$side" config user.email "side@example.com"
+      git -C "\$side" config user.name "Side User"
+      git -C "\$side" config commit.gpgsign false
+      echo "moved-main" >"\$side/moved-main.txt"
+      git -C "\$side" add moved-main.txt
+      git -C "\$side" commit -q -m "advance main during CI"
+      git -C "\$side" push -q origin main
+    fi
+
+    if [[ -f "\$MT_FIX/no-checks" ]] || ( \$is_train && [[ -f "\$MT_FIX/train-no-checks" ]] ); then
+      json='{"total_count": 0, "check_runs": []}'
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    fi
+
+    if [[ -f "\$MT_FIX/pending-forever" ]] || ( \$is_train && [[ -f "\$MT_FIX/train-pending-forever" ]] ); then
+      json='{"total_count": 1, "check_runs": [{"name": "ci", "status": "in_progress", "conclusion": null}]}'
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    fi
+
+    tree_files="\$(git -C "\$MT_ORIGIN" ls-tree -r --name-only "\$sha" 2>/dev/null || git -C "\$MT_REPO" ls-tree -r --name-only "\$sha" 2>/dev/null || true)"
+    conclusion="success"
+
+    if [[ -f "\$MT_FIX/bad-files" ]]; then
+      while IFS= read -r bf; do
+        [[ -z "\$bf" ]] && continue
+        if grep -qxF "\$bf" <<<"\$tree_files"; then
+          conclusion="failure"
+          break
+        fi
+      done <"\$MT_FIX/bad-files"
+    fi
+
+    if [[ "\$conclusion" == "success" && -f "\$MT_FIX/bad-pairs" ]]; then
+      while IFS=' ' read -r f1 f2; do
+        [[ -z "\$f1" || -z "\$f2" ]] && continue
+        if grep -qxF "\$f1" <<<"\$tree_files" && grep -qxF "\$f2" <<<"\$tree_files"; then
+          conclusion="failure"
+          break
+        fi
+      done <"\$MT_FIX/bad-pairs"
+    fi
+
+    json="\$(jq -n --arg c "\$conclusion" '{"total_count": 1, "check_runs": [{"name": "ci", "status": "completed", "conclusion": \$c}]}')"
+    apply_jq "\$json" "\$jq_expr"
+    ;;
+
+  run:list)
+    json='[{"databaseId": 555, "conclusion": "failure"}]'
+    apply_jq "\$json" "\$jq_expr"
+    ;;
+
+  run:rerun)
+    ;;
+
+  *)
+    echo "mt-fake gh: unknown args: \$*" >&2
+    exit 2
+    ;;
+esac
+EOF
+  chmod +x "$mt_fake/gh"
+  export PATH="$mt_fake:$PATH"
+
+  export QUEUE_WORKTREE="$MT_REPO"
+  export QUEUE_REMOTE="origin"
+  export QUEUE_BASE="main"
+  export QUEUE_BATCH_MAX=8
+  export QUEUE_ALLOWED_REPOS="alisonjenkins/sandbox"
+  export QUEUE_POLL_INTERVAL=0
+  export QUEUE_CHECKS_REGISTER_TIMEOUT=0
+  export QUEUE_CI_TIMEOUT=0
+  export QUEUE_MAX_REBUILDS=3
+}
+
+make_pr() {
+  local num="$1" branch="$2" file="$3"
+  local content="${4:-content-$num}"
+  local author="${5:-alisonjenkins}"
+  local is_draft="${6:-false}"
+  local is_cross="${7:-false}"
+  local extra_label="${8:-}"
+  local base_branch="${9:-main}"
+
+  git -C "$MT_REPO" checkout -q -B "$branch" "origin/$base_branch"
+  printf '%s\n' "$content" >"$MT_REPO/$file"
+  git -C "$MT_REPO" add "$file"
+  git -C "$MT_REPO" commit -q -m "PR $num: add $file"
+  git -C "$MT_REPO" push -q -u origin "$branch"
+  local head_oid
+  head_oid="$(git -C "$MT_REPO" rev-parse HEAD)"
+  git -C "$MT_REPO" checkout -q main
+
+  local tmp
+  tmp="$(jq \
+    --argjson num "$num" \
+    --arg title "PR $num" \
+    --arg branch "$branch" \
+    --arg oid "$head_oid" \
+    --arg author "$author" \
+    --argjson draft "$is_draft" \
+    --argjson cross "$is_cross" \
+    --arg extra "$extra_label" \
+    --arg base "$base_branch" '
+    . + [{
+      number: $num,
+      title: $title,
+      headRefName: $branch,
+      headRefOid: $oid,
+      baseRefName: $base,
+      isDraft: $draft,
+      isCrossRepository: $cross,
+      author: {login: $author, is_bot: ($author | endswith("[bot]"))},
+      labels: ([{name: "queue:ready"}] + (if $extra != "" then [{name: $extra}] else [] end))
+    }]
+  ' "$MT_FIX/prs.json")"
+  printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
+}
+
+origin_sha() {
+  local ref="$1"
+  local out
+  out="$(git -C "$MT_ORIGIN" rev-parse --verify -q "$ref" 2>/dev/null || true)"
+  printf '%s' "$out"
+}
+
+@test "1. usage: extra arg prints usage and exits 2" {
+  run bash "$script" --bogus
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"usage:"* ]]
+}
+
+@test "2. empty QUEUE_ALLOWED_REPOS exits 1 without mutating origin or calling pr edit/comment" {
+  make_pr 1 feat-1 a.txt
+  before="$(origin_sha refs/heads/main)"
+  export QUEUE_ALLOWED_REPOS=""
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"error: QUEUE_ALLOWED_REPOS is empty; refusing to run"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
+
+@test "3. repo not in allowlist exits 1 and mutates nothing" {
+  make_pr 1 feat-1 a.txt
+  before="$(origin_sha refs/heads/main)"
+  export QUEUE_ALLOWED_REPOS="alisonjenkins/other-repo"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"error:"* ]]
+  [[ "$output" == *"alisonjenkins/sandbox"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
+
+@test "4. owner not alisonjenkins exits 1 and mutates nothing" {
+  make_pr 1 feat-1 a.txt
+  before="$(origin_sha refs/heads/main)"
+  echo "someoneelse" >"$MT_FIX/owner"
+  echo "someoneelse/sandbox" >"$MT_FIX/repo"
+  export QUEUE_ALLOWED_REPOS="someoneelse/sandbox"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"error:"* ]]
+  [[ "$output" == *"someoneelse"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
+
+@test "5. lock held exits 0 and mutates nothing" {
+  make_pr 1 feat-1 a.txt
+  before="$(origin_sha refs/heads/main)"
+  lock_path="$(git -C "$MT_REPO" rev-parse --git-common-dir)/merge-train.lock"
+
+  (
+    exec {fd}>"$lock_path"
+    flock "$fd"
+    run bash "$script"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"another run holds the lock; exiting"* ]]
+  )
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
+
+@test "6. no queued PRs logs nothing to land and leaves main unchanged" {
+  before="$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"nothing to land"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "7. three green PRs land in one train as merge commits and branches are cleaned up" {
+  make_pr 1 feat-1 f1.txt
+  make_pr 2 feat-2 f2.txt
+  make_pr 3 feat-3 f3.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+
+  # main's tip is a merge commit (has 2 parents)
+  parents="$(git -C "$MT_ORIGIN" rev-list --parents -n 1 "$main_tip")"
+  [ "$(wc -w <<<"$parents")" -eq 3 ]
+
+  # only one train PR created
+  [ "$(grep -c '^gh pr create ' "$MT_FIX/calls.log")" -eq 1 ]
+
+  for n in 1 2 3; do
+    grep -q "^gh pr comment $n --body Merged in train #100" "$MT_FIX/calls.log"
+    grep -q "^gh pr edit $n --remove-label queue:ready" "$MT_FIX/calls.log"
+  done
+
+  [ -z "$(origin_sha refs/heads/feat-1)" ]
+  [ -z "$(origin_sha refs/heads/feat-2)" ]
+  [ -z "$(origin_sha refs/heads/feat-3)" ]
+  [ -z "$(origin_sha refs/heads/queue/train)" ]
+}
+
+@test "8. PRs with queue:hold, queue:conflict, or queue:failed labels are excluded" {
+  make_pr 1 feat-hold f1.txt "c1" "alisonjenkins" false false "queue:hold"
+  make_pr 2 feat-conflict f2.txt "c2" "alisonjenkins" false false "queue:conflict"
+  make_pr 3 feat-failed f3.txt "c3" "alisonjenkins" false false "queue:failed"
+  make_pr 4 feat-ok f4.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
+  sha4="$(jq -r '.[] | select(.number==4) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha4" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+}
+
+@test "9. draft, cross-repo, and non-owner non-bot PRs skipped; renovate[bot] PR included" {
+  make_pr 1 feat-draft f1.txt "c1" "alisonjenkins" true false
+  make_pr 2 feat-cross f2.txt "c2" "alisonjenkins" false true
+  make_pr 3 feat-stranger f3.txt "c3" "mallory" false false
+  make_pr 4 feat-renovate f4.txt "c4" "renovate[bot]" false false
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
+  sha4="$(jq -r '.[] | select(.number==4) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha4" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+}
+
+@test "10. PR whose own checks are failing is not picked" {
+  echo "bad-own.txt" >"$MT_FIX/bad-files"
+  make_pr 1 feat-bad bad-own.txt
+  make_pr 2 feat-good good.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+}
+
+@test "11. PR with a fixup! commit is not picked while others land" {
+  make_pr 1 feat-fixup f1.txt
+  git -C "$MT_REPO" checkout -q feat-fixup
+  git -C "$MT_REPO" commit -q --allow-empty --fixup=HEAD
+  git -C "$MT_REPO" push -q origin feat-fixup
+  fixup_oid="$(git -C "$MT_REPO" rev-parse HEAD)"
+  git -C "$MT_REPO" checkout -q main
+  tmp="$(jq --arg oid "$fixup_oid" 'map(if .number == 1 then .headRefOid = $oid else . end)' "$MT_FIX/prs.json")"
+  printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
+
+  make_pr 2 feat-clean f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$fixup_oid" "$main_tip"
+}
+
+@test "12. unsigned PR when commit.gpgsign=true is not picked" {
+  make_pr 1 feat-unsigned f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+
+  git -C "$MT_REPO" config commit.gpgsign true
+  git -C "$MT_REPO" config gpg.format ssh
+  ssh-keygen -t ed25519 -N "" -f "$BATS_TEST_TMPDIR/key" -q
+  git -C "$MT_REPO" config user.signingkey "$BATS_TEST_TMPDIR/key"
+  git -C "$MT_REPO" config gpg.ssh.program ssh-keygen
+
+  make_pr 2 feat-signed f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+}
+
+@test "13. conflicting second PR is labelled queue:conflict with a comment and first PR lands" {
+  make_pr 1 feat-1 shared.txt "line-from-1"
+  make_pr 2 feat-2 shared.txt "line-from-2"
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+
+  grep -q '^gh pr edit 2 --add-label queue:conflict$' "$MT_FIX/calls.log"
+  grep -q '^gh pr comment 2 --body The merge train could not merge this PR with the PRs ahead of it (conflict).' "$MT_FIX/calls.log"
+}
+
+@test "14. split: incompatible pair causes bisect, good PRs land, culprit gets queue:failed" {
+  make_pr 1 feat-1 a.txt
+  make_pr 2 feat-2 b.txt
+  make_pr 3 feat-3 c.txt
+  make_pr 4 feat-4 d.txt
+  echo "a.txt c.txt" >"$MT_FIX/bad-pairs"
+
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
+  sha4="$(jq -r '.[] | select(.number==4) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"train red; halving to 2"* ]]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha4" "$main_tip"
+
+  grep -q '^gh pr edit 3 --add-label queue:failed$' "$MT_FIX/calls.log"
+  grep -q '^gh pr comment 3 --body Failed CI alone in merge train #100' "$MT_FIX/calls.log"
+}
+
+@test "15. single bad PR among 4 with QUEUE_BATCH_MAX=4 is isolated and labelled queue:failed while others land" {
+  export QUEUE_BATCH_MAX=4
+  # base.txt is already in main, so any commit with bad3.txt fails when paired with base.txt in bad-pairs,
+  # wait: to pass its own check in eligible() and fail in the train, pair bad3.txt with f1.txt (from PR 1).
+  make_pr 1 feat-1 f1.txt
+  make_pr 2 feat-2 f2.txt
+  make_pr 3 feat-3 bad3.txt
+  make_pr 4 feat-4 f4.txt
+  echo "f1.txt bad3.txt" >"$MT_FIX/bad-pairs"
+
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
+  sha4="$(jq -r '.[] | select(.number==4) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha4" "$main_tip"
+
+  grep -q '^gh pr edit 3 --add-label queue:failed$' "$MT_FIX/calls.log"
+}
+
+@test "16. rerun on first failure: run rerun appears in calls.log before the split" {
+  make_pr 1 feat-1 a.txt
+  make_pr 2 feat-2 c.txt
+  echo "a.txt c.txt" >"$MT_FIX/bad-pairs"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  grep -q '^gh run rerun 555 --failed$' "$MT_FIX/calls.log"
+  [[ "$output" == *"train red; halving to 1"* ]]
+}
+
+@test "17. no checks register on train exits 1 without labelling any PR failed or changing main" {
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/train-no-checks"
+  before="$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"error: no checks registered on the train"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+}
+
+@test "18. main moves during CI triggers rebuild and lands on top of moved main" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  touch "$MT_FIX/move-main-once"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"rebuilding train (rebuild 1/3)"* ]]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  tree_files="$(git -C "$MT_ORIGIN" ls-tree -r --name-only "$main_tip")"
+  grep -qxF "moved-main.txt" <<<"$tree_files"
+  grep -qxF "f1.txt" <<<"$tree_files"
+
+  # The rebuilt train does not post a second "joined" comment.
+  [ "$(grep -c '^gh pr comment 1 --body In merge train' "$MT_FIX/calls.log")" -eq 1 ]
+}
+
+@test "19. protected main rejecting push exits 1 with gh pr merge --merge fallback and never --rebase warning" {
+  make_pr 1 feat-1 f1.txt
+  make_pr 2 feat-2 f2.txt
+
+  mkdir -p "$MT_ORIGIN/hooks"
+  cat >"$MT_ORIGIN/hooks/pre-receive" <<HOOK
+#!$(command -v bash)
+while read -r old new ref; do
+  if [[ "\$ref" == "refs/heads/main" ]]; then
+    echo "remote: protected branch" >&2
+    exit 1
+  fi
+done
+HOOK
+  chmod +x "$MT_ORIGIN/hooks/pre-receive"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"direct push to main was rejected"* ]]
+  [[ "$output" == *"gh pr merge"* ]]
+  [[ "$output" == *"--merge"* ]]
+  [[ "$output" == *"#1 #2"* ]]
+  [[ "$output" == *"never --rebase"* ]]
+  ! grep -q 'Merged in train' "$MT_FIX/calls.log"
+  grep -q '^gh pr comment 100 --body error: direct push to main was rejected' "$MT_FIX/calls.log"
+}
+
+@test "20. child PR based on a member branch is retargeted to main and member branch is kept when child remains" {
+  make_pr 1 feat-parent f1.txt
+  make_pr 2 feat-child f2.txt "child-content" "alisonjenkins" false false "" "feat-parent"
+  # Simulate child PR still remaining open on feat-parent after retarget attempt so branch is kept,
+  # OR wait: let's check both retarget call and branch keeping!
+  touch "$MT_FIX/retarget-noop"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  grep -q '^gh pr edit 2 --base main$' "$MT_FIX/calls.log"
+  [ -n "$(origin_sha refs/heads/feat-parent)" ]
+}
+
+@test "21. --dry-run exits 0 without pushing or calling pr edit/comment/create" {
+  make_pr 1 feat-1 f1.txt
+  before_main="$(origin_sha refs/heads/main)"
+  before_feat="$(origin_sha refs/heads/feat-1)"
+
+  run bash "$script" --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"dry-run:"* ]]
+
+  [ "$(origin_sha refs/heads/main)" = "$before_main" ]
+  [ "$(origin_sha refs/heads/feat-1)" = "$before_feat" ]
+  [ -z "$(origin_sha refs/heads/queue/train)" ]
+  ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
+
+@test "22. QUEUE_BATCH_MAX=2 with 3 green PRs runs two trains and lands all three" {
+  export QUEUE_BATCH_MAX=2
+  make_pr 1 feat-1 f1.txt
+  make_pr 2 feat-2 f2.txt
+  make_pr 3 feat-3 f3.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+
+  grep -q 'In merge train #100 with #1, #2\.' "$MT_FIX/calls.log"
+  grep -q 'In merge train #100 with #3\.' "$MT_FIX/calls.log"
+}
+
+@test "23. existing train PR is reused without calling pr create" {
+  echo "77" >"$MT_FIX/train-pr"
+  make_pr 1 feat-1 f1.txt
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  ! grep -q '^gh pr create ' "$MT_FIX/calls.log"
+  grep -q '^gh pr edit 77 --title Merge train: #1' "$MT_FIX/calls.log"
+  grep -q '^gh pr comment 1 --body Merged in train #77' "$MT_FIX/calls.log"
+}
+
+@test "24. uncommitted changes in the worktree exit 1 before any PR is touched" {
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+  echo "local edit" >>"$MT_REPO/base.txt"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"uncommitted changes"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -q '^gh pr ' "$MT_FIX/calls.log"
+}
+
+@test "25. a head branch GitHub already deleted does not stop the clean-up" {
+  make_pr 1 feat-1 f1.txt
+  make_pr 2 feat-2 f2.txt
+  touch "$MT_FIX/auto-delete-branches"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"could not delete origin/feat-1"* ]]
+  grep -q '^gh pr edit 2 --remove-label queue:ready' "$MT_FIX/calls.log"
+  [ -z "$(origin_sha refs/heads/queue/train)" ]
+}
+
+@test "26. QUEUE_REQUIRED_CHECKS waits for every named check" {
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+
+  QUEUE_REQUIRED_CHECKS="ci flake-check" run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"checks state is 'pending'"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  QUEUE_REQUIRED_CHECKS="ci" run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
