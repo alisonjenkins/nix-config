@@ -2,7 +2,10 @@
 let
   cfg = config.modules.mergeTrain;
 
-  script = ../../skills/git/scripts/merge-train.sh;
+  # Interpolate the directory, not the file: merge-train.sh calls
+  # check-no-fixups.sh, verify-signed.sh and lib/ from its own directory,
+  # so a store path holding only the script finds none of them.
+  script = "${../../skills/git/scripts}/merge-train.sh";
 
   runtimePath = lib.makeBinPath [
     pkgs.bash
