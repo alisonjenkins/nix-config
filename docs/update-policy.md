@@ -119,7 +119,11 @@ An update auto-merges only when all of these pass:
    CVSS alone says how bad a CVE would be, not how likely it is to be used,
    and NVD often takes weeks to score one; KEV and EPSS cover both gaps. If
    the KEV/EPSS data cannot be fetched, the run judges by CVSS alone and says
-   so at the top of its report. The report attributes each finding to the
+   so at the top of its report. vulnix's own NVD refresh can time out too
+   (10 seconds per feed); a failed vulnix run is tried again twice, 30 and
+   60 seconds apart, and if NVD still does not answer the job fails with an
+   error that says so, since a scan without current NVD data is no gate.
+   The report attributes each finding to the
    hosts that contain it, counts new, fixed and still-open findings per
    host, and lists the known-exploited CVEs already on the base. The
    `cve-comment` job posts it as one PR comment, edited on each push, from a
