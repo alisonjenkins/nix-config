@@ -97,7 +97,10 @@ in
         Unit.Description = "Merge train for ${r.repo}";
         Service = {
           Type = "oneshot";
-          WorkingDirectory = r.worktree;
+          # "-": a missing checkout is not a systemd error. The script then
+          # stops with "QUEUE_WORKTREE is not a valid directory: <path>",
+          # which names the path to clone, instead of status=200/CHDIR.
+          WorkingDirectory = "-${r.worktree}";
           Environment = [
             "PATH=${runtimePath}"
             "QUEUE_WORKTREE=${r.worktree}"
