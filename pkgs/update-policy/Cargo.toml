@@ -2,7 +2,7 @@
 name = "update-policy"
 version = "0.1.0"
 edition = "2021"
-description = "Deterministic checks for the update policy (docs/update-policy.md): trust tiers for every flake input and GitHub Action"
+description = "Deterministic checks for the update policy (docs/update-policy.md): trust tiers for every flake input and GitHub Action, and one nixpkgs release for every flake input"
 license = "MIT"
 publish = false
 

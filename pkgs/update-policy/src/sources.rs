@@ -2,6 +2,7 @@
 
 use crate::date::Date;
 use crate::pattern::Pattern;
+use crate::release::is_release;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -18,6 +19,8 @@ pub struct RawFile {
     pub sources: Vec<RawEntry>,
     #[serde(default)]
     pub exceptions: Vec<RawException>,
+    #[serde(default)]
+    pub release_exceptions: Vec<RawReleaseException>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -50,6 +53,26 @@ pub struct RawException {
     pub review_by: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RawReleaseException {
+    pub input: String,
+    pub release: String,
+    pub reason: String,
+    pub review_by: String,
+}
+
+/// A flake input allowed to follow a different release from nixpkgs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReleaseException {
+    /// The input's path from the root, as `update-policy check` prints it.
+    pub input: String,
+    /// The release it is allowed to stay on, `YY.MM`.
+    pub release: String,
+    pub reason: String,
+    pub review_by: Date,
+}
+
 #[derive(Debug, Clone)]
 pub struct Entry {
     pub pattern: Pattern,
@@ -69,6 +92,7 @@ pub struct Sources {
     pub tiers: BTreeMap<String, Tier>,
     entries: Vec<Entry>,
     exceptions: Vec<Entry>,
+    release_exceptions: Vec<ReleaseException>,
 }
 
 /// A problem in the sources file itself. Each names what to fix.
@@ -82,6 +106,10 @@ pub enum SourcesError {
     Duplicate { pattern: String },
     EmptyReason { pattern: String },
     BadDate { pattern: String, value: String },
+    DuplicateRelease { input: String },
+    BadRelease { input: String, value: String },
+    EmptyReleaseReason { input: String },
+    BadReleaseDate { input: String, value: String },
 }
 
 impl fmt::Display for SourcesError {
@@ -108,6 +136,21 @@ impl fmt::Display for SourcesError {
             SourcesError::BadDate { pattern, value } => write!(
                 f,
                 "exception `{pattern}` has review_by `{value}`, which is not a YYYY-MM-DD date"
+            ),
+            SourcesError::DuplicateRelease { input } => {
+                write!(f, "release exception for `{input}` is listed more than once; keep one entry")
+            }
+            SourcesError::BadRelease { input, value } => write!(
+                f,
+                "release exception for `{input}` has release `{value}`, which is not a YY.MM release such as 26.05"
+            ),
+            SourcesError::EmptyReleaseReason { input } => write!(
+                f,
+                "release exception for `{input}` has an empty `reason`; say why it may stay on another release"
+            ),
+            SourcesError::BadReleaseDate { input, value } => write!(
+                f,
+                "release exception for `{input}` has review_by `{value}`, which is not a YYYY-MM-DD date"
             ),
         }
     }
@@ -183,8 +226,32 @@ impl Sources {
             }
         }
 
+        let mut release_exceptions = Vec::new();
+        let mut seen_release = std::collections::BTreeSet::new();
+        for x in &raw.release_exceptions {
+            let input = || x.input.clone();
+            if !seen_release.insert(x.input.clone()) {
+                errors.push(SourcesError::DuplicateRelease { input: input() });
+            }
+            if !is_release(&x.release) {
+                errors.push(SourcesError::BadRelease { input: input(), value: x.release.clone() });
+            }
+            if x.reason.trim().is_empty() {
+                errors.push(SourcesError::EmptyReleaseReason { input: input() });
+            }
+            match Date::parse(&x.review_by) {
+                Some(review_by) => release_exceptions.push(ReleaseException {
+                    input: input(),
+                    release: x.release.clone(),
+                    reason: x.reason.clone(),
+                    review_by,
+                }),
+                None => errors.push(SourcesError::BadReleaseDate { input: input(), value: x.review_by.clone() }),
+            }
+        }
+
         if errors.is_empty() {
-            Ok(Sources { tiers: raw.tiers, entries, exceptions })
+            Ok(Sources { tiers: raw.tiers, entries, exceptions, release_exceptions })
         } else {
             Err(errors)
         }
@@ -199,6 +266,10 @@ impl Sources {
 
     pub fn exceptions(&self) -> &[Entry] {
         &self.exceptions
+    }
+
+    pub fn release_exceptions(&self) -> &[ReleaseException] {
+        &self.release_exceptions
     }
 }
 
@@ -286,6 +357,76 @@ mod tests {
         let errs = Sources::parse(&file(r#"{"match": "github:a/b", "tier": "core", "teir": "x"}"#, ""))
             .unwrap_err();
         assert!(matches!(&errs[0], SourcesError::Json(m) if m.contains("teir")));
+    }
+
+    fn with_release_exceptions(list: &str) -> String {
+        format!(r#"{{"schema": 1, {TIERS}, "sources": [], "release_exceptions": [{list}]}}"#)
+    }
+
+    #[test]
+    fn release_exceptions_parse() {
+        let s = Sources::parse(&with_release_exceptions(
+            r#"{"input": "nixpkgs_old", "release": "24.11", "reason": "old libvirt", "review_by": "2026-12-28"}"#,
+        ))
+        .unwrap();
+        assert_eq!(
+            s.release_exceptions(),
+            &[ReleaseException {
+                input: "nixpkgs_old".into(),
+                release: "24.11".into(),
+                reason: "old libvirt".into(),
+                review_by: Date::parse("2026-12-28").unwrap(),
+            }]
+        );
+        assert!(Sources::parse(&file("", ""))
+            .unwrap()
+            .release_exceptions()
+            .is_empty());
+    }
+
+    #[test]
+    fn release_exception_problems_are_all_reported() {
+        let x = r#"{"input": "a", "release": "24.11", "reason": "r", "review_by": "2027-01-01"}"#;
+        let bad = r#"{"input": "b", "release": "24.1", "reason": " ", "review_by": "2027-13-01"}"#;
+        let errs = Sources::parse(&with_release_exceptions(&format!("{x},{x},{bad}"))).unwrap_err();
+        assert_eq!(
+            errs,
+            vec![
+                SourcesError::DuplicateRelease { input: "a".into() },
+                SourcesError::BadRelease {
+                    input: "b".into(),
+                    value: "24.1".into()
+                },
+                SourcesError::EmptyReleaseReason { input: "b".into() },
+                SourcesError::BadReleaseDate {
+                    input: "b".into(),
+                    value: "2027-13-01".into()
+                },
+            ]
+        );
+        let messages: Vec<String> = errs.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            messages[0],
+            "release exception for `a` is listed more than once; keep one entry"
+        );
+        assert_eq!(
+            messages[1],
+            "release exception for `b` has release `24.1`, which is not a YY.MM release such as 26.05"
+        );
+        assert_eq!(
+            messages[2],
+            "release exception for `b` has an empty `reason`; say why it may stay on another release"
+        );
+        assert_eq!(
+            messages[3],
+            "release exception for `b` has review_by `2027-13-01`, which is not a YYYY-MM-DD date"
+        );
+        let unknown = with_release_exceptions(
+            r#"{"input": "a", "release": "24.11", "reason": "r", "review_by": "2027-01-01", "x": 1}"#,
+        );
+        assert!(
+            matches!(&Sources::parse(&unknown).unwrap_err()[0], SourcesError::Json(m) if m.contains("`x`"))
+        );
     }
 
     #[test]

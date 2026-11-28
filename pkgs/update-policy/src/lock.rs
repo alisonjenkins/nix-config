@@ -33,6 +33,8 @@ pub struct LockedInput {
     pub key: Option<String>,
     /// The original reference, for messages.
     pub original: String,
+    /// The branch or tag in the original reference (`ref`), if any.
+    pub reference: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +156,7 @@ pub fn inputs(text: &str) -> Result<Vec<LockedInput>, Vec<LockError>> {
                 via: path,
                 key,
                 original: describe(original),
+                reference: s(original, "ref").map(str::to_string),
             }),
             Err(e) => errors.push(e),
         }
@@ -199,6 +202,8 @@ mod tests {
             ]
         );
         assert_eq!(got[2].original, "type=github owner=NixOS repo=nixpkgs ref=nixos-unstable");
+        assert_eq!(got[2].reference.as_deref(), Some("nixos-unstable"));
+        assert_eq!(got[4].reference, None);
     }
 
     #[test]
