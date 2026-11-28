@@ -21,6 +21,8 @@
     mosh = import ../modules/mosh;
     luks-controller-unlock = import ../modules/luks-controller-unlock.nix;
     luksPCR15 = import ../modules/luksPCR15;
+    netboot-node = import ../modules/netboot-node;
+    netboot-server = import ../modules/netboot-server;
     niks3-cache-push = import ../modules/niks3-cache-push;
     nohang = import ../modules/nohang;
     llama-cpp = import ../modules/llama-cpp;
