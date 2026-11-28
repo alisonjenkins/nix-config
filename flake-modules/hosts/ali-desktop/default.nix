@@ -108,7 +108,7 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d ];
+          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d self.homeModules.merge-train ];
 
           programs.rea.enable = true;
           modules.printing3d.enable = true;
@@ -117,6 +117,16 @@ in {
           # Design: specs/007-local-observability-stack.
           modules.observabilityStack.enable = true;
           modules.overseer.enable = true;
+
+          # Batches PRs labelled queue:ready into one tested train and
+          # fast-forwards main to it (decision git/0004). Its checkout is a
+          # clone used by nothing else, never ~/git/personal/nix-config.
+          # flake-check and cve-scan are the PR gates of docs/update-policy.md.
+          modules.mergeTrain.repos.nix-config = {
+            repo = "alisonjenkins/nix-config";
+            worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
+            requiredChecks = [ "flake-check" "cve-scan" ];
+          };
 
           # Trial: injects matching memories and skill sections and logs scores
           # (never prompts) to ~/.local/state/memory-recall/recall.jsonl; read it with
