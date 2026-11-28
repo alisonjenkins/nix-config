@@ -89,7 +89,7 @@ runs:
         # History: 98b4dfdf pinned max-jobs=1 after a global OOM on the old
         # 15 GiB / 16 vCPU node; that became 4 x 4. The node is now 44 vCPU /
         # ~149 GiB, and on 2026-11-28 it sat ~85% idle while jobs queued for
-        # 30-65 min and a kernel build ran `make -j4` for over an hour.
+        # 30-65 min and a kernel build ran make -j4 for over an hour.
         #
         # 6 x 8 = 48 compiler processes per runner, about one node's worth.
         # Builds run in the HOST nix-daemon, outside the runner pod's cgroup,
