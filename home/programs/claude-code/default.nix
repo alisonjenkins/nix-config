@@ -21,6 +21,36 @@ let
   hasFable = args.hasFable or true;
   topTierModel = if hasFable then "fable" else "opus";
 
+  # Work MCP server (work only): read via `args ... or` for the same reason as
+  # hasFable above. It's a remote HTTP-only MCP server, so something has to
+  # hold its bearer token. A Claude Code `http`-type entry would make Claude
+  # Code itself hold it, sitting statically in ~/.claude.json — reachable by
+  # any process running as this user. Instead `workMcpLauncher` below (a
+  # stdio `mcp-remote` bridge) fetches the PAT (and the server's URL — kept
+  # out of the Nix store the same way, since it names the internal service)
+  # at invocation time from whichever store `workMcpProvider` names, so
+  # neither value ever lives in a file Claude Code or anything else reads
+  # from disk, and never in the Nix store (world-readable, and this repo's
+  # CI pushes it to a binary cache). `workMcpProvider` is a one-line swap
+  # between stores: "onepassword" (default — the work 1Password account) or
+  # "keychain" (macOS Keychain).
+  #
+  # The onepassword provider's item/vault/field names would themselves leak
+  # the internal service's name into this public repo, so they never appear
+  # here as literal strings: `workMcpSecretsFile` names a sops-encrypted file
+  # (see home/programs/ssh/default.nix for the same pattern with work SSH
+  # keys) holding the actual `op://` refs, decrypted at activation into
+  # `~/.local/state/work-mcp/`. The launcher reads them from there at
+  # invocation time, so the refs live only in encrypted git history and the
+  # user's own disk, never in a Nix string.
+  workMcp = args.workMcp or false;
+  workMcpProvider = args.workMcpProvider or "onepassword";
+  workMcpSecretsFile = args.workMcpSecretsFile or null;
+  workMcpKeychainService = args.workMcpKeychainService or "work-mcp";
+  workMcpKeychainUrlService = args.workMcpKeychainUrlService or "work-mcp-url";
+  workMcpTokenRefPath = "${config.home.homeDirectory}/.local/state/work-mcp/token_ref";
+  workMcpUrlRefPath = "${config.home.homeDirectory}/.local/state/work-mcp/url_ref";
+
   # Consultant agents: read-only advisors the session escalates to when it hits
   # a countable trigger (third failed attempt, hard-to-reverse decision, …).
   # They are advisory by design — the expensive model decides, the sonnet main
@@ -221,6 +251,43 @@ let
     exec ${pkgs.master.github-mcp-server}/bin/github-mcp-server stdio
   '';
 
+  # Fetches the work MCP PAT and server URL at invocation time from whichever
+  # store `workMcpProvider` names, then bridges this stdio MCP connection to
+  # that remote HTTP endpoint via `mcp-remote` (npx), injecting the token as
+  # a header on that one subprocess only. Swapping provider is a one-line
+  # change (`workMcpProvider`) — both branches just set `token`/`url`.
+  workMcpLauncher = pkgs.writeShellScript "work-mcp-launcher" ''
+    set -euo pipefail
+    case "${workMcpProvider}" in
+      onepassword)
+        token=$(${pkgs._1password-cli}/bin/op read "$(cat "${workMcpTokenRefPath}")")
+        url=$(${pkgs._1password-cli}/bin/op read "$(cat "${workMcpUrlRefPath}")")
+        ;;
+      keychain)
+        token=$(/usr/bin/security find-generic-password \
+          -a "$USER" -s "${workMcpKeychainService}" -w)
+        url=$(/usr/bin/security find-generic-password \
+          -a "$USER" -s "${workMcpKeychainUrlService}" -w)
+        ;;
+      *)
+        echo "workMcpLauncher: unknown workMcpProvider '${workMcpProvider}'" >&2
+        exit 1
+        ;;
+    esac
+    # Pass the token via env, not argv: an argv value is visible to any local
+    # user via `ps aux` / `/proc/<pid>/cmdline`. The single-quoted arg below
+    # is the literal string `''${WORK_MCP_TOKEN}` (bash leaves it unexpanded
+    # inside single quotes) — mcp-remote expands `''${VAR}` in header values
+    # itself, from its own env, so the token never appears as a process
+    # argument anywhere. The URL is a plain argv value (not a secret in the
+    # same sense) but is still fetched at runtime rather than hardcoded here,
+    # since the Nix store is world-readable and this repo's CI pushes it to
+    # a binary cache — the internal hostname shouldn't sit in either.
+    exec env WORK_MCP_TOKEN="$token" ${pkgs.nodejs}/bin/npx -y mcp-remote \
+      "$url" \
+      --header 'Authorization:Bearer ''${WORK_MCP_TOKEN}'
+  '';
+
   obscuraMcpLauncher = pkgs.writeShellScript "obscura-mcp-launcher" ''
     dir="''${XDG_STATE_HOME:-$HOME/.local/state}/obscura"
     mkdir -p "$dir"
@@ -368,6 +435,22 @@ in
 {
   imports = [ inputs.claude-monitor.homeManagerModules.default ];
 
+  # Decrypts the onepassword provider's `op://` refs out of sops at
+  # activation time — see workMcpSecretsFile above for why they can't be Nix
+  # strings in this public repo.
+  sops.secrets = lib.mkIf (workMcp && workMcpProvider == "onepassword") {
+    "op_token_ref" = {
+      sopsFile = workMcpSecretsFile;
+      mode = "0600";
+      path = workMcpTokenRefPath;
+    };
+    "op_url_ref" = {
+      sopsFile = workMcpSecretsFile;
+      mode = "0600";
+      path = workMcpUrlRefPath;
+    };
+  };
+
   # Live dashboard of every Claude Code session in tmux (working / needs
   # permission / your turn). The module appends its `claude-monitor hook`
   # entries to programs.claude-code.settings.hooks alongside the ones below.
@@ -501,6 +584,7 @@ in
         nix-pull-build = "user-invocable-only";
         process-todo = "user-invocable-only";
         docs-audit = "user-invocable-only";
+        ci-audit = "user-invocable-only";
         # Skills synced from claude.ai (~/.claude/skills/synced). The docs only
         # offer syncClaudeAiSkills = false for the whole set; a prefixed key
         # here is undocumented but verified on 2.1.308 to take the skill out of
@@ -806,6 +890,12 @@ in
         command = "${cavememPkg}/bin/cavemem";
         args = [ "mcp" ];
       };
+    } // lib.optionalAttrs workMcp {
+      # See workMcpLauncher above: no secret lives in this store path,
+      # only logic that fetches one at invocation time.
+      workMcp = {
+        command = "${workMcpLauncher}";
+      };
     };
 
     # LSP servers shared with Neovim via lspmux — both editors connect to the
@@ -863,4 +953,5 @@ in
     run install -m 0644 "$claudeSettingsNew" "$claudeSettingsTarget"
     rm -f "$claudeSettingsOld" "$claudeSettingsNew"
   '';
+
 }

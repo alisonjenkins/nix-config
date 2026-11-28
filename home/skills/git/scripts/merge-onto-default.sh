@@ -162,7 +162,6 @@ fi
 
 echo "$push_output" >&2
 echo "error: direct push to $default_branch was rejected — likely branch protection requires merging via a pull request" >&2
-echo "  fall back: 'gh pr merge <number> --rebase' will still work, but the resulting commit(s) on" >&2
-echo "  $default_branch will be unsigned regardless of your local signing (see commit-messages.md)." >&2
-echo "  Ask before doing that if signed history on $default_branch matters for this repo." >&2
+echo "  fall back, with the user's OK: 'gh pr merge <number> --merge' keeps the commits signed under a" >&2
+echo "  merge commit (decision git/0003). Never --rebase (lands unsigned) or --squash." >&2
 exit 1

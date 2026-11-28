@@ -3,7 +3,7 @@ name: debugging
 description: >-
   Use when something is broken, crashing, throwing an error, failing intermittently, behaving differently in one environment than another, when a change you made (an env var, a config, a fix) had no effect, or when every check you run says it is fine but it plainly is not. Also for finding a root cause. Not for a platform-driven investigation (see observability) or a deploy/activation failure (see infra) — both apply this same method: reproduce, probe the layer closest to the fault, use a positive control, diff the working path against the failing one.
 metadata:
-  summary: "Use when something is broken, flaky, or differs between environments: reproduce, probe the closest layer, use a positive control."
+  summary: "Use when something is broken, crashing, failing, erroring, stopped working or a change had no effect: find the root cause; probe the closest layer."
 ---
 
 # Debugging
@@ -43,6 +43,13 @@ to trust.**
 - **Fix the problem, not the blame.** Whether the fault is yours, a library's
   or the user's is irrelevant until it is fixed, and deciding early narrows the
   search to the wrong place. Note it afterwards if it matters.
+- **Run the diagnostic yourself.** Don't ask the user to paste output you can
+  get by running the command — only ask when the check needs access you don't
+  have (their browser session, a device only they hold, a UI you can't drive).
+- **Report the full current state, not the delta.** Rechecking something that
+  changes over time (certs, alerts, VMs, open issues) — give the complete list
+  of what needs attention now, not just what changed since the last check. A
+  delta hides anything that was already broken.
 
 ## The habit that catches the most
 

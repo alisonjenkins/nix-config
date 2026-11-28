@@ -71,6 +71,7 @@ in {
       self.nixosModules.desktop-wm-plasma6
       self.nixosModules.audio-context-suspend
       self.nixosModules.tpm-resume-rebind
+      self.nixosModules.wifi-regdom-from-timezone
       self.nixosModules.audio-usb-reconnect-heal
       self.nixosModules.base
       self.nixosModules.camera-resume
@@ -107,7 +108,7 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d ];
+          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d self.homeModules.merge-train ];
 
           programs.rea.enable = true;
           modules.printing3d.enable = true;
@@ -116,6 +117,16 @@ in {
           # Design: specs/007-local-observability-stack.
           modules.observabilityStack.enable = true;
           modules.overseer.enable = true;
+
+          # Batches PRs labelled queue:ready into one tested train and
+          # fast-forwards main to it (decision git/0004). Its checkout is a
+          # clone used by nothing else, never ~/git/personal/nix-config.
+          # flake-check and cve-scan are the PR gates of docs/update-policy.md.
+          modules.mergeTrain.repos.nix-config = {
+            repo = "alisonjenkins/nix-config";
+            worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
+            requiredChecks = [ "flake-check" "cve-scan" ];
+          };
 
           # Trial: injects matching memories and skill sections and logs scores
           # (never prompts) to ~/.local/state/memory-recall/recall.jsonl; read it with
@@ -333,6 +344,10 @@ in {
           wantedBy = [ "graphical-session.target" ];
           wants = [ "obsbot-raw-camera-720p.service" ];
           after = [ "obsbot-raw-camera-720p.service" ];
+          # When the camera re-enumerates on USB, the bridge restarts with a
+          # new PipeWire node. pipewiresrc stays on the dead node without
+          # exiting, so Zoom shows a frozen frame. Restart with the bridge.
+          partOf = [ "obsbot-raw-camera-720p.service" ];
           # The bridge may come up after the feeder, so keep retrying it.
           startLimitIntervalSec = 0;
         };
@@ -354,12 +369,12 @@ in {
           };
         };
 
-        # Halve zram (base default 100%) — with a real 64G disk swap present,
-        # a smaller zram lets large compile working sets overflow to disk (which
-        # frees physical RAM) instead of compressing into RAM-resident zram and
-        # driving reclaim churn during builds.
-        zramSwap.memoryPercent = 50;
         modules.uresourced.enable = true;
+        # The Steam Frame's USB Wi-Fi dongle (rtw89_8852cu) joins the headset's
+        # hidden network. On the world regdomain (no AP on this wired desktop
+        # to learn the country from) every 5 GHz channel is passive-scan only
+        # and 6 GHz is off; pinning GB from the timezone opens them.
+        modules.wifiRegdomFromTimezone.enable = true;
         modules.base = {
           enable = true;
           enableImpermanence = true;
@@ -472,6 +487,8 @@ in {
 
         modules.vr = {
           enable = true;
+          frameControl.enable = true;
+          frameDongle.disablePowerSave = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -689,7 +706,6 @@ in {
           # kernelPackages = pkgs.linuxPackages_latest;
           # kernelPackages = pkgs.linuxPackages_lqx;
           # kernelPackages = pkgs.linuxPackages_xanmod;
-          # kernelPackages = pkgs.lqx_pin.linuxKernel.packages.linux_lqx;
           kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
 
           kernelParams = [
@@ -945,12 +961,6 @@ in {
           };
         };
 
-        nixpkgs = {
-          overlays = [
-            self.overlays.lqx-pin-packages
-          ];
-        };
-
         nix = {
           package = pkgs.nix;
           nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
@@ -962,6 +972,9 @@ in {
         # a hard kernel-enforced ceiling that guarantees headroom for PipeWire and games.
         systemd.services.lactd.serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f /run/lactd.sock";
         systemd.services.nix-daemon.serviceConfig.CPUQuota = "2880%";
+        # Past 40G of the 62G, builds are throttled and reclaimed into zswap
+        # instead of pushing the desktop and games out of RAM. Not a kill limit.
+        systemd.services.nix-daemon.serviceConfig.MemoryHigh = "40G";
 
         powerManagement = {
           cpuFreqGovernor = "performance";

@@ -6,15 +6,36 @@ let
   # IPs allowed to access the qBittorrent WebUI (used in both firewall
   # allowedServices and qBittorrent's AuthSubnetWhitelist)
   qbittorrentAllowedIPs = [
-    "192.168.1.187"
     "192.168.1.190"
-    "192.168.1.39"
-    "192.168.1.66"
-  ];
+  ]
+  # ali-framework-laptop, at both addresses while it moves.
+  ++ lib.unique (lib.filter (ip: ip != null)
+    (with self.lib.homeLan.hosts.ali-framework-laptop-wifi; [ ip plannedIp ]))
+  # ali-desktop, at both addresses while it moves.
+  ++ lib.unique (lib.filter (ip: ip != null)
+    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]))
+  # home-kvm-hypervisor-1, at both addresses while it moves.
+  ++ lib.unique (lib.filter (ip: ip != null)
+    (with self.lib.homeLan.hosts.home-kvm-hypervisor-1; [ ip plannedIp ]));
+  # LAN IPs of the home-cluster-1 k8s nodes. Pod traffic leaving the cluster
+  # is masqueraded to the IP of the node the pod runs on, so in-cluster
+  # clients (Prometheus, the Jellyseerr WAF) arrive from one of these.
+  # Both ip and plannedIp, so a node mid-move is allowed at either address.
+  k8sNodeIPs = lib.unique (lib.filter (ip: ip != null) (lib.concatMap
+    (name: with self.lib.homeLan.hosts.${name}; [ ip plannedIp ]) [
+    "home-k8s-master-1"
+    "home-k8s-server-1"
+  ]));
+  homeLan = self.lib.homeLan;
+  # This host's LAN addresses. Both ip and plannedIp while it moves, so it
+  # answers on the old and new address at once; the first stays the source.
+  lanAddresses = lib.unique (lib.filter (ip: ip != null)
+    (with homeLan.hosts.download-server-1; [ ip plannedIp ]));
+  # The host's own resolver. Also a kill-switch DNS exception below.
+  hostResolver = "9.9.9.9";
   # Sources allowed to scrape the Prometheus exporters: the LAN admin hosts
-  # plus the k8s cluster node (192.168.1.129), which is where the in-cluster
-  # Prometheus scrapes from (pod traffic is masqueraded to the node IP).
-  monitoringSources = qbittorrentAllowedIPs ++ [ "192.168.1.129" ];
+  # plus the k8s nodes, which is where the in-cluster Prometheus scrapes from.
+  monitoringSources = qbittorrentAllowedIPs ++ k8sNodeIPs;
 
   # Proton WireGuard server (CH#540). Must match the Endpoint in
   # secrets/vpn.yaml; the pinned route and the firewall allow-list below both
@@ -68,11 +89,13 @@ in {
       # Custom modules via flake outputs
       self.nixosModules.locale
       self.nixosModules.base
+      self.nixosModules.home-lan-hosts
       self.nixosModules.nohang
       self.nixosModules.servers
       self.nixosModules.proxy-vpn-gateway
       self.nixosModules.btfs-streaming
       self.nixosModules.storage-server
+      self.nixosModules.initrd-ssh
       self.nixosModules.download-server-1-hardware
       self.nixosModules.download-server-1-disko-config
 
@@ -90,6 +113,7 @@ in {
       # Host-specific configuration
       ({ config, inputs, lib, outputs, pkgs, ... }: {
         modules.nohang.enable = true;
+        modules.homeLanHosts.enable = true;
         modules.base = {
           enable = true;
           enableImpermanence = true;
@@ -98,6 +122,21 @@ in {
         # Server profile; see ADR 0057.
         modules.kernelTuning.profiles = [ "hardened-server" ];
         modules.locale.enable = true;
+        # Remote LUKS unlock on port 2222, on the LAN address from homeLan
+        # so it needs neither DHCP nor DNS. Only sshd runs in the initrd,
+        # and the NIC is flushed before stage 2, so the VPN kill switch
+        # still starts from an unconfigured interface.
+        modules.initrd-ssh = {
+          enable = true;
+          authorizedKeys = [ outputs.lib.sshKeys.primary ];
+          hostKeyComment = "download-server-1-initrd";
+          hostKeyPath = "/persistence/etc/secrets/initrd/ssh_host_ed25519_key";
+          network = {
+            matchConfig.MACAddress = homeLan.hosts.download-server-1.mac;
+            address = "${homeLan.hosts.download-server-1.ip}/${toString homeLan.prefixLength}";
+            inherit (homeLan) gateway;
+          };
+        };
         modules.storage-server.enable = true;
         modules.servers = {
           enable = true;
@@ -140,7 +179,9 @@ in {
         # because this box has 16 idle cores (cpu PSI ~0) but is memory-bound
         # (memory PSI was ~60% full-stall) — trade cheap CPU for effective RAM.
         # 200% + ~2.7:1 zstd ratio yields roughly 2-3x usable memory and keeps
-        # cold pages off the slow disk swap partition.
+        # cold pages off the slow disk swap partition. Kept over the base's
+        # zswap-for-disk-swap default: zswap's 20% pool would spill to that disk.
+        zramSwap.enable = true;
         zramSwap.memoryPercent = lib.mkForce 200;
 
         boot = {
@@ -352,6 +393,27 @@ in {
           # carries NFS straight to storage (off both the LAN br0 and the wg-quick
           # VPN default route). MTU 9000 must match every hop.
           networkmanager.ensureProfiles.profiles = {
+            # LAN uplink, static from homeLan. Replaces the imperative
+            # "Wired connection 1" profile (autoconnect-priority -999), which
+            # this one outranks.
+            lan = {
+              connection = {
+                id = "lan";
+                type = "ethernet";
+                autoconnect = true;
+              };
+              ethernet.mac-address = homeLan.hosts.download-server-1.mac;
+              ipv4 = {
+                method = "manual";
+                gateway = homeLan.gateway;
+                dns = "${hostResolver};";
+                ignore-auto-dns = true;
+              } // lib.listToAttrs (lib.imap1 (i: ip: {
+                name = "address${toString i}";
+                value = "${ip}/${toString homeLan.prefixLength}";
+              }) lanAddresses);
+              ipv6.method = "auto";
+            };
             storage-jumbo = {
               connection = {
                 id = "storage-jumbo";
@@ -1512,7 +1574,7 @@ EOF
           "L+ /media/tv - - - - /media/storage/media/TV"
         ];
 
-        # NFS mounts of the storage server (192.168.1.97), which exports a
+        # NFS mounts of the storage server, which exports a
         # mergerfs (FUSE) union from /media/storage/*.
         #
         # ─────────────────────────────────────────────────────────────────────
@@ -1571,7 +1633,7 @@ EOF
         #
         # Target 10.10.10.2 = storage's jumbo (MTU 9000, br-storage) IP, keeping
         # the bulk NFS traffic on the isolated fast path off the LAN br0. To fall
-        # back to the LAN, change this to 192.168.1.97 (the root export also
+        # back to the LAN, use the storage server's homeLan ip (the root export also
         # allows download-server-1.lan).
         #
         # async dropped (the old downloads-only knob): one mount can't be both
@@ -1677,6 +1739,21 @@ EOF
 
           nginx = {
             enable = true;
+            # nginx 1.30.7 fixes the HTTP/2 flaws CVE-2026-123007 and
+            # CVE-2026-123633; the pinned nixpkgs still has 1.30.6. The
+            # override switches itself off once nixpkgs catches up; drop it
+            # then (see pins/registry.json).
+            package =
+              if lib.versionAtLeast pkgs.nginxStable.version "1.30.7" then
+                pkgs.nginxStable
+              else
+                pkgs.nginxStable.overrideAttrs (_: rec {
+                  version = "1.30.7";
+                  src = pkgs.fetchurl {
+                    url = "https://nginx.org/download/nginx-${version}.tar.gz";
+                    hash = "sha256-JWW1yDcFDpWPcPsPc8SOK8pFQq00n9NW9G+wxyYQvG4=";
+                  };
+                });
             recommendedProxySettings = true;
             recommendedTlsSettings = true;
             recommendedOptimisation = true;
@@ -2127,21 +2204,11 @@ EOF
             allowedServices = [
               {
                 port = 443;
-                sources = [
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.39"
-                  "192.168.1.66"
-                ];
+                sources = qbittorrentAllowedIPs;
               }
               {
                 port = 6767;
-                sources = [
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.39"
-                  "192.168.1.66"
-                ];
+                sources = qbittorrentAllowedIPs;
               }
               {
                 port = 8080;
@@ -2149,49 +2216,23 @@ EOF
               }
               {
                 port = 8112;
-                sources = [
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.39"
-                  "192.168.1.66"
-                ];
+                sources = qbittorrentAllowedIPs;
               }
               {
                 port = 5055;
-                sources = [
-                  "192.168.1.129"
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.39"
-                  "192.168.1.66"
-                ];
+                sources = k8sNodeIPs ++ qbittorrentAllowedIPs;
               }
               {
                 port = 7878;
-                sources = [
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.66"
-                  "192.168.1.39"
-                ];
+                sources = qbittorrentAllowedIPs;
               }
               {
                 port = 8989;
-                sources = [
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.39"
-                  "192.168.1.66"
-                ];
+                sources = qbittorrentAllowedIPs;
               }
               {
                 port = 9696;
-                sources = [
-                  "192.168.1.187"
-                  "192.168.1.190"
-                  "192.168.1.39"
-                  "192.168.1.66"
-                ];
+                sources = qbittorrentAllowedIPs;
               }
               # Prometheus exporters (scraped by the k8s cluster + LAN admins)
               { port = 9100; sources = monitoringSources; }  # node exporter
@@ -2215,7 +2256,7 @@ EOF
             # CoreDNS in home-cluster-1 forwards `.` here.
             lanDns = {
               enable = true;
-              listenAddress = "192.168.1.132";
+              listenAddresses = lanAddresses;
               allowSubnets = [
                 "192.168.1.0/24"   # LAN clients
                 "10.42.0.0/16"     # home-cluster-1 pod CIDR (CoreDNS)
@@ -2227,7 +2268,7 @@ EOF
               dnsServers = [
                 "149.112.112.112"
                 "192.168.1.1"
-                "9.9.9.9"
+                hostResolver
               ];
 
               domains = {

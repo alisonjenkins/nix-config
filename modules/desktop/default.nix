@@ -38,17 +38,25 @@ let
   # nixos-unstable's mesa expression, built with the system package set. Every
   # GUI process dlopen()s the graphics package, so it must link the system's
   # glibc; pkgs.unstable.mesa links unstable's, which breaks once the two
-  # channels differ. mesa-libclc only exists in unstable, and libgbm must match
-  # the mesa version, so both come from there too.
+  # channels differ. mesa-libclc and venus-protocol only exist in unstable,
+  # and libgbm must match the mesa version, so they come from there too.
+  # venus-protocol is passed only when unstable has it: older unstable mesa
+  # neither takes nor needs it. wayland-protocols comes from unstable too:
+  # unstable mesa can require a newer one than the system set has, and it is
+  # only XML and headers read at build time, so nothing links against it.
   unstableNixpkgs = inputs.nixpkgs_unstable + "/pkgs";
+  venusProtocolPath = unstableNixpkgs + "/by-name/ve/venus-protocol/package.nix";
   mesaOnSystemLibc = callPackage:
     let
       mesa-libclc = callPackage (unstableNixpkgs + "/by-name/me/mesa-libclc/package.nix") { };
       libgbm = callPackage (unstableNixpkgs + "/development/libraries/mesa/gbm.nix") { };
+      wayland-protocols = callPackage (unstableNixpkgs + "/by-name/wa/wayland-protocols/package.nix") { };
     in
-    callPackage (unstableNixpkgs + "/development/libraries/mesa/default.nix") {
-      inherit mesa-libclc libgbm;
-    };
+    callPackage (unstableNixpkgs + "/development/libraries/mesa/default.nix") ({
+      inherit mesa-libclc libgbm wayland-protocols;
+    } // lib.optionalAttrs (builtins.pathExists venusProtocolPath) {
+      venus-protocol = callPackage venusProtocolPath { };
+    });
 
   # Launch-time Proton runner updater (see options.modules.desktop.gaming.protonRunners).
   protonRunnersActive = gcfg.enable && gcfg.protonRunners.enable;
@@ -1571,7 +1579,7 @@ in
         portaudio
         posting
         powertop
-        master.signal-desktop
+        unstable.signal-desktop
         shortwave
         suspendScripts
         television
@@ -1591,15 +1599,7 @@ in
         unstable.github-copilot-cli
         unstable.mission-center
         unstable.nvtopPackages.amd
-        # From master until unstable passes 1.18.30, which crashes on every
-        # prompt (anomalyco/opencode#48965). Back to unstable after that.
-        # Master's 2.2.5 node_modules outputHash is stale (hash mismatch);
-        # drop the override once master's package.nix carries the new one.
-        (master.opencode.overrideAttrs (prev: {
-          node_modules = prev.node_modules.overrideAttrs (_: {
-            outputHash = "sha256-prx9dX7kUvs/E3zopkaPk5LXh3xJAy5sZeum/W8L7cA=";
-          });
-        }))
+        unstable.opencode
         unstable.teamtype
         unzip
         # wallpapers # TODO: re-enable after wallpapers relocated from LFS

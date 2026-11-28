@@ -1,0 +1,567 @@
+{
+  "schema": 1,
+  "_doc": "Written by `update-policy bump` (pkgs/update-policy). When each upstream commit was first seen at the head of a flake input's branch; the update policy's cooldown is measured from this, not from commit dates, which can be set to anything. Do not edit by hand.",
+  "inputs": {
+    "ali-neovim": {
+      "source": "github:alisonjenkins/neovim-nix-flake",
+      "seen": [
+        {
+          "rev": "022ef42e3be8e6784ae086b4d9ba3c436f05b970",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "e1eb596123bb18acff3d7363cc49eb8f61f0d696",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "cbc557b1a565f7bad47cb5197cf364788867cf30",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "55e47f364e57c9bf0a69e6e8f62f7e7221c6c7d0",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "53aa907ec9b29b71c560653076dbd39fc1d09236",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "487364d51aea4c7f54572bbfa0a99bd2c484f251",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "claude-monitor": {
+      "source": "github:alisonjenkins/claude-monitor",
+      "seen": [
+        {
+          "rev": "2636dba06cfe509031fed6ceaf3932b13b305930",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "darwin": {
+      "source": "github:lnl7/nix-darwin@nix-darwin-26.05",
+      "seen": [
+        {
+          "rev": "d31953cf55f9027a56e9be938daf5db8c5655663",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "deploy-rs": {
+      "source": "github:serokell/deploy-rs",
+      "seen": [
+        {
+          "rev": "1cec0527bd09074bbee6d4461900ce5d58267217",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "disko": {
+      "source": "github:nix-community/disko",
+      "seen": [
+        {
+          "rev": "44761d4f745b95e037458a0e57133c5700c8e320",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "fenix": {
+      "source": "github:nix-community/fenix",
+      "seen": [
+        {
+          "rev": "012c1a71bd93921f320def3d0e586cc4dd332b65",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "ceca54d1de1c8d7c3b2ecd9fd8c3ff24ba057cee",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "c0e82cad53833b053f4e1ec2c596cb3b18f00cbf",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "150d4c13da6ad34adadb46a0314287d61a9d56f1",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "bd6a1aca2abf2c8d754447f7bd37624b69ba1b17",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "e1d61eced75126471e69a90f58502c138e50014a",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "flake-parts": {
+      "source": "github:hercules-ci/flake-parts",
+      "seen": [
+        {
+          "rev": "ea2630b7470978622c7689a1ff75d2b389175399",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "framework-inputmodule-rs-flake": {
+      "source": "github:alisonjenkins/framework-inputmodule-rs-flake",
+      "seen": [
+        {
+          "rev": "12ab00efbdcc9158b70daf2160edf09ef988234e",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "haumea": {
+      "source": "github:nix-community/haumea@v0.2.2",
+      "seen": [
+        {
+          "rev": "34dd58385092a23018748b50f9b23de6266dffc2",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "home-manager": {
+      "source": "github:nix-community/home-manager@release-26.05",
+      "seen": [
+        {
+          "rev": "6480d7d8533b88c78cc6dcda395ab89cd546e450",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "impermanence": {
+      "source": "github:nix-community/impermanence",
+      "seen": [
+        {
+          "rev": "fa627f4c8b8e92f58f58a73d99ee4e1304e64eb2",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "jovian-nixos": {
+      "source": "github:jovian-experiments/jovian-nixos",
+      "seen": [
+        {
+          "rev": "1069ce1dcac046b565cae5c0b2e5c5596a15c709",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "6ec148e9963a8f870c25e2b0057aafed1f662886",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "c9aecfa765338150c5bc8cc4f6578055327a9437",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "0bc47feabb2d7991537b7b3d589a4d579436808c",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "8ef2bb8e3f5111eb47942a6049c4c7002bd28d4d",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "lanzaboote": {
+      "source": "github:nix-community/lanzaboote@master",
+      "seen": [
+        {
+          "rev": "69c7f74b872aae4f360bdd0050106e0fddfed7aa",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "lsfg-vk-flake": {
+      "source": "github:pabloaul/lsfg-vk-flake@main",
+      "seen": [
+        {
+          "rev": "62aadfc844b2002abe47cbbc9dfd028033376248",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "luks-controller-unlock": {
+      "source": "github:alisonjenkins/luks-controller-unlock",
+      "seen": [
+        {
+          "rev": "2548c6eab7d3baf1401da973be61a781238472e6",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "niks3": {
+      "source": "github:mic92/niks3@v1.7.0",
+      "seen": [
+        {
+          "rev": "6c40621993fa46f186d512f3060872c005d307b2",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "niri": {
+      "source": "github:yalter/niri",
+      "seen": [
+        {
+          "rev": "02ee0585b9da359cb30aa2a13a6023a6e471cc23",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "2da4b28a0ab36a7dc8ad7ac317733acac2229598",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "6072f67d9fe0f1c1182f72cc5d4f2ca5f047bf9e",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "0e0d706c3bb7efec978ae4d16190a1c85755dbea",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "niri-virtual": {
+      "source": "github:alisonjenkins/niri@rebase-feat-virtual",
+      "seen": [
+        {
+          "rev": "5e659dcb4c1e1eb854345a4bd1110f643f76cf22",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "nix-flatpak": {
+      "source": "github:gmodena/nix-flatpak@latest",
+      "seen": [
+        {
+          "rev": "f1f045fc8b35ff59f88982c1752d3f3a42ca6a61",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "nix-index-database": {
+      "source": "github:nix-community/nix-index-database",
+      "seen": [
+        {
+          "rev": "905f3e6f1e78165e79457c0bbe7ec4b885a5fce1",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "nixgl": {
+      "source": "github:nix-community/nixgl",
+      "seen": [
+        {
+          "rev": "4306ae1d15adf3d386f1462b330d4f2648404711",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "nixos-apple-silicon": {
+      "source": "github:nix-community/nixos-apple-silicon",
+      "seen": [
+        {
+          "rev": "22142b67aff1bf0ada5c384974f05524f3980b14",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "193fc37ecc8793da8b6bb5dd6d16a1746c9c44ac",
+          "first_seen": "2026-11-26"
+        }
+      ]
+    },
+    "nixos-hardware": {
+      "source": "github:nixos/nixos-hardware@master",
+      "seen": [
+        {
+          "rev": "33475966110df258f52d05ec4d4cd6394637cbb9",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "ff49dbf39553717ac8e0f4d5085fa0ca10c1031f",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "97a30ee0974b815496bec7b136af6b945bd65aef",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "ec39df522f291a1da3bee80d3ff67d99c57a17b0",
+          "first_seen": "2026-11-27"
+        }
+      ]
+    },
+    "nixpkgs": {
+      "source": "github:nixos/nixpkgs@nixos-26.05",
+      "seen": [
+        {
+          "rev": "94c3211b0ee8ba969a3f12eb4aff8ba0f72971dd",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "0dc498bfe49baeb18b0f9891e800b53bb2603193",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "5b31ff946309736077f0c4ee23bb85d0a0a1c181",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "nixpkgs_master": {
+      "source": "github:nixos/nixpkgs",
+      "seen": [
+        {
+          "rev": "558287119d46d56834468583a76b0a34de7454f5",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "38d27836fdac5014b200bdc81a3413e07c1e31fe",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "350f2fb7f213c405e7406128606a1ed8fdea9b4b",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "ec365315271625126f33b2aae892c4c01bb4ba20",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "70c24b884b32fb58991f2f3d7c784c94b8ad19d0",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "d2615c04a6f14cf5f8760005829eb23bc28c6b2c",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "nixpkgs_old": {
+      "source": "github:nixos/nixpkgs@nixos-24.11",
+      "seen": [
+        {
+          "rev": "50ab793786d9de88ee30ec4e4c24fb4236fc2674",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "nixpkgs_stable": {
+      "source": "github:nixos/nixpkgs@nixos-26.05",
+      "seen": [
+        {
+          "rev": "94c3211b0ee8ba969a3f12eb4aff8ba0f72971dd",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "0dc498bfe49baeb18b0f9891e800b53bb2603193",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "5b31ff946309736077f0c4ee23bb85d0a0a1c181",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "nixpkgs_stable_darwin": {
+      "source": "github:nixos/nixpkgs@nixpkgs-25.11-darwin",
+      "seen": [
+        {
+          "rev": "0921fdb3e13e40fe25fbc52b89661a9d6d32ac68",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "nixpkgs_unstable": {
+      "source": "github:nixos/nixpkgs@nixos-unstable",
+      "seen": [
+        {
+          "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "58d0d3e9d527ca7263be6a45d1f86eacdc700dab",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "nixvirt": {
+      "source": "github:ashleyyakeley/nixvirt@v0.6.0",
+      "seen": [
+        {
+          "rev": "259ee191a15c9138bf21ed8bbd7abf367e35ff71",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "noctalia": {
+      "source": "github:noctalia-dev/noctalia-shell",
+      "seen": [
+        {
+          "rev": "30daf36c1e7729ac29fa787b48bc2af136689635",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "b912cad300073bc9bc49a5f9747a69896aa5101a",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "9ef3714b2daabc415640ed711eb4400a7b86674d",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "3b0a6f1fd8ffdb6bb2f9b981d1297215b7f961df",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "54958562e9f8a83aaa07eba7c0ff353ba45b1167",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "87c63f1ccdc71c4972673153d7e52c95cc5b6f3f",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "nur": {
+      "source": "github:nix-community/nur",
+      "seen": [
+        {
+          "rev": "d4e775271ca0e5d6a39d0dfa68582228aacbba16",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "f22325c8caa974e867876771e7d3ac7536581fa3",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "a161441c3dbb3affd4936018a470f7dd34439c8b",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "c3f4f513b4eb26de326b38f7c89b16bbc639164a",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "871e656d0137ce3e19fdd454a456d1b76cb33f81",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "f60a7133a758bc3b740db3e0fcf4f8377b3f1971",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    },
+    "overseer": {
+      "source": "github:alisonjenkins/overseer",
+      "seen": [
+        {
+          "rev": "d580c6a780022d22c814141256bd05f299e24170",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "d856b3d238ec7a0a7c7b29d634bc0adfb36afd97",
+          "first_seen": "2026-11-24"
+        }
+      ]
+    },
+    "pipewire-screenaudio": {
+      "source": "github:icedborn/pipewire-screenaudio",
+      "seen": [
+        {
+          "rev": "455390dcb732322ba1a52f744424c4ea81b47f88",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "plasma-manager": {
+      "source": "github:pjones/plasma-manager",
+      "seen": [
+        {
+          "rev": "a19a2a029fa180911bd89c554dca1616e10f4c1d",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "quickshell": {
+      "source": "github:quickshell-mirror/quickshell",
+      "seen": [
+        {
+          "rev": "9b0f339b19057f4731bf3b48293307d7ef241671",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "sops-nix": {
+      "source": "github:mic92/sops-nix",
+      "seen": [
+        {
+          "rev": "7c637afdccdf9bcf35c4a2d67b58a77c1fd843a4",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
+          "first_seen": "2026-11-24"
+        }
+      ]
+    },
+    "steam-command-runner": {
+      "source": "github:alisonjenkins/steam-command-runner",
+      "seen": [
+        {
+          "rev": "52562cde11da54f2e0c66aa21451d95f8f3d5e6c",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "stylix": {
+      "source": "github:danth/stylix@release-25.11",
+      "seen": [
+        {
+          "rev": "45a51a8a016ac30a6ee60f719c1d5c6706c5d1f4",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "tmux-sessionizer": {
+      "source": "github:alisonjenkins/tmux-sessionizer",
+      "seen": [
+        {
+          "rev": "b9965259166c588479c01328e34f0fbc98fa03a2",
+          "first_seen": "2026-11-23"
+        }
+      ]
+    },
+    "zen-browser": {
+      "source": "github:0xc000022070/zen-browser-flake",
+      "seen": [
+        {
+          "rev": "e2e4f8220406ce60d64395cfbf91e2189c894769",
+          "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "21385ea8b9e0c32b0962029b0836af2b621b7800",
+          "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "6c4d107744ba0760c5176a3993115b9842c19249",
+          "first_seen": "2026-11-25"
+        },
+        {
+          "rev": "abbd61739b1d73fe0c2c4413143efb9ccafea59e",
+          "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "8fff5095fe8dcf614c2a4bec4ca346a800910e11",
+          "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "13e1ec4db3211a48e86665318d6e7732431d6093",
+          "first_seen": "2026-11-28"
+        }
+      ]
+    }
+  }
+}

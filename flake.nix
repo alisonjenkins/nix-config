@@ -42,6 +42,13 @@
       url = "github:Jovian-Experiments/Jovian-NixOS";
       inputs.nixpkgs.follows = "nixpkgs_unstable";
     };
+    # Home Manager modules for the Valve Steam Frame (SteamOS, aarch64):
+    # session/portal fixes, VR keyboard and SteamVR dashboard patches. Used
+    # by the standalone homeConfigurations.steamos (flake-modules/hosts/home-only).
+    steam-frame-nix = {
+      url = "github:lhns/steam-frame-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     luks-controller-unlock = {
       url = "github:alisonjenkins/luks-controller-unlock";
       # Follow nixpkgs_unstable: upstream's flake.nix tracks nixos-unstable
@@ -60,7 +67,7 @@
       # following nixpkgs forces full LTO rebuild from source. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
-      url = "github:xddxdd/nix-cachyos-kernel/53532f14476a597abeaa67bca19f2c009a043fb6";
+      url = "github:xddxdd/nix-cachyos-kernel/c157f8ddd2c830e8dd5ef6cf11a288668fb96189";
     };
     niks3 = {
       # Pinned to v1.7.0 to match the server running in aws-k3s.
@@ -77,7 +84,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
-    nixpkgs_lqx_pin.url = "github:nixos/nixpkgs/82000a14b7ec4009a25cbf8d3d49bcb4a6a85e41";
     nixpkgs_master.url = "github:nixos/nixpkgs";
     nixpkgs_stable.url = "github:nixos/nixpkgs/nixos-26.05";
     nixpkgs_old.url = "github:nixos/nixpkgs/nixos-24.11";
@@ -234,7 +240,7 @@
     };
 
     tmux-sessionizer = {
-      url = "github:alisonjenkins/tmux-sessionizer/b9965259166c588479c01328e34f0fbc98fa03a2";
+      url = "github:alisonjenkins/tmux-sessionizer";
       inputs = {
         nixpkgs.follows = "nixpkgs";
       };

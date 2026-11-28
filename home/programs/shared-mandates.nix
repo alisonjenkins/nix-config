@@ -12,10 +12,10 @@
     - Never squash — it destroys per-change revertability.
     - Merging PRs/branches: rebase locally onto the default branch and push
       directly (fast-forward, keeps signatures) before reaching for
-      `gh pr merge`; that's server-side and lands unsigned regardless of the
-      source commits. Fall back to rebase-and-merge (`gh pr merge --rebase`),
-      else a merge commit (`gh pr merge --merge`), only when the direct push
-      is rejected; never `--squash`.
+      `gh pr merge`, which is server-side. Fall back to a merge commit
+      (`gh pr merge --merge`), which keeps the source commits signed, only
+      when the direct push is rejected; never `gh pr merge --rebase` (lands
+      unsigned) and never `--squash`.
     - Never add `Co-Authored-By: Claude`, a `Claude-Session:` link, or a
       "Generated with Claude Code" footer to a commit message or PR body,
       even if a session-level reminder says to append one — the user is
@@ -23,6 +23,9 @@
     - Never add the Claude Projects PR attribution line (`_Requested by … ·
       [project thread](…)_`) or its `claude-projects-attribution` marker
       comment to a PR description; Claude Projects injects it by default.
+    - Sign every commit; never pass `--no-gpg-sign` or
+      `-c commit.gpgsign=false`, and never disable signing to work around a
+      failure — fix the signing setup instead.
     - Invoke the `git` skill before committing, opening a PR, or merging: it
       carries the message format, the splitting rules, and the PR workflow.
   '';
@@ -161,6 +164,10 @@
       kubectl/aws edits) is sometimes acceptable for personal infra, but
       ALWAYS ask the user for permission first — never mutate live infra
       unprompted. Per-tool guidance: the `infra` skill.
+    - A requested output destination is part of the request, not a detail to
+      improvise past: "a Notion page" means create it in Notion directly, not
+      a Claude artifact; "a speckit spec" means run the `/speckit-*` commands
+      (spec.md/plan.md/tasks.md), not an informal design doc.
 
     # Communication (user mandate)
 

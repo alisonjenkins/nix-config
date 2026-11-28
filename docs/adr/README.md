@@ -38,6 +38,7 @@ something is wrong.
 | [0028](0028-draw-cursor-into-vr-stream-capture.md) | Draw the cursor into the capture during a Steam Link VR stream | Accepted, pending live test |
 | [0053](0053-tag-game-audio-streams-for-obs.md) | Tag game audio streams for OBS instead of routing them through a sink | Accepted, pending live test |
 | [0054](0054-link-desktop-streams-to-an-obs-sink-by-title.md) | Link desktop streams to an OBS sink by title, not by app | Accepted, pending live test in OBS |
+| [0067](0067-steam-frame-vr-stream-size-restart-and-idle.md) | Size VR streams for a headset's virtual screen, resume them after a restart, hold off idle while streaming | Accepted, pending live test |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)
@@ -83,6 +84,12 @@ for the live-maintenance runbook.
 | [0022](0022-encrypt-hetzner-volumes.md) | Encrypt every Hetzner data volume, behind a restore-tested backup | Proposed |
 | [0026](0026-hetzner-worker-node-networking.md) | Keep Hetzner worker nodes usable: dial kubelets by name, heal a stuck Cilium host datapath | Accepted |
 | [0060](0060-upgrade-the-hetzner-master-in-place-with-systemd-boot.md) | Upgrade the Hetzner master in place with systemd-boot, and defer the edge node | Accepted |
+
+## Homelab
+
+| # | Decision | Status |
+|---|---|---|
+| [0063](0063-unlock-homelab-luks-over-initrd-ssh-with-static-addresses.md) | Unlock homelab LUKS over initrd SSH, with static addresses and an on-host key | Accepted, pending live test |
 
 ## CI
 
@@ -135,6 +142,20 @@ works, how to enable it, and the benchmark results.
 | [0038](0038-shorten-the-skill-listing-at-install-and-cap-injected-tokens.md) | Shorten the skill listing at install, and cap injected tokens | Proposed; built, off by default |
 | [0039](0039-do-not-add-more-retrieval-machinery-to-the-memory-hook.md) | Do not add more retrieval machinery to the memory hook | Accepted; research closed |
 | [0055](0055-hide-user-typed-and-unused-skills-from-the-listing.md) | Hide user-typed and unused skills from the model's listing | Accepted |
+
+## Skills
+
+Decisions about the skills collection under `home/skills/` as a whole.
+Per-skill decisions live in [`docs/skills/`](../skills/README.md). A skill
+cites a record here as "(decision NNNN)"; read it before changing the
+rule. ADRs about the skill machinery (listing, retrieval, delegation) are
+under Claude Code context.
+
+| # | Decision | Status |
+|---|---|---|
+| [0064](0064-keep-skill-adrs-at-two-levels.md) | Keep skill ADRs at two levels, outside the skill files | Accepted |
+| [0065](0065-skill-behaviour-evals-with-claude-plugin-eval.md) | Skill behaviour evals with `claude plugin eval`, one plugin per skill | Accepted, live baseline pending |
+| [0066](0066-incremental-mutation-testing-for-skill-scripts.md) | Incremental mutation testing for skill scripts, keyed on script and test hashes | Accepted |
 
 ## Token efficiency and observability
 

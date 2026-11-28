@@ -63,7 +63,7 @@ just check
 nix flake show
 
 # Update specific input
-nix flake lock --update-input <input-name>
+nix flake update <input-name>
 ```
 
 ## Architecture
@@ -129,6 +129,7 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 - **Desktop/Laptop**: `ali-desktop`, `ali-framework-laptop`, `ali-work-laptop`, `ali-mba-linux` (M1 MacBook Air, NixOS-on-Asahi, aarch64-linux)
 - **macOS**: `Alisons-MacBook-Pro` (Darwin, work)
 - **Servers**: `home-storage-server-1`, `home-kvm-hypervisor-1`, `home-k8s-master-1`, `home-k8s-server-1`, `home-vpn-gateway-1`, `download-server-1`
+- **Netboot (RAM-only, no disk)**: `garage-node-x86_64`, served by `modules.netbootServer` on `home-k8s-master-1` (`docs/garage-netboot.md`)
 - **Dev/Test**: `dev-vm` (aarch64-linux VM)
 - **Home-Manager Only**: `ali` (Arch Linux), `deck` (Steam Deck)
 
@@ -149,6 +150,8 @@ Detail in `docs/subsystems.md`; read the entry before touching the code.
 
 - **Modpack & Modding**: `minecraft-modpack-packaging` (`pkgs/create-*-server`), `beatsaber-modding` (`pkgs/beatsaber-mods`, `home/modules/beatsaber`), `helldivers2-modding` (`pkgs/arsenal`, `pkgs/hd2-repatcher`, `home/modules/helldivers2-mods`).
 - **Pins** (`pins/registry.json`, `scripts/pins.py`, skill `.claude/skills/pins`, ADR 0051): every pinned flake input, insecure-package permit and overlay version override is registered with a reason, a review deadline and a probe. Read the skill before adding, extending or removing a pin; CI fails a pin without an entry.
+- **Update policy** (`docs/update-policy.md`, `pins/sources.json`, `pkgs/update-policy`): every flake input and GitHub Action has a trust tier that sets its cooldown and whether it auto-merges. Adding an input or Action means adding its tier; `just update-policy-check` (also in CI and pre-commit) fails otherwise.
+- **Inputs stay on flake.lock**: this repo does not use tack. `update.yaml`, `pkgs/update-policy`, `pins/sources.json`, `pins/registry.json` (`--override-input` probes) and flake-checker all read `flake.lock`. Adopting tack means migrating each of them first; the `nix` skill's `inputs/choosing.md` has the checklist.
 - **`modules.memoryRecall`** (`home/modules/memory-recall`, `scripts/retrieval-eval`): `docs/memory-recall.md`, ADRs 0029, 0030.
 - **`claude-monitor`** (AI control centre): `docs/ai-control-centre.md`, ADRs 0040, 0041.
 - **`modules.observabilityStack`** (`home/modules/observability-stack`, `scripts/token-tools`): `docs/observability-stack.md`, ADRs 0034, 0035, 0037.

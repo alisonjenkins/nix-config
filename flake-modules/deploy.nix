@@ -46,7 +46,7 @@ in {
         };
 
         ali-steam-deck = {
-          hostname = "192.168.1.67";
+          hostname = self.lib.homeLan.hosts.ali-steam-deck.ip;
           # The deck has no passwordless sudo for the login user, so connect as
           # root directly instead of escalating after login.
           sshUser = "root";
@@ -118,15 +118,18 @@ in {
           };
         };
 
-        # home-k8s-server-1 = {
-        #   hostname = "home-k8s-server-1.lan";
-        #   profiles = {
-        #     system = {
-        #       user = "root";
-        #       path = inputs.deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.home-k8s-server-1;
-        #     };
-        #   };
-        # };
+        home-k8s-server-1 = {
+          # The address from homeLan, not the .lan name: until the box is
+          # reinstalled on its reservation, home-k8s-server-1.lan resolves to
+          # its old DHCP lease.
+          hostname = self.lib.homeLan.hosts.home-k8s-server-1.ip;
+          profiles = {
+            system = {
+              user = "root";
+              path = inputs.deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.home-k8s-server-1;
+            };
+          };
+        };
       };
     };
   };
