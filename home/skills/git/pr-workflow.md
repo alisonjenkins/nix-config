@@ -85,6 +85,9 @@ non-obvious flags.
   keeps the source commits signed under a merge commit signed by GitHub.
   **Never** `--rebase` (lands unsigned) or `--squash`. See
   [commit-messages.md](commit-messages.md)'s "Preserving signatures".
+- A stacked PR (`gh stack`) never goes through `gh pr merge`: land the
+  whole chain with `scripts/land-stack.sh`, per
+  [stacked-prs.md](stacked-prs.md).
 
 ## Reviewing and receiving review
 

@@ -1,9 +1,9 @@
 ---
 name: git
 description: >-
-  Use when committing, amending, splitting or reordering changes, opening/updating/merging a PR, merge strategy, branching, or worktree setup ("commit this", "push it", "open a PR"). Also: responding to review on your PR (threads, resolve, Copilot re-review, auto-merge), ship this, fixup commits, merge/rebase conflicts, .gitignore vs .git/info/exclude, jj (Jujutsu) in a colocated repo. Not for judging someone else's diff or PR (see review).
+  Use when committing, amending, splitting or reordering changes, opening/updating/merging a PR, stacked PRs (gh stack), merge strategy, branching, or worktree setup ("commit this", "push it", "open a PR"). Also: responding to review on your PR (threads, resolve, Copilot re-review, auto-merge), ship this, fixup commits, merge/rebase conflicts, .gitignore vs .git/info/exclude, jj (Jujutsu) in a colocated repo. Not for judging someone else's diff or PR (see review).
 metadata:
-  summary: "Use for commit, push, PR, merge, rebase, branches, worktrees, review threads on your PR, .gitignore, fixup commits, jj."
+  summary: "Use for commit, push, PR, stacked PRs, merge, rebase, branches, worktrees, review threads on your PR, .gitignore, fixup commits, jj."
 ---
 
 # Git
@@ -78,6 +78,7 @@ cost, and add-then-commit is most of its calls.
 |---|---|
 | Writing a commit message, splitting a large change | [commit-messages.md](commit-messages.md) |
 | Opening, updating, reviewing, or merging a PR | [pr-workflow.md](pr-workflow.md) |
+| Stacked PRs (`gh stack`): building, syncing, landing a chain of dependent PRs | [stacked-prs.md](stacked-prs.md) |
 | Watching for review on your PR (starts automatically on PR open), replying to or resolving threads | [pr-review-responses.md](pr-review-responses.md) |
 | Triaging a GitHub Copilot review specifically | [copilot-reviews.md](copilot-reviews.md) |
 | Running commit → branch → PR → review loop → auto-merge unattended | [auto-ship.md](auto-ship.md) |
