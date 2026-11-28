@@ -2321,6 +2321,57 @@
         }
       ]
     },
+    "git/scripts/merge-train.sh": {
+      "hash": "fc353aff180d03d6e7afe11b0bde3a0e1f8f7ad4b5a1b42f26e4bc5c30cf25f1",
+      "killed": 72,
+      "mutants": 78,
+      "ran_at": "2026-11-28T17:40:18Z",
+      "status": "tested",
+      "survivors": [
+        {
+          "line": 26,
+          "line_hash": "1432e8c9e232",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "worktree=\"${QUEUE_WORKTREE:-$(git rev-parse --show-toplevel 2>/dev/null || true)}\""
+        },
+        {
+          "line": 54,
+          "line_hash": "afc967ac41f9",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "if [[ -z \"$worktree\" ]] || ! cd \"$worktree\" 2>/dev/null; then"
+        },
+        {
+          "line": 142,
+          "line_hash": "8726056e1c41",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "remote_head=\"$(git rev-parse --verify -q \"refs/remotes/$remote/$branch\" 2>/dev/null || true)\""
+        },
+        {
+          "line": 255,
+          "line_hash": "19bed89f4a62",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "git merge --abort 2>/dev/null || true"
+        },
+        {
+          "line": 385,
+          "line_hash": "f274722f1ab6",
+          "occurrence": 0,
+          "op": "n-to-z",
+          "text": "if [[ -n \"$push_err\" ]]; then"
+        },
+        {
+          "line": 389,
+          "line_hash": "9242fbbd26f0",
+          "occurrence": 0,
+          "op": "or-to-and",
+          "text": "gh pr comment \"$train_pr_num\" --body \"error: $msg\" || true"
+        }
+      ]
+    },
     "git/scripts/poll-pr-review.sh": {
       "hash": "adb85d6fa1ea833f3e0c73c44b8357ad96f18f4f4a4d178f1df259cb393de933",
       "killed": 29,
