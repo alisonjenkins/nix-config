@@ -230,24 +230,31 @@ in {
             auto-optimise-store = lib.mkForce true;
 
             # This node also runs the k3s control plane (apiserver + etcd),
-            # jellyfin, and pharos itself. vcpu bumped 16 -> 44; measured
-            # steady-state cost of everything that ISN'T a nix build
-            # (k3s-server + containerd + cilium-agent + pharos + prometheus +
-            # promtail) is well under 2 cores in practice, so the old 50%
-            # reservation was far more conservative than the control plane
-            # actually needs -- but it still needs real burst room (jellyfin
-            # transcode spikes, etcd write bursts), so keep an absolute
-            # reserve rather than scaling the old ratio.
+            # jellyfin, and pharos itself, on 44 vCPU / ~149 GiB.
             #
-            # Optimising for per-item queue latency over raw concurrency: a
-            # PR's build finishing fast matters more than many PRs limping
-            # along in parallel, and Renovate automerge now means several
-            # PRs can land back-to-back. 2 concurrent builds x 16 cores each
-            # = 32 core budget, leaving 12 cores (~27%) for everything else.
-            # Was 2 x 4 = 8 under the old 16-vCPU ceiling.
-            max-jobs = 2;
-            cores = 16;
+            # NOTE: CI builds do not use these two values. The runner's nix
+            # client always sends its own max-jobs/cores to this daemon, so
+            # CI parallelism is set in .github/actions/setup-host-nix. These
+            # apply to local and deploy-rs builds; kept equal to the CI
+            # values so there is one number to reason about.
+            max-jobs = 6;
+            cores = 8;
           };
+        };
+
+        # Memory guard for builds. GHA runner pods build through this host
+        # daemon, outside their own cgroup, so the pod memory limit does not
+        # bound them. Every build process is a child of nix-daemon.service,
+        # so capping that unit keeps a burst of parallel Rust links from
+        # starving k3s/etcd: above MemoryHigh the kernel
+        # reclaims and throttles builds, at MemoryMax the OOM killer picks a
+        # build, not the control plane. Non-build workloads use ~45 GiB, so
+        # 96 GiB leaves headroom. CPUWeight lets k3s win when the node is
+        # saturated without capping builds when it is idle.
+        systemd.services.nix-daemon.serviceConfig = {
+          MemoryHigh = "80G";
+          MemoryMax = "96G";
+          CPUWeight = 50;
         };
 
         sops = {
