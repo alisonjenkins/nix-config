@@ -82,22 +82,19 @@ runs:
         cat > /tmp/nix-conf/nix.conf << NIXCONF
         experimental-features = nix-command flakes
         # Bound parallelism so heavy desktop closure rebuilds don't OOM the
-        # k3s control-plane node hosting this runner. Total compiler procs
-        # capped at max-jobs * cores = 4 * 4 = 16, matching the node's vCPU
-        # count.
+        # k3s control-plane node hosting this runner.
         #
-        # 98b4dfdf originally pinned this to max-jobs=1 after a global OOM took
-        # out k3s and cilium-operator, when the node was 15 GiB / 16 vCPU. It
-        # is now 16 vCPU / ~149 GiB, so that ceiling was throttling builds by
-        # roughly 4x for a constraint that no longer exists: a single desktop
-        # run built 1409 derivations strictly one at a time while the node sat
-        # at ~20% CPU and ~20% memory.
+        # The daemon takes max-jobs and cores from each client connection, so
+        # these values, not the host's nix.settings, are what CI builds get.
+        # Keep them equal to home-k8s-master-1's max-jobs/cores. At 4 x 4 a
+        # kernel build ran make -j4 for over an hour on the 44 vCPU node at
+        # ~15% CPU.
         #
         # Keep a cap rather than max-jobs=auto: builds run in the HOST
         # nix-daemon, outside the runner pod's cgroup, so the pod's memory
         # limit does not bound them. This setting is the only guard.
-        max-jobs = 4
-        cores = 4
+        max-jobs = 2
+        cores = 16
         eval-cache = true
         http-connections = 128
         max-substitution-jobs = 128

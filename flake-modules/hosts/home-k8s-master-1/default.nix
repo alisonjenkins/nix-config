@@ -245,6 +245,8 @@ in {
             # PRs can land back-to-back. 2 concurrent builds x 16 cores each
             # = 32 core budget, leaving 12 cores (~27%) for everything else.
             # Was 2 x 4 = 8 under the old 16-vCPU ceiling.
+            # CI clients send their own values per connection: keep
+            # .github/actions/setup-host-nix/action.yml in step.
             max-jobs = 2;
             cores = 16;
           };
