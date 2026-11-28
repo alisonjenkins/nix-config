@@ -2195,6 +2195,29 @@
         }
       ]
     },
+    "git/scripts/land-stack.sh": {
+      "hash": "6ebaf1aa2ab151368ea3d33203383fa1dcfda52cbbaec91127f5545c829bfe0c",
+      "killed": 81,
+      "mutants": 83,
+      "ran_at": "2026-11-28T14:21:41Z",
+      "status": "tested",
+      "survivors": [
+        {
+          "line": 188,
+          "line_hash": "3764867cb297",
+          "occurrence": 0,
+          "op": "return1-to-return0",
+          "text": "check_runs=\"$(gh api \"repos/{owner}/{repo}/commits/$1/check-runs\" --jq .total_count)\" || return 1"
+        },
+        {
+          "line": 189,
+          "line_hash": "468980c2d796",
+          "occurrence": 0,
+          "op": "return1-to-return0",
+          "text": "statuses=\"$(gh api \"repos/{owner}/{repo}/commits/$1/status\" --jq .total_count)\" || return 1"
+        }
+      ]
+    },
     "git/scripts/lib/default-branch.sh": {
       "hash": "a79109c863133a1221433baa208412c0a6bd0ab792f51b68701c0a0efa1144d0",
       "killed": 0,
