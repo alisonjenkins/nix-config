@@ -3,7 +3,7 @@ name: programming
 description: >-
   Use when writing, changing, fixing, debugging or refactoring code in any language, including a one-line fix, a config value, or a shell snippet embedded in another file. Covers .nix, .rs, .py, .ts, .tsx, .js, .sh, .go, .cs. Routes to per-language guidance (Rust, Python, Nix, TypeScript/JavaScript, shell, Go, C#/.NET; Android apps in Rust: APK, JNI, Android Auto), plus assertions, thread-safety, input validation/secrets, observability, performance/profiling, and navigating code with the LSP tool (definitions, references, callers, rename).
 metadata:
-  summary: "Use when writing, changing, fixing, debugging, refactoring or renaming code in any language: Rust, Python, Nix, TypeScript, shell, Go, C#; secrets, concurrency."
+  summary: "Use when writing, fixing, debugging, refactoring or renaming code in any language: Rust, Python, Nix, TypeScript, shell, Go, C#, Android; secrets, concurrency."
 ---
 
 # Programming
