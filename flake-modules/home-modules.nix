@@ -19,6 +19,7 @@
     memory-recall =import ../home/modules/memory-recall;
     observability-stack = import ../home/modules/observability-stack;
     rust-build-cache = import ../home/modules/rust-build-cache;
+    merge-train = import ../home/modules/merge-train;
     antigravity-cli = import ../home/modules/antigravity-cli;
     overseer = import ../home/modules/overseer;
     rootly = import ../home/modules/rootly;

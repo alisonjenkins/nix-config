@@ -129,6 +129,7 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 - **Desktop/Laptop**: `ali-desktop`, `ali-framework-laptop`, `ali-work-laptop`, `ali-mba-linux` (M1 MacBook Air, NixOS-on-Asahi, aarch64-linux)
 - **macOS**: `Alisons-MacBook-Pro` (Darwin, work)
 - **Servers**: `home-storage-server-1`, `home-kvm-hypervisor-1`, `home-k8s-master-1`, `home-k8s-server-1`, `home-vpn-gateway-1`, `download-server-1`
+- **Netboot (RAM-only, no disk)**: `garage-node-x86_64`, served by `modules.netbootServer` on `home-k8s-master-1` (`docs/garage-netboot.md`)
 - **Dev/Test**: `dev-vm` (aarch64-linux VM)
 - **Home-Manager Only**: `ali` (Arch Linux), `deck` (Steam Deck)
 
