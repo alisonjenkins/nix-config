@@ -24,6 +24,8 @@ metadata:
   the signatures. Only if that push is rejected, fall back to
   `gh pr merge --merge`, which keeps the source commits signed. Never
   `gh pr merge --rebase` or `--squash` (decisions git/0001, git/0003).
+  `scripts/merge-train.sh` is not a merge route: run it only when the user
+  names the merge train (decision git/0004).
 - **Sign every commit.** Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`,
   and never work around a failing signature by disabling it — fix the
   signing setup instead.

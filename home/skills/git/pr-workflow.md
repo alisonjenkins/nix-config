@@ -12,6 +12,9 @@ non-obvious flags.
    default branch, fetches, rebases, and reports what happened (including
    commits dropped as already-applied) in one call instead of the
    fetch/rebase/inspect sequence by hand.
+   Do the same at the start of work on an existing branch, and after a
+   merge train lands, so local branches do not drift from the default
+   branch and conflict with other people's and agents' changes.
 3. `gh pr create` with a body that says what changed and why, and what was
    verified (with the command output that proves it). No AI-attribution
    footer — see [commit-messages.md](commit-messages.md)'s rule; it applies
@@ -88,6 +91,10 @@ non-obvious flags.
 - A stacked PR (`gh stack`) never goes through `gh pr merge`: land the
   whole chain with `scripts/land-stack.sh`, per
   [stacked-prs.md](stacked-prs.md).
+- `scripts/merge-train.sh` is not a merge route. It batches PRs labelled
+  `queue:ready` on repos that opt in, run by a systemd timer (decision
+  git/0004). Never run it, and never add `queue:ready`, unless the user
+  names the merge train in this session.
 
 ## Reviewing and receiving review
 
