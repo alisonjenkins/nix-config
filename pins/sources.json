@@ -110,6 +110,11 @@
       "note": "GNOME's own GitLab."
     },
     {
+      "match": "github:gnome/*",
+      "tier": "established",
+      "note": "GNOME's read-only GitHub mirror of its GitLab; stylix release-26.05 takes gnome-shell from here."
+    },
+    {
       "match": "action:determinatesystems/*",
       "tier": "established"
     },
