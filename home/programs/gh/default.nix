@@ -9,6 +9,8 @@
       gh-eco
       gh-markdown-preview
       gh-poi
+      # 0.0.4 in the pinned nixpkgs predates the stacked-PRs API.
+      unstable.gh-stack
     ];
 
     settings = {
