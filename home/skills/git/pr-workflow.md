@@ -83,10 +83,11 @@ non-obvious flags.
 - If it's rejected (branch protection requires a PR — the script says
   so plainly), fall back to `gh pr merge --rebase`, or `--merge` if
   rebase merges are disabled. **Never** `--squash`. Ask the user first
-  if signed history on the default branch matters for this repo: both
-  fallbacks land unsigned regardless of the source commits (GitHub
-  limitation) — see [commit-messages.md](commit-messages.md)'s
-  "Preserving signatures".
+  if signed history on the default branch matters for this repo:
+  `--rebase` lands the commits unsigned regardless of the source commits
+  (GitHub limitation); `--merge` keeps them signed but adds a merge
+  commit. See [commit-messages.md](commit-messages.md)'s "Preserving
+  signatures".
 
 ## Reviewing and receiving review
 

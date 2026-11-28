@@ -112,9 +112,9 @@ Once satisfied: `scripts/merge-onto-default.sh` — rebases locally, gates on
 the PR's checks itself, and pushes straight to the default branch,
 signatures intact (see [pr-workflow.md](pr-workflow.md)'s Merging section).
 Only fall back to `gh pr merge --rebase`/`--merge` (never `--squash`) if it's
-rejected because the repo requires merging via a pull request — that lands
-unsigned regardless of the source commits, so ask the user first if that
-matters for this repo.
+rejected because the repo requires merging via a pull request — `--rebase`
+lands unsigned regardless of the source commits and `--merge` adds a merge
+commit, so ask the user first if that matters for this repo.
 
 ## Stopping conditions
 
