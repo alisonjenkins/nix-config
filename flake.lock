@@ -996,16 +996,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1793260217,
-        "narHash": "sha256-s7uWXaz94kTi9CJqCg1geNirYE9Uykb+0RP/QWq18I0=",
+        "lastModified": 1795866240,
+        "narHash": "sha256-eZ8yhuqAgp++Uit5FepmtLxYPDMueQIIMZ4zNrUNQwo=",
         "owner": "alisonjenkins",
         "repo": "niri",
-        "rev": "5e659dcb4c1e1eb854345a4bd1110f643f76cf22",
+        "rev": "1defab0d818aca48eaec4a166e01b3bfeecde53a",
         "type": "github"
       },
       "original": {
         "owner": "alisonjenkins",
-        "ref": "rebase-feat-virtual",
+        "ref": "sync/upstream-2026-11-28",
         "repo": "niri",
         "type": "github"
       }

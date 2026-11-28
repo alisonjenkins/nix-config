@@ -1003,18 +1003,15 @@ def set_window_fullscreen(window_id, is_fullscreen=True):
     with a status bar above it. Fullscreen ignores struts, gaps and borders,
     so it covers the output without dictating what may run on the desktop.
 
-    `set-window-fullscreen` says what the state should be rather than flipping
-    it, so this is idempotent and needs no reading of the current state -- the
-    IPC exposes none, and inferring it from geometry once turned an
-    already-fullscreen game back into a windowed one. Upstream niri offers
-    only the toggle (niri-wm/niri#338); the action used here is added by
-    patches/niri-virtual-outputs.patch, which is why the patched build is
-    required.
+    `set-window-fullscreen` and `unset-window-fullscreen` say what the state
+    should be rather than flipping it, so this is idempotent and needs no
+    reading of the current state -- the IPC exposes none, and inferring it
+    from geometry once turned an already-fullscreen game back into a windowed
+    one.
     """
+    action = "set-window-fullscreen" if is_fullscreen else "unset-window-fullscreen"
     result = subprocess.run(
-        [NIRI, "msg", "action", "set-window-fullscreen",
-         "--id", str(window_id),
-         "--is-fullscreen", "true" if is_fullscreen else "false"],
+        [NIRI, "msg", "action", action, "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
