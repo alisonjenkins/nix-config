@@ -71,6 +71,18 @@ let
         '';
       };
 
+      sshAuthSock = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "/home/ali/.1password/agent.sock";
+        description = ''
+          SSH agent socket for the run. systemd user services do not get the
+          login shell's SSH_AUTH_SOCK, and the train needs an agent to push
+          over SSH and to sign its merge commits with an SSH key. Null leaves
+          it unset.
+        '';
+      };
+
       frequency = lib.mkOption {
         type = lib.types.str;
         default = "*:0/15";
@@ -116,7 +128,7 @@ in
             "QUEUE_BATCH_MAX=${toString r.batchMax}"
             # Quoted: systemd splits an unquoted Environment= value on spaces.
             "\"QUEUE_REQUIRED_CHECKS=${lib.concatStringsSep " " r.requiredChecks}\""
-          ];
+          ] ++ lib.optional (r.sshAuthSock != null) "SSH_AUTH_SOCK=${r.sshAuthSock}";
           ExecStart = "${pkgs.bash}/bin/bash ${script}";
         };
       })
