@@ -33,9 +33,9 @@ Land a stack with `home/skills/git/scripts/land-stack.sh`, which:
 No commit is rewritten on GitHub. The trunk ends up with the original,
 signed commits.
 
-If the trunk push is rejected, fall back per git/0001's order, with the
-user's OK: `gh stack merge <top> --yes --rebase`, then `--merge`. Never
-`--squash`.
+If the trunk push is rejected, fall back with the user's OK to
+`gh stack merge <top> --yes --merge` (decision git/0003). Never `--rebase`
+or `--squash`.
 
 ## Alternatives rejected
 
