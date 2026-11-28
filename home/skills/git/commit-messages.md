@@ -41,10 +41,11 @@ don't:
   unsigned on the default branch regardless of source commits
   ([cli/cli#1512](https://github.com/cli/cli/issues/1512)). Known limitation,
   not fixable via `gh`. `--merge` is the exception: the source commits land
-  as they are, signed, under one merge commit GitHub signs itself. Default to `scripts/merge-onto-default.sh` instead —
-  it rebases locally and pushes directly (fast-forward, no new commit
-  objects, signatures intact) — and only fall back to the API merge, with
-  the user's OK, when it's rejected (branch protection requires a PR).
+  as they are, signed, under one merge commit GitHub signs itself. Default to
+  `scripts/merge-onto-default.sh` instead — it rebases locally and pushes
+  directly (fast-forward, no new commit objects, signatures intact) — and
+  only fall back to `gh pr merge --merge`, with the user's OK, when it's
+  rejected (branch protection requires a PR).
 
 ## Splitting a change
 
