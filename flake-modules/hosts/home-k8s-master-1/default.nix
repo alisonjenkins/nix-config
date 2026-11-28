@@ -17,6 +17,7 @@ in {
       self.nixosModules.base
       self.nixosModules.home-lan-hosts
       self.nixosModules.k8s-dns-vip
+      self.nixosModules.netboot-server
       self.nixosModules.nohang
       self.nixosModules.home-k8s-master-1-hardware
       self.nixosModules.home-k8s-master-1-disko-config
@@ -37,6 +38,13 @@ in {
           extraProtectedProcesses = [ "k3s" "containerd" ];
         };
         modules.homeLanHosts.enable = true;
+        # PXE server for the RAM-only garage nodes (proxyDHCP beside the UDM).
+        # Stays stopped until /var/lib/garage-netboot/k3s-token exists; see
+        # modules/netboot-server.
+        modules.netbootServer = {
+          enable = true;
+          nodeSystem = self.nixosConfigurations.garage-node-x86_64;
+        };
         modules.k8sDnsVip = {
           enable = true;
           interface = "enp1s0";
