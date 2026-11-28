@@ -2219,10 +2219,10 @@
       ]
     },
     "git/scripts/lib/default-branch.sh": {
-      "hash": "a79109c863133a1221433baa208412c0a6bd0ab792f51b68701c0a0efa1144d0",
+      "hash": "e17872f97c3c5e7a5b6bcd41028273e2b575d9f1a96eef8d89d348ff34a4fddd",
       "killed": 0,
       "mutants": 3,
-      "ran_at": "2026-11-26T15:06:53Z",
+      "ran_at": "2026-11-28T17:40:18Z",
       "status": "tested",
       "survivors": [
         {
@@ -2257,10 +2257,10 @@
       "survivors": []
     },
     "git/scripts/merge-onto-default.sh": {
-      "hash": "5b3dae69fd29611d6f5af15e3bc75c818a98c3cc0a63abc4656a4578d7b39562",
+      "hash": "0fe167b03f927e08bea1292a680e7878d3b2f2d6e2835cdf1a472c8714820f50",
       "killed": 36,
       "mutants": 44,
-      "ran_at": "2026-11-26T15:06:53Z",
+      "ran_at": "2026-11-28T17:40:18Z",
       "status": "tested",
       "survivors": [
         {
