@@ -81,23 +81,23 @@ runs:
         mkdir -p /tmp/nix-conf
         cat > /tmp/nix-conf/nix.conf << NIXCONF
         experimental-features = nix-command flakes
-        # Bound parallelism so heavy desktop closure rebuilds don't OOM the
-        # k3s control-plane node hosting this runner. Total compiler procs
-        # capped at max-jobs * cores = 4 * 4 = 16, matching the node's vCPU
-        # count.
+        # Build parallelism for CI. The nix client always sends its own
+        # max-jobs and cores to the daemon (a trusted root client), so these
+        # lines, not the host's nix.conf, decide how CI builds run. Leaving
+        # them out would fall back to the client defaults (max-jobs = 1).
         #
-        # 98b4dfdf originally pinned this to max-jobs=1 after a global OOM took
-        # out k3s and cilium-operator, when the node was 15 GiB / 16 vCPU. It
-        # is now 16 vCPU / ~149 GiB, so that ceiling was throttling builds by
-        # roughly 4x for a constraint that no longer exists: a single desktop
-        # run built 1409 derivations strictly one at a time while the node sat
-        # at ~20% CPU and ~20% memory.
+        # History: 98b4dfdf pinned max-jobs=1 after a global OOM on the old
+        # 15 GiB / 16 vCPU node; that became 4 x 4. The node is now 44 vCPU /
+        # ~149 GiB, and on 2026-11-28 it sat ~85% idle while jobs queued for
+        # 30-65 min and a kernel build ran `make -j4` for over an hour.
         #
-        # Keep a cap rather than max-jobs=auto: builds run in the HOST
-        # nix-daemon, outside the runner pod's cgroup, so the pod's memory
-        # limit does not bound them. This setting is the only guard.
-        max-jobs = 4
-        cores = 4
+        # 6 x 8 = 48 compiler processes per runner, about one node's worth.
+        # Builds run in the HOST nix-daemon, outside the runner pod's cgroup,
+        # so the pod's memory limit does not bound them; the guard is the
+        # nix-daemon.service MemoryHigh/MemoryMax on home-k8s-master-1, which
+        # throttles or kills builds before k3s is starved.
+        max-jobs = 6
+        cores = 8
         eval-cache = true
         http-connections = 128
         max-substitution-jobs = 128
