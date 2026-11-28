@@ -20,3 +20,8 @@ comment = "False positive. NVD's own CPE ranges (re-analysed 2026-11-27) end bef
 cve = ["CVE-2021-4034"]
 until = "2027-02-25"
 comment = "False positive. polkit-1.pam is the NixOS-generated PAM config file for the polkit-1 service, not polkit; vulnix parses its name as polkit version '1.pam'. The real polkit (127 in nixos-26.05) is far past the 0.120 fix for PwnKit."
+
+["navigator-1.1-tex"]
+cve = ["CVE-2021-44228", "CVE-2021-45046"]
+until = "2027-02-25"
+comment = "False positive. navigator-1.1-tex is the TeX Live 'navigator' package (PDF navigation for plain TeX/ConTeXt), not Java or log4j; vulnix matches the bare name 'navigator' to a CPE listed under Log4Shell."
