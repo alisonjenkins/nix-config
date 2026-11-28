@@ -996,11 +996,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795863015,
-        "narHash": "sha256-KI6dXXxqjeU3WuBfWcPmTkEt9sKa5o7IvRP61HZntIU=",
+        "lastModified": 1795877890,
+        "narHash": "sha256-ZI9rKFtnZ6eSO33aljaNDPb8FxXd9PrltWnIJdCoCbY=",
         "owner": "alisonjenkins",
         "repo": "niri",
-        "rev": "96b153a3e92cce69154fecfaf74aed0205108eeb",
+        "rev": "329b4e72413b7ebf4ca0df6441001523a307af96",
         "type": "github"
       },
       "original": {
