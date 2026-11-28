@@ -214,6 +214,10 @@ case "\$cmd:\$sub" in
       done <"\$MT_FIX/bad-pairs"
     fi
 
+    if [[ "\$conclusion" == "success" && -f "\$MT_FIX/conclusion" ]]; then
+      conclusion="\$(cat "\$MT_FIX/conclusion")"
+    fi
+
     json="\$(jq -n --arg c "\$conclusion" '{"total_count": 1, "check_runs": [{"name": "ci", "status": "completed", "conclusion": \$c}]}')"
     apply_jq "\$json" "\$jq_expr"
     ;;
@@ -737,4 +741,50 @@ HOOK
   QUEUE_REQUIRED_CHECKS="ci" run bash "$script"
   [ "$status" -eq 0 ]
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "27. a PR whose remote branch moved past headRefOid is skipped" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  tmp="$(jq 'map(if .number == 1 then .headRefOid = "0000000000000000000000000000000000000001" else . end)' "$MT_FIX/prs.json")"
+  printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
+  before="$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: origin/feat-1"*"skipping"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -q '^gh pr \(edit\|comment\)' "$MT_FIX/calls.log"
+}
+
+@test "28. with QUEUE_REQUIRED_CHECKS, skipped and neutral pass but cancelled fails" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  before="$(origin_sha refs/heads/main)"
+
+  echo cancelled >"$MT_FIX/conclusion"
+  QUEUE_REQUIRED_CHECKS="ci" run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"checks state is 'failing'"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+
+  echo neutral >"$MT_FIX/conclusion"
+  QUEUE_REQUIRED_CHECKS="ci" run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+
+  make_pr 2 feat-2 f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  echo skipped >"$MT_FIX/conclusion"
+  QUEUE_REQUIRED_CHECKS="ci" run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
+}
+
+@test "29. a green train lands without rerunning any workflow" {
+  make_pr 1 feat-1 f1.txt
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  ! grep -q '^gh run' "$MT_FIX/calls.log"
 }
