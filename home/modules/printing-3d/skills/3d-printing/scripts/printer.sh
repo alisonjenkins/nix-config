@@ -7,16 +7,24 @@
 #   printer.sh cancel
 #   printer.sh off
 #       idle printer only: case light off; box, nozzle, bed and chamber heaters off
-# The host comes from the Qidi Studio physical-printer config (print_host only;
-# the key and password fields are never read).
+# Host: QIDI_PRINTER_HOST if set, else the printer's DNS name (qidi-max4.lan,
+# a DHCP reservation, so it survives IP changes) if it resolves, else the
+# Qidi Studio physical-printer config (print_host only; the key and password
+# fields are never read).
 set -euo pipefail
 
 command -v curl >/dev/null || { echo "curl not found" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 not found" >&2; exit 1; }
 
+default_name="qidi-max4.lan"
 conf_dir="${QIDI_PRINTER_CONF_DIR:-$HOME/.config/QIDIStudio/user/default/physical_printer}"
 host="${QIDI_PRINTER_HOST:-}"
+if [[ -z "$host" ]] &&
+  python3 -I -c 'import socket,sys; socket.gethostbyname(sys.argv[1])' "$default_name" 2>/dev/null; then
+  host="$default_name"
+fi
 if [[ -z "$host" ]]; then
+  echo "$default_name does not resolve; using the Qidi Studio config" >&2
   mapfile -t confs < <(find "$conf_dir" -maxdepth 1 -name '*.json' 2>/dev/null)
   [[ ${#confs[@]} -ge 1 ]] || { echo "no printer config in $conf_dir; set QIDI_PRINTER_HOST" >&2; exit 1; }
   [[ ${#confs[@]} -eq 1 ]] || { echo "${#confs[@]} printer configs in $conf_dir; set QIDI_PRINTER_HOST to pick one" >&2; exit 1; }

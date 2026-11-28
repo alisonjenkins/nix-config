@@ -25,8 +25,9 @@ of them. Do them in order and state progress each turn
 
 ## This machine
 
-- Printer: Qidi X-Max 4, 0.4 mm nozzle. Its address is read from
-  the Qidi Studio config at run time, never written down here.
+- Printer: Qidi X-Max 4, 0.4 mm nozzle, at hostname `qidi-max4.lan`.
+  `scripts/printer.sh` uses that name, falling back to the Qidi Studio config
+  (see [printing.md](printing.md)).
 - Qidi Studio's own CLI does the slicing, so the result matches what the user
   sees in the GUI. Do not slice with another slicer and hand over its file.
 - Materials are not fixed. The printer has a Qidi filament box and can print

@@ -1,9 +1,14 @@
 # Printing over Moonraker
 
-The X-Max 4 runs Klipper with Moonraker on port 7125. `scripts/printer.sh` finds
-the address from the `print_host` field of
-`~/.config/QIDIStudio/user/default/physical_printer/*.json`. It never reads the
-key or password fields.
+The X-Max 4 runs Klipper with Moonraker on port 7125. Its hostname is
+`qidi-max4.lan`, a DHCP reservation, so use the name, not an IP: the IP has
+changed before. `scripts/printer.sh` picks the host in this order:
+
+1. `QIDI_PRINTER_HOST`, if set.
+2. `qidi-max4.lan`, if it resolves.
+3. The `print_host` field of
+   `~/.config/QIDIStudio/user/default/physical_printer/*.json`. It never reads
+   the key or password fields. This IP can be stale.
 
 ## Before starting a print
 
@@ -26,7 +31,7 @@ Only when the user asked to print in this conversation.
 ## After starting
 
 - First layers decide the print. Within a few minutes of plastic touching the
-  bed, fetch the webcam snapshot `http://HOST/webcam/?action=snapshot` and look
+  bed, fetch the webcam snapshot `http://qidi-max4.lan/webcam/?action=snapshot` and look
   for good adhesion, no lifted corners and no stringing. If the part shifts or
   strings (spider webbing), cancel and re-check the slice against a known-good
   project (slicing.md) before retrying.
