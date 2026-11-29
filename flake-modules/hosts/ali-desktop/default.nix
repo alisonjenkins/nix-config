@@ -778,6 +778,7 @@ in {
             # Wayland build: this host's default session is niri, and the plain
             # `freecad` attr is the X11/XWayland one.
             freecad-wayland
+            freeplane
             gcc
             geekbench
             handbrake
