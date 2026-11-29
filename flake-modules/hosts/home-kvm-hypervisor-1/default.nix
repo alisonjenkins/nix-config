@@ -214,6 +214,19 @@ in {
         environment = {
           pathsToLink = [ "/share/zsh" ];
 
+          # 2 TB NVMe for home-k8s-master-1's build scratch (and, later, CSI
+          # cache volumes). LUKS on a GPT partition named k8s-master-1-data, so
+          # this needs no drive serial. The keyfile lives on this host's own
+          # encrypted root, so it opens after the usual remote unlock with no
+          # second prompt. nofail: a missing or broken drive must not drop the
+          # host into emergency mode; only the master-1 domain fails to start.
+          # The VG on top (k8s_master_1_data) holds one LV per guest disk.
+          # Setup steps: docs/home-k8s-master-1-build-disk.md.
+          etc."crypttab".text = ''
+            # <name>                  <device>                                    <key>                            <options>
+            k8s_master_1_data_crypt   /dev/disk/by-partlabel/k8s-master-1-data    /etc/luks/k8s-master-1-data.key  luks,discard,no-read-workqueue,no-write-workqueue,nofail
+          '';
+
           variables = {
             PATH = [
               "\${HOME}/.local/bin"

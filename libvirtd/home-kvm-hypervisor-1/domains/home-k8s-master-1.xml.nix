@@ -69,6 +69,17 @@
         <boot order='2'/>
         <address type='pci' domain='0x0000' bus='0x04' slot='0x00' function='0x0'/>
       </disk>
+      <!-- Build scratch disk: LV nix-builds on the LUKS-backed 2 TB NVMe (host VG
+           k8s_master_1_data, see docs/home-k8s-master-1-build-disk.md). The guest
+           sees /dev/disk/by-id/virtio-nix-builds and mounts it as nix build-dir,
+           so build bursts can no longer fill the root disk kubelet watches.
+           iothread 2 keeps build I/O off vda's thread (etcd fsyncs). -->
+      <disk type='block' device='disk'>
+        <driver name='qemu' type='raw' cache='none' io='native' discard='unmap' iothread='2' queues='4'/>
+        <source dev='/dev/k8s_master_1_data/nix-builds'/>
+        <target dev='vdb' bus='virtio'/>
+        <serial>nix-builds</serial>
+      </disk>
       <disk type='file' device='cdrom'>
         <driver name='qemu' type='raw'/>
         <target dev='sda' bus='sata'/>
