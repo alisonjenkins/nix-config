@@ -88,7 +88,6 @@ in
       ethtool
       fd
       fish
-      freeplane
       fzf
       gcc-unwrapped
       gimp

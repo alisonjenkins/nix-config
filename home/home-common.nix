@@ -90,7 +90,6 @@
         dive
         eog
         # eza
-        freeplane
         git
         gnumake
         grim
