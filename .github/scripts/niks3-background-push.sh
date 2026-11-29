@@ -53,6 +53,9 @@ niks3_gcroot_cleanup() {
   [ -d "$NIKS3_GCROOT_DIR" ] || return 0
   rm -f "$NIKS3_GCROOT_DIR/${GITHUB_RUN_ID:-manual}-"* 2>/dev/null || true
   find "$NIKS3_GCROOT_DIR" -maxdepth 1 -type l -mtime +1 -delete 2>/dev/null || true
+  # The CVE scans' nix-eval-jobs root directories (scripts/cve-lib.sh).
+  find "$NIKS3_GCROOT_DIR" -mindepth 1 -maxdepth 1 -type d -name 'cve-*' -mtime +1 \
+    -exec rm -rf {} + 2>/dev/null || true
 }
 
 # Strip query strings from any URL in the stream. niks3 v1.4.0 logs full
