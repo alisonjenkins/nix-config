@@ -229,11 +229,14 @@ needs:
 The nightly is not started by GitHub's cron, which ran the 02:00 job 7-10
 hours late. A systemd timer on home-k8s-master-1
 (`modules/nightly-update-trigger`, script `.github/scripts/nightly-dispatch.sh`)
-dispatches `update.yaml` at 02:00 local time with a fine-grained token that
-has only "Actions: read and write" on this repository (sops secret
-`nightly-dispatch-token`). The timer is not persistent, so a night the host
-was down is skipped rather than run on daytime power. When the token expires
-the dispatch fails with HTTP 401 in `journalctl -u nightly-update-trigger`,
+dispatches `update.yaml` at 02:00 local time. It logs in as a dispatch-only
+GitHub App whose sole permission is "Actions: read and write" on this
+repository (private key in sops secret `nightly-dispatch-app-key`, ID in
+`modules.nightlyUpdateTrigger.appId`), and uses an installation token that
+lasts an hour and is revoked after the dispatch. Nothing expires that needs
+renewing. The timer is not persistent, so a night the host was down is
+skipped rather than run on daytime power. A failed login or dispatch is
+explained in `journalctl -u nightly-update-trigger`,
 and the shepherd's missed-night issue appears the next day.
 
 `update-policy shepherd --prs FILE` takes the JSON of `gh pr list --json

@@ -8,11 +8,15 @@
 # Persistent=false: a night the host was down is skipped, not run late in the
 # day. update-shepherd.yaml opens an issue when a night is missed.
 #
-# Token: a fine-grained GitHub token, repository alisonjenkins/nix-config
-# only, permission "Actions: read and write" and nothing else (it can start
-# and cancel workflow runs; it cannot read or push code or touch secrets).
-# Store it with sops under the key given by `tokenSecret`. The dispatch
-# script and its tests are .github/scripts/nightly-dispatch.sh and
+# Credential: a dedicated GitHub App, "nix-config nightly dispatch", with
+# repository permission "Actions: read and write" and nothing else, installed
+# on alisonjenkins/nix-config only. It can start and cancel workflow runs; it
+# cannot read or push code or touch secrets. Each night the script signs a JWT
+# with the App's private key, gets an installation token limited to that repo
+# and actions: write (valid for an hour), dispatches, and revokes the token.
+# Store the private key (PEM) with sops under the key given by `keySecret` and
+# set `appId`. The dispatch script and its tests are
+# .github/scripts/nightly-dispatch.sh and
 # .github/scripts/tests/nightly-dispatch.bats.
 #
 # Check it with:  systemctl list-timers nightly-update-trigger
@@ -23,7 +27,7 @@ let
   cfg = config.modules.nightlyUpdateTrigger;
   dispatch = pkgs.writeShellApplication {
     name = "nightly-dispatch";
-    runtimeInputs = [ pkgs.curl pkgs.coreutils ];
+    runtimeInputs = [ pkgs.curl pkgs.coreutils pkgs.jq pkgs.openssl ];
     text = builtins.readFile (inputs.self + "/.github/scripts/nightly-dispatch.sh");
   };
 in
@@ -59,15 +63,30 @@ in
       description = "Branch the workflow runs on.";
     };
 
-    tokenSecret = lib.mkOption {
+    appId = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "1234567";
+      description = ''
+        ID (or client ID) of the dispatch-only GitHub App, from its settings
+        page. Not a secret. See the header of this module.
+      '';
+    };
+
+    keySecret = lib.mkOption {
       type = lib.types.str;
-      default = "nightly-dispatch-token";
-      description = "Name of the sops secret holding the token (see the header of this module).";
+      default = "nightly-dispatch-app-key";
+      description = "Name of the sops secret holding the App's private key (PEM).";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    sops.secrets.${cfg.tokenSecret} = {
+    assertions = [{
+      assertion = cfg.appId != null;
+      message = "modules.nightlyUpdateTrigger.appId must be set to the dispatch App's ID.";
+    }];
+
+    sops.secrets.${cfg.keySecret} = {
       owner = "root";
       mode = "0400";
     };
@@ -80,12 +99,13 @@ in
         REPO = cfg.repo;
         WORKFLOW = cfg.workflow;
         REF = cfg.ref;
-        TOKEN_FILE = "%d/token";
+        APP_ID = toString cfg.appId;
+        KEY_FILE = "%d/app-key";
       };
       serviceConfig = {
         Type = "oneshot";
         ExecStart = lib.getExe dispatch;
-        LoadCredential = "token:${config.sops.secrets.${cfg.tokenSecret}.path}";
+        LoadCredential = "app-key:${config.sops.secrets.${cfg.keySecret}.path}";
         DynamicUser = true;
         # It only talks to api.github.com.
         CapabilityBoundingSet = "";
