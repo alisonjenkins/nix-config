@@ -59,7 +59,6 @@ in
       ];
 
       initrd = {
-        systemd.enable = true;
         includeDefaultModules = false;
         # Hetzner Cloud exposes the root disk over virtio-SCSI (/dev/sda), so the
         # initrd needs virtio_scsi + sd_mod or /dev/disk/by-label/nixos never
@@ -258,10 +257,10 @@ in
 
     # Cap journal size; persist to disk so early-boot failures survive a hang
     # (read /var/log/journal from rescue). Storage=persistent creates the dir.
-    services.journald.extraConfig = ''
-      SystemMaxUse=50M
-      Storage=persistent
-    '';
+    services.journald.settings.Journal = {
+      SystemMaxUse = "50M";
+      Storage = "persistent";
+    };
 
     # Disable unnecessary services
     services.fwupd.enable = false;
