@@ -182,6 +182,27 @@
         "version": "21.0.14"
       },
       "review_note": "Probe asks for 21.0.14 rather than 21.0.13.1 because nixpkgs reports 21.0.x.1 respins as plain 21.0.x (21.0.12.1 shows as 21.0.12), so 21.0.13 cannot tell the fixed respin from the vulnerable 21.0.13+9. Drop earlier by hand if sources.json already points at jdk-21.0.13.1."
+    },
+    {
+      "id": "jovian-nixos",
+      "class": "lockstep",
+      "kind": "flake-input",
+      "site": { "input": "jovian-nixos" },
+      "pinned": "Jovian-NixOS 628c0e0d (development, 2026-11-28)",
+      "since": "2026-11-29",
+      "reviewed": "2026-11-29",
+      "review_by": "2027-01-31",
+      "reason": "Jovian-NixOS c627ed9 (2026-11-28) added an assertion that the system nixpkgs is at least 27.05 (\"Jovian NixOS requires NixOS unstable (version >= 27.05)\"), so every later commit fails to evaluate ali-steam-deck on NixOS 26.11. The rev held before (2026-10-27) still set services.scx, which 26.11 rejects. 628c0e0d is the last commit before the assertion and evaluates ali-steam-deck on 26.11.",
+      "removal": "Move ali-steam-deck to nixpkgs_unstable, or wait for Jovian to support a stable release again; then drop the rev from the jovian-nixos URL in flake.nix, run nix flake lock, and delete this entry.",
+      "upstream": "https://github.com/Jovian-Experiments/Jovian-NixOS/commit/c627ed9",
+      "probe": {
+        "type": "command",
+        "cmd": ["nix", "eval", "--raw", "--override-input", "jovian-nixos",
+                "github:Jovian-Experiments/Jovian-NixOS/development",
+                ".#nixosConfigurations.ali-steam-deck.config.system.build.toplevel.drvPath"],
+        "timeout": 1800,
+        "meaning": "removable"
+      }
     }
   ]
 }

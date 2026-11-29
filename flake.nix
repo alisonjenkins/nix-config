@@ -39,7 +39,9 @@
       };
     };
     jovian-nixos = {
-      url = "github:Jovian-Experiments/Jovian-NixOS";
+      # Jovian asserts NixOS >= 27.05 since c627ed9 (2026-11-28); 628c0e0d is
+      # its last commit that supports 26.11. See pins/registry.json.
+      url = "github:Jovian-Experiments/Jovian-NixOS/628c0e0da28155a50151cdae09a9dae8f618bed9";
       inputs.nixpkgs.follows = "nixpkgs_unstable";
     };
     # Home Manager modules for the Valve Steam Frame (SteamOS, aarch64):
