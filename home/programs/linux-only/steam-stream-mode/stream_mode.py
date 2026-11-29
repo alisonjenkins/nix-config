@@ -2088,6 +2088,10 @@ class Session:
         target = client_size(key, self.clients, self.max_capture)
         if self.output is None:
             return changed
+        # The headset's rate is not learned per client: it is SteamVR's, and
+        # a size learned mid-stream must not drop a 90 Hz panel to 60.
+        if self.vr_stream and self.vr_refresh is not None:
+            refresh = self.vr_refresh
         current_refresh = output_refresh(self.output)
         if output_logical_size(self.output) == target and current_refresh in (None, refresh):
             return changed

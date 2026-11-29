@@ -3949,6 +3949,17 @@ class TestHeadsetClientResolution(unittest.TestCase):
         stream_mode.handle_steam_line(s, self.LINE, None)
         self.assertEqual(self.saved[-1]["42"]["refresh"], stream_mode.DEFAULT_REFRESH)
 
+    def test_an_unknown_frame_rate_keeps_a_vr_stream_at_its_headset_rate(self):
+        refreshes = []
+        stream_mode.set_output_mode = lambda n, w, h, r: refreshes.append(r) or True
+        stream_mode.publish_target = lambda o, w, h, r=None: refreshes.append(r) or True
+        s = self.streaming_session()
+        s.vr_stream = True
+        s.vr_refresh = 90
+        refreshes.clear()
+        stream_mode.handle_steam_line(s, self.LINE, None)
+        self.assertEqual(refreshes, [90, 90])
+
     def test_the_resolution_is_fitted_inside_the_limit(self):
         s = self.streaming_session()
         line = "Client resolution: 2560x1440, maximum capture: 1920x1080 -nan FPS\n"

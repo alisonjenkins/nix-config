@@ -147,10 +147,17 @@ grep -c libextest /proc/$(pgrep -f 'steamrt64/steam ' | head -1)/maps
 grep -l 'extest fake device' /sys/class/input/*/name
 ```
 
-A `0`, or no fake device while a client streams, means the loader skipped it.
+A `0` means the loader skipped it in that process.
 `journalctl --user | grep 'libextest.*wrong ELF class'` names which build was
 skipped. One such line per process is normal, because each process skips the
 build for the other ABI. Every process skipping it is the fault.
+
+A non-zero count with no fake device has two causes. extest creates its
+device lazily, on the first XTEST call, so either nothing has called it yet,
+or the device is being rebuilt: the patched extest replaces it whenever the
+bounding box of the outputs changes size, so it can be missing for a moment
+after earlier calls. Look again a second later, and check which process makes
+the XTEST calls while a client streams.
 
 Steam reads `LD_PRELOAD` once, at start.
 **After a switch, fully restart Steam** or it keeps the old build. On
