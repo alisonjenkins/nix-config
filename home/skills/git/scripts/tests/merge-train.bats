@@ -37,6 +37,23 @@ set -euo pipefail
 
 printf 'gh %s\n' "\$*" >>"\$MT_FIX/calls.log"
 
+# gh-5xx-count: fail the next N "gh pr list" calls with a GitHub 504.
+# gh-404: fail every "gh pr list" call with a 404, which is not transient.
+if [[ "\${1:-}:\${2:-}" == "pr:list" ]]; then
+  if [[ -f "\$MT_FIX/gh-404" ]]; then
+    echo "HTTP 404: Not Found (https://api.github.com/graphql)" >&2
+    exit 1
+  fi
+  if [[ -f "\$MT_FIX/gh-5xx-count" ]]; then
+    left="\$(cat "\$MT_FIX/gh-5xx-count")"
+    if ((left > 0)); then
+      echo "\$((left - 1))" >"\$MT_FIX/gh-5xx-count"
+      echo "HTTP 504: 504 Gateway Timeout (https://api.github.com/graphql)" >&2
+      exit 1
+    fi
+  fi
+fi
+
 apply_jq() {
   local json="\$1" expr="\$2"
   if [[ -n "\$expr" ]]; then
@@ -802,4 +819,41 @@ HOOK
   [[ "$output" != *"contains fixup"* ]]
   [ "$(origin_sha refs/heads/main)" = "$before" ]
   ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
+
+@test "31. a GitHub 504 on a gh call is retried and the train still lands" {
+  export QUEUE_GH_RETRY_DELAY=0
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  echo 2 >"$MT_FIX/gh-5xx-count"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"transient GitHub error (attempt 1/"* ]]
+  [[ "$output" == *"transient GitHub error (attempt 2/"* ]]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "32. a GitHub 504 that outlasts QUEUE_GH_RETRIES stops the run without landing" {
+  export QUEUE_GH_RETRY_DELAY=0 QUEUE_GH_RETRIES=2
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+  echo 99 >"$MT_FIX/gh-5xx-count"
+
+  run bash "$script"
+  [ "$status" -ne 0 ]
+  [ "$(grep -c '^gh pr list ' "$MT_FIX/calls.log")" -eq 3 ]
+  [[ "$output" == *"504 Gateway Timeout"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "33. a non-transient gh failure is not retried" {
+  export QUEUE_GH_RETRY_DELAY=0
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/gh-404"
+
+  run bash "$script"
+  [ "$status" -ne 0 ]
+  [ "$(grep -c '^gh pr list ' "$MT_FIX/calls.log")" -eq 1 ]
+  [[ "$output" != *"transient GitHub error"* ]]
 }
