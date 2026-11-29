@@ -25,3 +25,48 @@ comment = "False positive. polkit-1.pam is the NixOS-generated PAM config file f
 cve = ["CVE-2021-44228", "CVE-2021-45046"]
 until = "2027-02-25"
 comment = "False positive. navigator-1.1-tex is the TeX Live 'navigator' package (PDF navigation for plain TeX/ConTeXt), not Java or log4j; vulnix matches the bare name 'navigator' to a CPE listed under Log4Shell."
+
+["inetutils-2.7"]
+cve = ["CVE-2026-24061", "CVE-2026-32746", "CVE-2026-28372"]
+until = "2026-12-29"
+comment = "False positive. nixpkgs 26.11 applies CVE-2026-24061_1.patch, CVE-2026-24061_2.patch, CVE-2026-32746.patch and CVE-2026-28372.patch, but 26.11 derivations keep `patches` under __structuredAttrs, where vulnix does not look. All three are telnetd bugs, and no host enables telnetd or inetd. It reaches the desktops through xen's ifconfig (virt-manager -> libvirt -> xen) and solaar's test dependencies."
+
+["duckdb-1.5.5"]
+cve = ["CVE-2026-111497"]
+until = "2026-12-29"
+comment = "Build-only. duckdb is a test dependency (nativeBuildInputs) of python narwhals, reached through qemu -> ceph -> python3-env. Its vendored brotli 1.1.0 is never in a runtime closure."
+
+["snappy-1.2.1"]
+cve = ["CVE-2023-28115", "CVE-2023-41330"]
+until = "2026-12-29"
+comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library, not Google's snappy compressor. Build-only here as well: pyarrow/arrow-cpp under the font tooling (noto-fonts-color-emoji -> nototools -> afdko)."
+
+["snappy-1.2.2"]
+cve = ["CVE-2023-28115", "CVE-2023-41330"]
+until = "2026-12-29"
+comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library, not Google's snappy compressor. Build-only here as well: pyarrow/arrow-cpp under the font tooling (noto-fonts-color-emoji -> nototools -> afdko)."
+
+["snappy-0.4.jar"]
+cve = ["CVE-2023-28115", "CVE-2023-41330"]
+until = "2026-12-29"
+comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library; this is a Java snappy jar fetched into a Gradle/Maven dependency cache."
+
+["snappy-0.4.pom"]
+cve = ["CVE-2023-28115", "CVE-2023-41330"]
+until = "2026-12-29"
+comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library; this is a Java snappy POM fetched into a Gradle/Maven dependency cache."
+
+["thrift-0.25.0"]
+cve = ["CVE-2021-24028"]
+until = "2026-12-29"
+comment = "False positive. CVE-2021-24028 is for Facebook's fbthrift, not Apache Thrift. Build-only as well: arrow-cpp under pyarrow, reached through font build tooling and test dependencies."
+
+["memcached-1.6.45"]
+cve = ["CVE-2022-26635"]
+until = "2026-12-29"
+comment = "False positive. CVE-2022-26635 is for php-memcached, not the memcached server. Build-only as well: a test-dependency chain (django -> pymemcache -> python-memcached) under akonadi's build inputs on the installer ISO."
+
+["avahi-0.8"]
+cve = ["CVE-2021-26720"]
+until = "2026-12-29"
+comment = "False positive. CVE-2021-26720 is in Debian's avahi-daemon-check-dns.sh packaging script, which nixpkgs does not ship. Build-only on the servers too: yazi -> ffmpeg-headless 9 -> rubberband -> openjdk -> cups -> avahi."
