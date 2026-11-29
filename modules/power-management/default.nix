@@ -513,6 +513,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # scxctl splits its --args value on commas, so an argument that holds
+    # one (e.g. --log-level warn,tokio=info) would reach the scheduler as two.
+    assertions = [{
+      assertion = !(lib.any (lib.hasInfix ",") (cfg.onBattery.scxArgs ++ cfg.onAC.scxArgs));
+      message = "modules.powerManagement: scxArgs must not contain commas; scxctl splits --args on them.";
+    }];
+
     # Disable NMI watchdog — only needed for kernel debugging, saves ~1W
     boot.kernel.sysctl."kernel.nmi_watchdog" = 0;
 
