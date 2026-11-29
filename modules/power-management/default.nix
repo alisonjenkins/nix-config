@@ -172,6 +172,7 @@ let
         kbd_backlight_off() {
           local current
           current=$(${pkgs.qmk_hid}/bin/qmk_hid --vid 32ac --pid ${cfg.onBattery.kbdBacklightOff} via --rgb-brightness 2>&1 | grep -oP '\d+')
+          mkdir -p /run/power-management
           if [ -n "$current" ] && [ "$current" != "0" ]; then
             echo "$current" > /run/power-management/kbd-brightness-saved
           fi
