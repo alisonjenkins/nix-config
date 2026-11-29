@@ -295,6 +295,48 @@ class CveDiffTest(unittest.TestCase):
         self.assertIn("| curl | 8.20 | [CVE-2026-2](https://nvd.nist.gov/vuln/detail/CVE-2026-2) | 7.5 | srv |", out)
         self.assertIn("| glibc | 2.42 | [CVE-2026-6](https://nvd.nist.gov/vuln/detail/CVE-2026-6) | 7.8 | desk |", out)
 
+    def test_cve_new_to_a_host_fails_even_when_another_host_had_it(self):
+        curl = item("curl", "8.20", ["CVE-2026-2"], {"CVE-2026-2": 7.5})
+        rc, out = self.run_diff(
+            [curl],
+            [curl],
+            "--base-closures", self.closures("base", {"desk": [drv("curl", "8.20")], "srv": []}),
+            "--head-closures", self.closures("head", {"desk": [drv("curl", "8.20")], "srv": [drv("curl", "8.20")]}),
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn("| desk | 0 | 0 | 0 | 1 | 0 |", out)
+        self.assertIn("| srv | 1 | 1 | 0 | 0 | 0 |", out)
+        self.assertIn("| curl | 8.20 | [CVE-2026-2](https://nvd.nist.gov/vuln/detail/CVE-2026-2) | 7.5 | srv |", out)
+        self.assertIn("- curl CVE-2026-2: CVSS 7.5; new on srv, already on desk on the base", out)
+
+    def test_cve_gone_from_one_host_is_fixed_there(self):
+        zlib = item("zlib", "1.3", ["CVE-2026-3"], {"CVE-2026-3": 5.0})
+        rc, out = self.run_diff(
+            [zlib],
+            [zlib],
+            "--base-closures", self.closures("base", {"desk": [drv("zlib", "1.3")], "srv": [drv("zlib", "1.3")]}),
+            "--head-closures", self.closures("head", {"desk": [drv("zlib", "1.3")], "srv": []}),
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("| srv | 0 | 0 | 1 | 0 | 0 |", out)
+        self.assertIn("### Fixed by this change (1)", out)
+        self.assertIn("| 5.0 | srv |", out)
+
+    def test_new_on_a_host_is_judged_by_that_hosts_runtime(self):
+        # gcc runs on desk, but on srv, where it is new, it is only used to build.
+        gcc = item("gcc", "14", ["CVE-2026-20"], {"CVE-2026-20": 9.8})
+        rc, out = self.run_diff(
+            [gcc],
+            [gcc],
+            "--base-closures", self.closures("base", {"desk": [drv("gcc", "14")], "srv": []}),
+            "--head-closures", self.closures("head", {"desk": [drv("gcc", "14")], "srv": [drv("gcc", "14")]}),
+            "--runtime", self.runtime_dirs({"desk": ["gcc-14"], "srv": ["glibc-2.42"]}),
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("| srv | 1 | 0 | 0 | 0 | 0 |", out)
+        self.assertIn("New, build-time only (1, not failing)", out)
+        self.assertIn("| build only | srv |", out)
+
     def test_equal_derivations_at_other_paths_are_attributed(self):
         # vulnix keeps one path for derivations with the same name and patches.
         kept, other = "/nix/store/" + "a" * 32 + "-zlib-1.3.drv", "/nix/store/" + "b" * 32 + "-zlib-1.3.drv"

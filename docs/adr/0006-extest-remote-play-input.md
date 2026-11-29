@@ -1,6 +1,6 @@
 # 0006. Map Remote Play input to global coordinates in extest
 
-- Status: Accepted, pending live test of the multi-output case
+- Status: Accepted, pending live test of the multi-output case. Amended by [0068](0068-extest-for-64-bit-steam.md): built for both ABIs
 - Date: 2026-09-23 (recorded 2026-09-24)
 
 ## Context

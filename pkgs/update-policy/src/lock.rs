@@ -33,6 +33,12 @@ pub struct LockedInput {
     pub key: Option<String>,
     /// The original reference, for messages.
     pub original: String,
+    /// The branch or tag in the original reference (`ref`), if any.
+    pub reference: Option<String>,
+    /// Every root input name that points straight at this node. `via`
+    /// keeps only the shortest path, so an alias of `nixpkgs` (another root
+    /// input locked to the same node) would otherwise hide it.
+    pub root_names: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +143,13 @@ pub fn inputs(text: &str) -> Result<Vec<LockedInput>, Vec<LockError>> {
         }
     }
 
+    let mut root_names: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (input_name, target) in &lock.nodes[&lock.root].inputs {
+        if let Some(target) = target.as_str() {
+            root_names.entry(target).or_default().push(input_name.clone());
+        }
+    }
+
     let mut out = Vec::new();
     let mut errors = Vec::new();
     for (name, path) in via {
@@ -150,10 +163,12 @@ pub fn inputs(text: &str) -> Result<Vec<LockedInput>, Vec<LockError>> {
         };
         match key_for(&name, source) {
             Ok(key) => out.push(LockedInput {
-                node: name,
                 via: path,
                 key,
                 original: describe(original),
+                reference: s(original, "ref").map(str::to_string),
+                root_names: root_names.get(name.as_str()).cloned().unwrap_or_default(),
+                node: name,
             }),
             Err(e) => errors.push(e),
         }
@@ -199,6 +214,23 @@ mod tests {
             ]
         );
         assert_eq!(got[2].original, "type=github owner=NixOS repo=nixpkgs ref=nixos-unstable");
+        assert_eq!(got[2].reference.as_deref(), Some("nixos-unstable"));
+        assert_eq!(got[4].reference, None);
+    }
+
+    #[test]
+    fn root_names_list_every_root_alias_of_a_node() {
+        let lock = r#"{"version": 7, "root": "root", "nodes": {
+            "root": {"inputs": {"base": "np", "nixpkgs": "np", "stylix": "stylix"}},
+            "np": {"original": {"type": "github", "owner": "NixOS", "repo": "nixpkgs", "ref": "nixos-26.05"}},
+            "stylix": {"inputs": {"nixpkgs": "np"}, "original": {"type": "github", "owner": "danth", "repo": "stylix", "ref": "release-25.11"}}
+        }}"#;
+        let got = inputs(lock).unwrap();
+        let np = got.iter().find(|i| i.node == "np").unwrap();
+        assert_eq!(np.via, "base");
+        assert_eq!(np.root_names, vec!["base".to_string(), "nixpkgs".to_string()]);
+        let stylix = got.iter().find(|i| i.node == "stylix").unwrap();
+        assert_eq!(stylix.root_names, vec!["stylix".to_string()]);
     }
 
     #[test]

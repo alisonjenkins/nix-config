@@ -109,8 +109,10 @@ An update auto-merges only when all of these pass:
    the top-level Markdown files (a module or host change can swap package
    versions as surely as a lock bump). It evaluates every NixOS host on the PR's base and head (nothing is built),
    leaves out each host whose derivation is the same on both sides, and runs
-   vulnix from the base's nixpkgs over the rest. A (package, CVE) pair the
-   head has and the base did not fails when any of these hold:
+   vulnix from the base's nixpkgs over the rest. A (package, CVE) pair that
+   a host has on the head and did not have on the base fails when any of
+   these hold (judged per host, so a CVE another host already had still
+   counts as new on a host it reaches for the first time):
    - its CVSSv3 score is 7.0 or higher;
    - it is in CISA's Known Exploited Vulnerabilities catalog, whatever its
      score and whether or not NVD has scored it yet;
@@ -238,6 +240,30 @@ prints the decisions, so a stuck PR can be diagnosed locally.
 GitHub Action has no tier, or when an Action outside the `own` tier is not
 pinned to a full commit SHA. It warns when an exception is past its
 `review_by` date. Each error names the file, the source and the entry to add.
+
+It also fails when a flake input follows a different release from `nixpkgs`.
+An input follows a release when its `ref` names one: `nixos-26.05`,
+`nixos-26.05-small`, `nixpkgs-26.05-darwin`, `release-26.05` (home-manager,
+stylix) or `nix-darwin-26.05`. Refs such as `master`, `nixos-unstable`, `main`
+or a tag follow no release and are not compared. Modules built for one release
+read options another release renamed or removed, so a mismatch shows up as a
+warning at best and a broken host at worst; stylix and home-manager each have
+their own release check for the same reason. The error names the input, both
+releases and the fix: change the ref in `flake.nix` and run
+`nix flake update <input>`, or, for a nested input, update the flake that
+brings it in. When an input must stay on another release on purpose, add it to
+`release_exceptions` in `pins/sources.json`:
+
+```json
+{"input": "nixpkgs_old", "release": "24.11", "reason": "why", "review_by": "2026-12-28"}
+```
+
+`input` is the path in the lock (`stylix`, or `ali-neovim/nixvim` for a
+nested one) and `release` is the one release allowed, so moving the input to
+yet another release fails again. An entry that no longer matches (the input
+is gone, or now follows another release, or follows `nixpkgs`'s) is an error,
+so it gets removed with the reason it existed for. A passed `review_by` is a
+warning.
 Run it with `just update-policy-check`. Its tests run when the package
 builds; `just update-policy-mutants` runs cargo-mutants, and every mutant
 should be caught.

@@ -6,6 +6,7 @@ pub mod date;
 pub mod files;
 pub mod lock;
 pub mod pattern;
+pub mod release;
 pub mod shepherd;
 pub mod sources;
 pub mod workflows;

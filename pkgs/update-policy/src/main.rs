@@ -15,8 +15,10 @@ const USAGE: &str = "usage: update-policy check [--repo DIR] [--sources FILE] [-
 check:
 Checks that every flake input in DIR/flake.lock and every GitHub Action in
 DIR/.github has a trust tier in the sources file (default
-DIR/pins/sources.json), and that Actions outside the `own` tier are pinned to
-a commit SHA. See docs/update-policy.md.
+DIR/pins/sources.json), that Actions outside the `own` tier are pinned to
+a commit SHA, and that every input whose ref names a release (nixos-26.05,
+release-26.05, ...) follows the same release as nixpkgs, unless
+`release_exceptions` allows it. See docs/update-policy.md.
 
 bump: moves each direct flake input to the newest upstream commit that has
 been visible for its tier's cooldown (first-seen times are kept in
