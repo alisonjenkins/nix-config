@@ -152,6 +152,59 @@ EXTRALINKS
       esac
     done < <(${pactl} subscribe 2>/dev/null)
   '';
+
+  steamLinkAudioLinks = lib.concatMapStringsSep "\n" (l: "${l.output} ${l.input}") cfg.steamLinkAudio.links;
+
+  steamLinkAudioScript = pkgs.writeShellApplication {
+    name = "steam-link-audio";
+    runtimeInputs = [ pkgs.pulseaudio pkgs.pipewire pkgs.gnugrep pkgs.coreutils ];
+    text = ''
+      SINK=${lib.escapeShellArg cfg.steamLinkAudio.sink}
+
+      has_sink() {
+        pactl list short sinks 2>/dev/null | cut -f2 | grep -qxF "$SINK"
+      }
+
+      link_pairs() {
+        local label=$1 failed=0 err
+        while read -r out_port in_port; do
+          [ -n "$out_port" ] || continue
+          if err="$(pw-link "$out_port" "$in_port" 2>&1)"; then
+            echo "event=link state=created set=$label out=$out_port in=$in_port"
+          elif [[ "$err" != *"File exists"* ]]; then
+            echo "event=link state=failed set=$label out=$out_port in=$in_port error=''${err//$'\n'/ }" >&2
+            failed=$((failed + 1))
+          fi
+        done
+        [ "$failed" -eq 0 ] || echo "event=link state=missing set=$label count=$failed" >&2
+      }
+
+      reassert() {
+        if has_sink; then
+          link_pairs headset <<'LINKS'
+      ${steamLinkAudioLinks}
+      LINKS
+        fi
+        link_pairs extra <<'EXTRALINKS'
+      ${extraRelinkList}
+      EXTRALINKS
+      }
+
+      echo "event=start sink=$SINK"
+      reassert
+      while read -r line; do
+        case "$line" in
+          *"'new'"*sink*|*"'remove'"*sink*)
+            # The sink's ports register just after the node itself.
+            sleep 1
+            reassert
+            ;;
+        esac
+      done < <(pactl subscribe 2>/dev/null)
+      echo "event=exit reason=pactl_subscribe_ended" >&2
+      exit 1
+    '';
+  };
 in
 {
   options.modules.vr = {
@@ -251,6 +304,41 @@ in
         host with any additional Steam library folder (e.g. a second drive)
         Steam is configured to install into.
       '';
+    };
+    steamLinkAudio = {
+      sink = lib.mkOption {
+        type = lib.types.str;
+        default = "vrlink-sink";
+        description = "PipeWire node name of the sink Steam Link VR creates for the headset.";
+      };
+      links = lib.mkOption {
+        type = lib.types.listOf (lib.types.submodule {
+          options = {
+            output = lib.mkOption {
+              type = lib.types.str;
+              description = "Source port, as `node:port`.";
+            };
+            input = lib.mkOption {
+              type = lib.types.str;
+              description = "Destination port, as `node:port`.";
+            };
+          };
+        });
+        default = [ ];
+        example = [{
+          output = "effect_output.binaural71:output_FL";
+          input = "vrlink-sink:playback_FL";
+        }];
+        description = ''
+          PipeWire port links made whenever the Steam Link VR sink appears,
+          for audio that never follows the default sink there. A stream
+          pinned to one node (`node.dont-reconnect`, as Element Call's
+          surround stream is) stays on it when the default moves to the
+          headset, and `pactl move-sink-input` refuses to move it. The links
+          go with the sink when the headset disconnects. extraRelinkPorts is
+          reasserted on the same events.
+        '';
+      };
     };
   };
 
@@ -359,6 +447,20 @@ in
         timerConfig = {
           OnBootSec = "2min";
           OnUnitActiveSec = "10min";
+        };
+      };
+    })
+
+    (lib.mkIf (cfg.enable && cfg.steamLinkAudio.links != [ ]) {
+      systemd.user.services.steam-link-audio = {
+        description = "Link extra audio into the Steam Link VR headset sink";
+        wantedBy = [ "graphical-session.target" ];
+        after = [ "pipewire.service" "wireplumber.service" ];
+        bindsTo = [ "pipewire.service" ];
+        serviceConfig = {
+          ExecStart = lib.getExe steamLinkAudioScript;
+          Restart = "on-failure";
+          RestartSec = 5;
         };
       };
     })
