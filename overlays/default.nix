@@ -3,13 +3,15 @@
 , ...
 }:
 let
-  # Shared openldap override applied across every channel (top-level
-  # nixpkgs + master/unstable/stable). Multiple openldap derivations
-  # land in the closure (different versions across channels), so the
-  # override has to ride along with each channel's `import nixpkgs`
-  # — overriding only top-level `pkgs.openldap` leaves `pkgs.master`'s
-  # own openldap (2.6.13) un-patched and the build still fails the
-  # same flaky `test018-syncreplication-persist` mdb test.
+  # openldap with its flaky syncreplication tests removed, for package
+  # sets where openldap gets built locally: top-level nixpkgs (our own
+  # overlays, such as `systemd`, can change its inputs) and nixpkgs
+  # master (commits ahead of Hydra are not cached). Every openldap
+  # consumer links it (cyrus_sasl, nfs-utils, zfs, libvirt, QEMU, ...),
+  # so this overlay moves all of them off cache.nixos.org. Never add it
+  # to the nixos-* channel imports (stable, unstable): Hydra has built
+  # those, so their plain openldap is a cache hit and its tests never run
+  # here.
   openldapOverlay = _final: prev:
     let
       # Patch applied to every openldap derivation. Consumers
@@ -324,7 +326,6 @@ in
     stable = import inputs.nixpkgs_stable {
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
-      overlays = [ openldapOverlay ];
     };
   };
 
@@ -333,7 +334,6 @@ in
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
       overlays = [
-        openldapOverlay
         (mfinal: mprev: {
           # `programs.gamescope.capSysNice` puts CAP_SYS_NICE in gamescope's
           # *ambient* set so the game it wraps inherits RT scheduling. Every
