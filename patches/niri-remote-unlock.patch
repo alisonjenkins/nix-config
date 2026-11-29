@@ -1,26 +1,27 @@
 diff --git a/src/dbus/freedesktop_login1.rs b/src/dbus/freedesktop_login1.rs
+index 6e3bbc7..67eaa9e 100644
 --- a/src/dbus/freedesktop_login1.rs
 +++ b/src/dbus/freedesktop_login1.rs
-@@ -4,6 +4,7 @@
-
+@@ -5,6 +5,7 @@ use zbus::names::InterfaceName;
  pub enum Login1ToNiri {
      LidClosedChanged(bool),
+     PrepareForSleep(bool),
 +    SessionUnlockRequested,
  }
-
+ 
  pub fn start(
-@@ -12,6 +13,7 @@
+@@ -13,6 +14,7 @@ pub fn start(
      let conn = zbus::blocking::Connection::system()?;
-
-     let async_conn = conn.inner().clone();
+ 
+     let to_niri_sleep = to_niri.clone();
 +    let unlock_to_niri = to_niri.clone();
+ 
+     let async_conn = conn.inner().clone();
      let future = async move {
-         let proxy = fdo::PropertiesProxy::new(
-             &async_conn,
-@@ -101,5 +103,80 @@
-         .spawn(future, "monitor login1 property changes");
-     task.detach();
-
+@@ -150,5 +152,80 @@ pub fn start(
+         .spawn(sleep_future, "monitor login1 sleep")
+         .detach();
+ 
 +    // logind's own idea of "unlocked" (loginctl unlock-session, or a
 +    // polkit-driven session switch) is otherwise a dead end here: niri only
 +    // ever writes LockedHint on logind (see update_locked_hint), it never
@@ -99,28 +100,19 @@ diff --git a/src/dbus/freedesktop_login1.rs b/src/dbus/freedesktop_login1.rs
      Ok(conn)
  }
 diff --git a/src/niri.rs b/src/niri.rs
+index 1c47504..30472e4 100644
 --- a/src/niri.rs
 +++ b/src/niri.rs
-@@ -2328,10 +2328,18 @@
-
-     #[cfg(feature = "dbus")]
-     pub fn on_login1_msg(&mut self, msg: Login1ToNiri) {
--        let Login1ToNiri::LidClosedChanged(is_closed) = msg;
--
--        trace!("login1 lid {}", if is_closed { "closed" } else { "opened" });
--        self.set_lid_closed(is_closed);
-+        match msg {
-+            Login1ToNiri::LidClosedChanged(is_closed) => {
-+                trace!("login1 lid {}", if is_closed { "closed" } else { "opened" });
-+                self.set_lid_closed(is_closed);
-+            }
+@@ -2686,6 +2686,12 @@ impl State {
+                 };
+                 self.niri.ignore_power_key_until = Some(until);
+             }
 +            Login1ToNiri::SessionUnlockRequested => {
 +                trace!("login1 requested session unlock");
 +                self.niri.unlock();
 +                self.niri.activate_monitors(&mut self.backend);
 +                self.niri.notify_activity();
 +            }
-+        }
+         }
      }
-
-     #[cfg(feature = "dbus")]
+ 
