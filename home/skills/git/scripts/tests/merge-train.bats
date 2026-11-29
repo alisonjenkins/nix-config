@@ -788,3 +788,18 @@ HOOK
   [ "$status" -eq 0 ]
   ! grep -q '^gh run' "$MT_FIX/calls.log"
 }
+
+@test "30. a missing helper script stops the run instead of skipping every PR as a fixup" {
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+  lone="$BATS_TEST_TMPDIR/lone"
+  mkdir -p "$lone"
+  cp "$script" "$lone/merge-train.sh"
+
+  run bash "$lone/merge-train.sh"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"error: helper script missing or not executable: $lone/check-no-fixups.sh"* ]]
+  [[ "$output" != *"contains fixup"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+  ! grep -E '^gh pr (edit|comment|create)' "$MT_FIX/calls.log"
+}
