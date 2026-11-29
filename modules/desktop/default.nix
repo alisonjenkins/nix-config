@@ -2116,7 +2116,9 @@ in
         alsa.enable = true;
         alsa.support32Bit = true;
         enable = true;
-        jack.enable = true;
+        # No jack.enable: it is deprecated (global LD_LIBRARY_PATH impurity).
+        # JACK clients run through `pw-jack` from pipewire.jack instead; the
+        # only one in this repo is Audacity (home/home-common.nix).
         pulse.enable = true;
 
         audio = {

@@ -74,7 +74,20 @@
         # unigine-heaven  # commented out due to hash mismatch
         # vesktop
         appimage-run
-        audacity
+        # services.pipewire.jack.enable is gone (deprecated in 26.11 for its
+        # global LD_LIBRARY_PATH), so Audacity's "JACK Audio Connection Kit"
+        # host only finds PipeWire's libjack through the pw-jack wrapper.
+        (symlinkJoin {
+          name = "audacity-pw-jack-${audacity.version}";
+          inherit (audacity) version meta;
+          paths = [ audacity ];
+          nativeBuildInputs = [ makeWrapper ];
+          postBuild = ''
+            rm $out/bin/audacity
+            makeWrapper ${pipewire.jack}/bin/pw-jack $out/bin/audacity \
+              --add-flags ${audacity}/bin/audacity
+          '';
+        })
         aws-vault
         awscli2
         bc
