@@ -2,6 +2,7 @@
 , inputs
 , lib
 , username
+, osConfig ? null
 , ...
 }: {
   imports = [
@@ -165,10 +166,8 @@
     if pkgs.stdenv.hostPlatform.isLinux
     then true
     else false;
-  targets.genericLinux.enable =
-    if pkgs.stdenv.hostPlatform.isLinux
-    then true
-    else false;
+  # osConfig is set only when home-manager runs as a NixOS or nix-darwin module.
+  targets.genericLinux.enable = pkgs.stdenv.hostPlatform.isLinux && osConfig == null;
 
   services = {
     # ssh-agent disabled in favour of 1Password's SSH agent (see
