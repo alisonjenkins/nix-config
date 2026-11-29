@@ -100,6 +100,57 @@ fn untiered_sources_fail_with_locations() {
 }
 
 #[test]
+fn input_on_another_release_fails_until_excepted() {
+    let repo = Repo::new("release");
+    repo.write(
+        "pins/sources.json",
+        &SOURCES.replace(r#"{"match": "github:nixos/nixpkgs", "tier": "core"},"#, r#"{"match": "github:nixos/nixpkgs", "tier": "core"}, {"match": "github:nix-community/stylix", "tier": "core"},"#),
+    );
+    repo.write(
+        "flake.lock",
+        r#"{"version": 7, "root": "root", "nodes": {
+          "root": {"inputs": {"nixpkgs": "nixpkgs", "stylix": "stylix"}},
+          "nixpkgs": {"original": {"type": "github", "owner": "NixOS", "repo": "nixpkgs", "ref": "nixos-26.05"}},
+          "stylix": {"original": {"type": "github", "owner": "nix-community", "repo": "stylix", "ref": "release-25.11"}}}}"#,
+    );
+    let out = repo.run(&[]);
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "{}{}",
+        stdout(&out),
+        stderr(&out)
+    );
+    let text = stdout(&out);
+    assert!(
+        text.contains("error: flake input `stylix` follows release 25.11 (ref `release-25.11`), but `nixpkgs` follows 26.05. Fix: change its ref to `release-26.05` in flake.nix and run `nix flake update stylix`."),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("2 flake inputs, 1 action references checked; 1 error(s), 0 warning(s)\n"),
+        "{text}"
+    );
+
+    let sources = fs::read_to_string(repo.path().join("pins/sources.json")).unwrap();
+    let sources = sources.trim_end().strip_suffix('}').unwrap().to_string()
+        + r#", "release_exceptions": [{"input": "stylix", "release": "25.11", "reason": "waiting on a fix", "review_by": "2026-12-01"}]}"#;
+    repo.write("pins/sources.json", &sources);
+    let out = repo.run(&[]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}{}",
+        stdout(&out),
+        stderr(&out)
+    );
+    assert!(
+        stdout(&out).ends_with("0 error(s), 0 warning(s)\n"),
+        "{}",
+        stdout(&out)
+    );
+}
+
+#[test]
 fn bad_sources_file_exits_2_and_lists_problems() {
     let repo = Repo::new("bad");
     repo.write(

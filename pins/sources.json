@@ -110,6 +110,11 @@
       "note": "GNOME's own GitLab."
     },
     {
+      "match": "github:gnome/*",
+      "tier": "established",
+      "note": "GNOME's read-only GitHub mirror of its GitLab; stylix release-26.05 takes gnome-shell from here."
+    },
+    {
       "match": "action:determinatesystems/*",
       "tier": "established"
     },
@@ -235,5 +240,13 @@
       "note": "Aggregates packages from any user."
     }
   ],
-  "exceptions": []
+  "exceptions": [],
+  "release_exceptions": [
+    {
+      "input": "nixpkgs_old",
+      "release": "24.11",
+      "reason": "home-kvm-hypervisor-1 takes libvirt and QEMU from nixos-24.11 until PR #1119 moves them to the main nixpkgs; that PR removes this input and this entry with it.",
+      "review_by": "2026-12-28"
+    }
+  ]
 }

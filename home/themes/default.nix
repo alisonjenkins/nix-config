@@ -1,4 +1,5 @@
-{ pkgs
+{ lib
+, pkgs
 , ...
 }: {
   imports = [
@@ -7,7 +8,9 @@
 
   gtk = {
     enable = true;
-    gtk4.theme = null; # Silence HM 26.05 migration warning (adopting new default)
+    # Stylix sets the GTK 4 theme where it themes GTK; elsewhere take HM's new
+    # default (null) without its migration warning.
+    gtk4.theme = lib.mkDefault null;
     # iconTheme = {
     #   name = "Yaru-magenta-dark";
     #   package = pkgs.yaru-theme;
