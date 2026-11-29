@@ -169,6 +169,7 @@ in {
         modules.rocm.enable = true;
         modules.vr = {
           enable = true;
+          frameControl.enable = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -552,9 +553,6 @@ in {
         # CPU governor + EPP are managed dynamically by modules.powerManagement
         # (performance/performance on AC, powersave/balance_power on battery).
         # See modules/power-management/default.nix.
-
-        # Reduce ZRAM for faster hibernation (less data to serialize)
-        zramSwap.memoryPercent = lib.mkForce 50;
 
         programs = {
 

@@ -1,9 +1,9 @@
 ---
 name: git
 description: >-
-  Use when committing, amending, splitting or reordering changes, opening/updating/merging a PR, merge strategy, branching, or worktree setup ("commit this", "push it", "open a PR"). Also: responding to review on your PR (threads, resolve, Copilot re-review, auto-merge), ship this, fixup commits, merge/rebase conflicts, .gitignore vs .git/info/exclude, jj (Jujutsu) in a colocated repo. Not for judging someone else's diff or PR (see review).
+  Use when committing, amending, splitting or reordering changes, opening/updating/merging a PR, stacked PRs (gh stack), merge strategy, branching, or worktree setup ("commit this", "push it", "open a PR"). Also: responding to review on your PR (threads, resolve, Copilot re-review, auto-merge), ship this, fixup commits, merge/rebase conflicts, .gitignore vs .git/info/exclude, jj (Jujutsu) in a colocated repo. Not for judging someone else's diff or PR (see review).
 metadata:
-  summary: "Use for commit, push, PR, merge, rebase, branches, worktrees, review threads on your PR, .gitignore, fixup commits, jj."
+  summary: "Use for commit, push, PR, stacked PRs, merge, rebase, branches, worktrees, review threads on your PR, .gitignore, fixup commits, jj."
 ---
 
 # Git
@@ -19,9 +19,13 @@ metadata:
   Fixups are fine while a PR is open; they are autosquashed into their
   targets before merge (see [pr-workflow.md](pr-workflow.md)), and
   `scripts/check-no-fixups.sh` must be green before any merge route.
-- **Merging PRs and branches:** prefer rebase-and-merge
-  (`gh pr merge --rebase`). If rebase merges are unavailable or disallowed,
-  use a merge commit (`gh pr merge --merge`). Never `gh pr merge --squash`.
+- **Merging PRs and branches:** rebase locally onto the default branch and
+  push it as a fast-forward (`scripts/merge-onto-default.sh`), which keeps
+  the signatures. Only if that push is rejected, fall back to
+  `gh pr merge --merge`, which keeps the source commits signed. Never
+  `gh pr merge --rebase` or `--squash` (decisions git/0001, git/0003).
+  `scripts/merge-train.sh` is not a merge route: run it only when the user
+  names the merge train (decision git/0004).
 - **Sign every commit.** Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`,
   and never work around a failing signature by disabling it — fix the
   signing setup instead.
@@ -76,6 +80,7 @@ cost, and add-then-commit is most of its calls.
 |---|---|
 | Writing a commit message, splitting a large change | [commit-messages.md](commit-messages.md) |
 | Opening, updating, reviewing, or merging a PR | [pr-workflow.md](pr-workflow.md) |
+| Stacked PRs (`gh stack`): building, syncing, landing a chain of dependent PRs | [stacked-prs.md](stacked-prs.md) |
 | Watching for review on your PR (starts automatically on PR open), replying to or resolving threads | [pr-review-responses.md](pr-review-responses.md) |
 | Triaging a GitHub Copilot review specifically | [copilot-reviews.md](copilot-reviews.md) |
 | Running commit → branch → PR → review loop → auto-merge unattended | [auto-ship.md](auto-ship.md) |
