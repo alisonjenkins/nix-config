@@ -28,6 +28,10 @@
         {
           "rev": "487364d51aea4c7f54572bbfa0a99bd2c484f251",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "66f2fda472e77d5ed383d06d4165039e312babc7",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -93,6 +97,10 @@
         {
           "rev": "e1d61eced75126471e69a90f58502c138e50014a",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "609e13405ef28bce28bde1715bed15f6585e8ef5",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -163,6 +171,10 @@
         {
           "rev": "8ef2bb8e3f5111eb47942a6049c4c7002bd28d4d",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "0675c52b1fb3b358c5d4c835f8d879f1428f4c71",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -190,6 +202,10 @@
         {
           "rev": "2548c6eab7d3baf1401da973be61a781238472e6",
           "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "60ff45bca1eb807bc4504bb6f6f9d3606b3311da",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -224,11 +240,11 @@
       ]
     },
     "niri-virtual": {
-      "source": "github:alisonjenkins/niri@rebase-feat-virtual",
+      "source": "github:alisonjenkins/niri@sync/upstream-2026-11-28",
       "seen": [
         {
-          "rev": "5e659dcb4c1e1eb854345a4bd1110f643f76cf22",
-          "first_seen": "2026-11-23"
+          "rev": "1defab0d818aca48eaec4a166e01b3bfeecde53a",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -269,6 +285,10 @@
         {
           "rev": "193fc37ecc8793da8b6bb5dd6d16a1746c9c44ac",
           "first_seen": "2026-11-26"
+        },
+        {
+          "rev": "b170a074d766c8d0b670c7df763af5b93d0ede09",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -307,6 +327,10 @@
         {
           "rev": "5b31ff946309736077f0c4ee23bb85d0a0a1c181",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "2ced669bc364aaadc953d5891c0d3edb6f521a00",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -336,6 +360,10 @@
         {
           "rev": "d2615c04a6f14cf5f8760005829eb23bc28c6b2c",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "aa01c060f9911cad6dbd3bbd84d7490528089df5",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -362,6 +390,10 @@
         {
           "rev": "5b31ff946309736077f0c4ee23bb85d0a0a1c181",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "2ced669bc364aaadc953d5891c0d3edb6f521a00",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -384,6 +416,10 @@
         {
           "rev": "58d0d3e9d527ca7263be6a45d1f86eacdc700dab",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -422,6 +458,10 @@
         {
           "rev": "87c63f1ccdc71c4972673153d7e52c95cc5b6f3f",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "4ac6ff8189fb8db4d23157a411176153412194c7",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -451,6 +491,10 @@
         {
           "rev": "f60a7133a758bc3b740db3e0fcf4f8377b3f1971",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "3f532e8ca594d4d3decc7c5eaa4603b844b4c67f",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -516,12 +560,21 @@
         }
       ]
     },
-    "stylix": {
-      "source": "github:danth/stylix@release-25.11",
+    "steam-frame-nix": {
+      "source": "github:lhns/steam-frame-nix",
       "seen": [
         {
-          "rev": "45a51a8a016ac30a6ee60f719c1d5c6706c5d1f4",
-          "first_seen": "2026-11-23"
+          "rev": "881c1de6a9e813b7c269be80a9bf91baf588f5f2",
+          "first_seen": "2026-11-29"
+        }
+      ]
+    },
+    "stylix": {
+      "source": "github:danth/stylix@release-26.05",
+      "seen": [
+        {
+          "rev": "dfb8f93ee16d817811363b26c64d9e59bec03c5b",
+          "first_seen": "2026-11-29"
         }
       ]
     },
@@ -560,6 +613,10 @@
         {
           "rev": "13e1ec4db3211a48e86665318d6e7732431d6093",
           "first_seen": "2026-11-28"
+        },
+        {
+          "rev": "ed08e41d9a627fa6cf1152533ce68bc396a9b984",
+          "first_seen": "2026-11-29"
         }
       ]
     }
