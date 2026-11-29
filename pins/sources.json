@@ -110,6 +110,11 @@
       "note": "GNOME's own GitLab."
     },
     {
+      "match": "github:gnome/*",
+      "tier": "established",
+      "note": "GNOME's read-only GitHub mirror of its GitLab; stylix release-26.05 takes gnome-shell from here."
+    },
+    {
       "match": "action:determinatesystems/*",
       "tier": "established"
     },
@@ -164,6 +169,16 @@
     {
       "match": "github:gmodena/nix-flatpak",
       "tier": "individual-code"
+    },
+    {
+      "match": "github:lhns/steam-frame-nix",
+      "tier": "individual-code",
+      "note": "Steam Frame home-manager modules; patches Steam/SteamVR UIs at runtime."
+    },
+    {
+      "match": "github:dnut/clipboard-sync",
+      "tier": "individual-code",
+      "note": "steam-frame-nix dependency (source only), built for clipboardSync."
     },
     {
       "match": "github:pabloaul/lsfg-vk-flake",
@@ -225,5 +240,13 @@
       "note": "Aggregates packages from any user."
     }
   ],
-  "exceptions": []
+  "exceptions": [],
+  "release_exceptions": [
+    {
+      "input": "nixpkgs_old",
+      "release": "24.11",
+      "reason": "home-kvm-hypervisor-1 takes libvirt and QEMU from nixos-24.11 until PR #1119 moves them to the main nixpkgs; that PR removes this input and this entry with it.",
+      "review_by": "2026-12-28"
+    }
+  ]
 }

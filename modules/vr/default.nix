@@ -156,6 +156,22 @@ in
 {
   options.modules.vr = {
     enable = lib.mkEnableOption "VR support";
+    frameControl.enable = lib.mkEnableOption ''
+      Frame Control (pkgs/frame-control), which manages and sideloads to a
+      Steam Frame over SSH, and its framedrop:// handler, so "Install with
+      FrameDrop" links (FrameDrop itself is Windows-only) open in it
+    '';
+    framePort.enable = lib.mkEnableOption ''
+      FramePort (pkgs/frameport), which copies Meta Quest games off a Quest
+      over adb, converts them to OpenXR and installs them on a Steam Frame.
+      Also adds adb and a uaccess udev rule for Meta Quest headsets (USB
+      vendor 2833) so the logged-in user can reach a Quest without root
+    '';
+    frameDongle.disablePowerSave = lib.mkEnableOption ''
+      turning Wi-Fi power saving off on the Steam Frame's USB dongle
+      (rtw89_8852cu, kernel 7.2+). With power save on, the link to the
+      headset drops and stutters
+    '';
     enableOpenSourceVR = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -288,6 +304,22 @@ in
             if ! ${pkgs.libcap}/bin/getcap "$launcher" | ${pkgs.gnugrep}/bin/grep -qE 'cap_sys_nice[+=]ep($|[[:space:],])'; then
               ${pkgs.libcap}/bin/setcap cap_sys_nice+ep "$launcher"
             fi
+
+            # Lets the Steam Link VR driver (driver_vrlink.so) use OpenSSL.
+            # It dlopen()s the unversioned "libcrypto.so", but vrserver runs
+            # inside the Steam Linux Runtime (sniper) container, which only
+            # ships libcrypto.so.1.1. The lookup fails and stream encryption
+            # falls back to soft AES (~25 MB/s instead of ~1600 MB/s).
+            # bin/linux64 is first on vrserver's LD_LIBRARY_PATH; the target
+            # is a path inside the container, so it dangles on the host.
+            # Never replaces a real file Valve might ship there later.
+            crypto="$(dirname "$launcher")/libcrypto.so"
+            crypto_target=/usr/lib/x86_64-linux-gnu/libcrypto.so.1.1
+            if [ ! -e "$crypto" ] || [ -L "$crypto" ]; then
+              if [ "$(readlink "$crypto")" != "$crypto_target" ]; then
+                ln -sfn "$crypto_target" "$crypto"
+              fi
+            fi
           done
 
           # Clears vrserver's IPC shared-memory segment when it's orphaned
@@ -366,6 +398,54 @@ in
             encoders = cfg.encoders;
           };
         };
+      };
+    };
+  })
+
+  (lib.mkIf (cfg.enable && cfg.frameControl.enable) {
+    environment.systemPackages = [ pkgs.frame-control ];
+
+    # Written to /etc/xdg/mimeapps.list, which GIO and xdg-open read after
+    # the user's own file, so nothing per-user has to be seeded. The
+    # [Added Associations] entry is what makes xdg-desktop-portal skip its
+    # chooser for a custom scheme (see the vrmonitor note in home/modules/vr).
+    xdg.mime.defaultApplications."x-scheme-handler/framedrop" = "framedrop-handler.desktop";
+    xdg.mime.addedAssociations."x-scheme-handler/framedrop" = "framedrop-handler.desktop";
+  })
+
+  (lib.mkIf (cfg.enable && cfg.framePort.enable) {
+    environment.systemPackages = [ pkgs.frameport pkgs.android-tools ];
+
+    # adb to a Quest in developer mode, for pulling its APKs, OBBs and saves.
+    # The uaccess tag gives the seat's user the device, as programs.adb did.
+    # It has to be set before systemd's 73-seat-late.rules acts on it, so it
+    # ships as a 70- rule; extraRules lands in 99-local.rules, too late.
+    services.udev.packages = [
+      (pkgs.writeTextFile {
+        name = "meta-quest-udev-rules";
+        destination = "/etc/udev/rules.d/70-meta-quest.rules";
+        text = ''
+          SUBSYSTEM=="usb", ATTR{idVendor}=="2833", TAG+="uaccess"
+        '';
+      })
+    ];
+  })
+
+  (lib.mkIf (cfg.enable && cfg.frameDongle.disablePowerSave) {
+    # Matched by driver, so only the Frame's dongle is touched and any other
+    # Wi-Fi card keeps its own setting. This covers the dongle as soon as it
+    # appears, whoever brings the link up.
+    services.udev.extraRules = ''
+      ACTION=="add", SUBSYSTEM=="net", DRIVERS=="rtw89_8852cu", RUN+="${pkgs.iw}/bin/iw dev $name set power_save off"
+    '';
+
+    # NetworkManager sets power save again on every activation, and its
+    # fallback when nothing is configured is "enable" (3), which would undo
+    # the udev rule the moment it connects. 2 = disable.
+    networking.networkmanager.settings = lib.mkIf config.networking.networkmanager.enable {
+      "connection-steam-frame-dongle" = {
+        match-device = "driver:rtw89_8852cu";
+        "wifi.powersave" = 2;
       };
     };
   })

@@ -3,7 +3,7 @@ name: delegation
 description: >-
   Use before doing a multi-step task yourself, not only once you're already considering a sub-agent: a multi-file sweep, several similar gh/GraphQL/API lookups, a log trawl, a round of mechanical edits across files, 2+ independent research questions, or any batch of same-shaped calls — check whether it belongs on a cheaper model, in a sub-agent, or fanned out in parallel before touching it inline. Also use when picking a model tier (haiku/sonnet/opus/fable), choosing Explore vs general-purpose, batching parallel Agent calls in one message, or when a delegated result came back wrong or incomplete. Covers background execution, self-contained prompts, Copilot CLI delegation, delegating to a locally-hosted model, setting one up or benchmarking it (`local-llm-setup`), and caveman-style sub-agents (`cavecrew`). Not for escalating to a stronger model — see `consulting`.
 metadata:
-  summary: "Use before any multi-step sweep, batch of similar lookups, or mechanical edits: pick a cheaper model or sub-agent, fan out in parallel."
+  summary: "Use before any multi-file sweep, batch of similar lookups, or mechanical edits: pick a cheaper model or sub-agent, fan out in parallel."
 ---
 
 # Delegation
@@ -139,6 +139,12 @@ open. Unsure which tier? Start on the cheaper one when the result can be
 checked cheaply (tests, a diff, a grep), and step up if the check fails.
 Pick sonnet outright only when a wrong answer would be acted on without a
 check.
+
+Before setting `model: "sonnet"`, name in one line the open-design call or
+judgement the step makes. If you cannot, it is a haiku-worker or Gemini step.
+Sonnet `general-purpose` spend went from $49.8 to $111.6 a week between the
+2026-10-25 and 2026-11-12 reviews with the Haiku default in place, so most
+of it is likely calls that ask for Sonnet by name (decision 0021).
 
 For a haiku-shaped step with no need for MCP tools, spawn `subagent_type: "haiku-worker"`:
 it is pinned to Haiku and carries a short tool list, so forgetting `model` cannot make

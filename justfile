@@ -19,6 +19,10 @@ check:
 update-policy-check:
     nix run .#update-policy -- check
 
+# Show which flake inputs are due an update under the update policy (dry run, needs network)
+update-policy-bump:
+    nix run .#update-policy -- bump
+
 # Mutation-test pkgs/update-policy; every mutant should be caught
 update-policy-mutants:
     cd pkgs/update-policy && nix shell nixpkgs#cargo-mutants nixpkgs#cargo nixpkgs#rustc --command cargo mutants --no-shuffle --timeout 60
@@ -218,6 +222,10 @@ switch *extraargs:
         else
             sudo darwin-rebuild switch --option sandbox false --flake . {{extraargs}}
         fi
+    elif [ ! -e /etc/NIXOS ]; then
+        # Standalone home-manager (Steam Frame, Steam Deck, Arch): the config
+        # is homeConfigurations.<user>; displaced dotfiles get a backup suffix.
+        home-manager switch --flake ".#$(id -un)" -b "hm-backup-$(date +%Y%m%d-%H%M%S)" {{extraargs}}
     elif command -v nh &>/dev/null; then
         rm -f ~/.gtkrc-2.0
         nh os switch . -- {{extraargs}} ;

@@ -12,12 +12,14 @@
   firefox-addons = pkgs.callPackage ./firefox-addons {};
   detect-location = pkgs.callPackage ./detect-location { inherit pkgs; };
   audio-context-volume = pkgs.callPackage ./audio-context-volume { inherit pkgs; };
+  audio-mode = pkgs.callPackage ./audio-mode { inherit pkgs; };
   bluetooth-connect = pkgs.callPackage ./bluetooth-connect { inherit pkgs; };
   btfs-bridge = pkgs.callPackage ./btfs-bridge { inherit pkgs; };
   tiny4linux = pkgs.callPackage ./tiny4linux { inherit pkgs; };
   tiny4linux-gui = pkgs.callPackage ./tiny4linux { inherit pkgs; withCli = false; };
   tiny4linux-cli = pkgs.callPackage ./tiny4linux { inherit pkgs; withGui = false; };
   lucien = pkgs.callPackage ./lucien {};
+  kollate-cli = pkgs.callPackage ./kollate {};
   rootly-cli = pkgs.callPackage ./rootly-cli { inherit (pkgs.master) go_1_26; };
   photocraft = pkgs.callPackage ./photocraft {};
   filmcraft = pkgs.callPackage ./filmcraft {};
@@ -28,6 +30,9 @@
   designcraft = pkgs.callPackage ./designcraft {};
   uresourced = pkgs.callPackage ./uresourced {};
   xr-video-player = pkgs.callPackage ./xr-video-player {};
+  frame-control = pkgs.callPackage ./frame-control {};
+  frameport = pkgs.callPackage ./frameport {};
+  obs-openvr = pkgs.callPackage ./obs-openvr {};
   piper-voice-jenny-dioco = pkgs.callPackage ./piper-voice-jenny-dioco {};
   piper-tts-talk = pkgs.callPackage ./piper-tts-talk { inherit pkgs; piper-voice = piper-voice-jenny-dioco; };
   caveman = pkgs.callPackage ./caveman {};
@@ -50,6 +55,10 @@
     minecraft-modpack-tools = pkgs.callPackage ./minecraft-modpack-tools {};
   };
   create-arkana-aeronautics-client = pkgs.callPackage ./create-arkana-aeronautics-client {};
+  magic-vr-pack-server = pkgs.callPackage ./magic-vr-pack-server {
+    minecraft-modpack-tools = pkgs.callPackage ./minecraft-modpack-tools {};
+  };
+  magic-vr-pack-client = pkgs.callPackage ./magic-vr-pack-client { inherit magic-vr-pack-server; };
   beatsaber-mods = pkgs.callPackage ./beatsaber-mods {};
   nbt-studio = pkgs.callPackage ./nbt-studio {};
   claude-desktop = pkgs.callPackage ./claude-desktop {};

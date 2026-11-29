@@ -10,7 +10,7 @@
     # niri with virtual outputs and projections: upstream niri plus the
     # fork's commits, used when modules.desktop.niriVirtualOutputs is on.
     niri-virtual = {
-      url = "github:alisonjenkins/niri/rebase-feat-virtual";
+      url = "github:alisonjenkins/niri/sync/upstream-2026-11-28";
       inputs.nixpkgs.follows = "nixpkgs_unstable";
     };
     # eks-creds = {
@@ -41,6 +41,13 @@
     jovian-nixos = {
       url = "github:Jovian-Experiments/Jovian-NixOS";
       inputs.nixpkgs.follows = "nixpkgs_unstable";
+    };
+    # Home Manager modules for the Valve Steam Frame (SteamOS, aarch64):
+    # session/portal fixes, VR keyboard and SteamVR dashboard patches. Used
+    # by the standalone homeConfigurations.steamos (flake-modules/hosts/home-only).
+    steam-frame-nix = {
+      url = "github:lhns/steam-frame-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     luks-controller-unlock = {
       url = "github:alisonjenkins/luks-controller-unlock";
@@ -87,14 +94,13 @@
     # moving it; re-pin once `nix build .#checks.x86_64-linux.rea-ghidra`
     # passes against a newer nixpkgs.
     nixpkgs_rea_pin.url = "github:nixos/nixpkgs/55bfb4d7437bd4e09ab7cba58a43bd68eb310044";
-    nixpkgs_stable_darwin.url = "github:nixos/nixpkgs/nixpkgs-25.11-darwin";
     nixpkgs_unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     nixvirt = {
       url = "github:AshleyYakeley/NixVirt/v0.6.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      url = "github:danth/stylix/release-25.11";
+      url = "github:danth/stylix/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
