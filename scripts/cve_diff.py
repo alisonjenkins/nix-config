@@ -37,7 +37,10 @@ let it outlive its expiry.
 With --head-closures DIR and --base-closures DIR (one file per host, named
 after it, listing the store paths in that host's derivation closure), each
 finding is attributed to the hosts that contain it, and the report opens
-with a per-host count of what is new, fixed and still open.
+with a per-host count of what is new, fixed and still open. New and fixed
+are then judged host by host: a CVE that a host did not have on the base is
+new on that host, and can fail the gate, even when another host already had
+it, because that host is now exposed to it.
 
 With --runtime DIR (one file per host listing the store paths of its built
 system, the runtime closure), each finding is marked `runtime` when one of
@@ -384,10 +387,56 @@ class Result:
     fixed: list[Finding]
     exploited_open: list[Finding]  # in KEV, already on the base, still on the head
     build_only: list[Finding] = field(default_factory=list)  # new, would fail, but build-time only
+    base: dict[Key, Finding] = field(default_factory=dict)  # to say where a new finding already was
+
+    def new(self) -> list[Finding]:
+        return [*self.failing, *self.build_only, *self.unscored, *self.below]
+
+    def elsewhere(self, f: Finding) -> tuple[str, ...]:
+        """Hosts that already had this finding on the base."""
+        return self.base[(f.pname, f.cve)].hosts if (f.pname, f.cve) in self.base else ()
 
 
-def compare(base: dict[Key, Finding], head: dict[Key, Finding], gate: Gate) -> Result:
-    new = [head[k] for k in head.keys() - base.keys()]
+def changed_on_hosts(
+    side: dict[Key, Finding], other: dict[Key, Finding]
+) -> list[tuple[Finding, tuple[str, ...]]]:
+    """Findings of `side` that `other` lacks on at least one host.
+
+    Each comes with the hosts where it is in `side` and not in `other`. A
+    finding that `other` lacks altogether counts on every host it is on, and
+    without host attribution (no hosts at all) the comparison is fleet-wide.
+    """
+    out = []
+    for key, f in side.items():
+        if key not in other:
+            out.append((f, f.hosts))
+            continue
+        there = set(other[key].hosts)
+        hosts = tuple(h for h in f.hosts if h not in there)
+        if hosts:
+            out.append((f, hosts))
+    return out
+
+
+def narrow(f: Finding, hosts: tuple[str, ...], runtime: dict[str, set[str]] | None) -> Finding:
+    """The finding on these hosts only, its runtime judged on them alone."""
+    if hosts == f.hosts:
+        return f
+    g = dataclasses.replace(f, hosts=hosts)
+    return classify({(g.pname, g.cve): g}, runtime)[(g.pname, g.cve)] if runtime is not None else g
+
+
+def compare(
+    base: dict[Key, Finding], head: dict[Key, Finding], gate: Gate, runtime: dict[str, set[str]] | None = None
+) -> Result:
+    """New and fixed are judged host by host when findings carry hosts.
+
+    A CVE a host did not have on the base is new on that host even when
+    another host had it, because that host is now exposed to it. A new
+    finding lists only the hosts where it is new, and is judged runtime or
+    build-time on those hosts; fixed findings likewise list where they went.
+    """
+    new = [narrow(f, hosts, runtime) for f, hosts in changed_on_hosts(head, base)]
     passing = [f for f in new if not gate.fails(f)]
     build_only = [f for f in passing if f.runtime == "build" and gate.severe(f)]
     passing = [f for f in passing if f not in build_only]
@@ -396,10 +445,11 @@ def compare(base: dict[Key, Finding], head: dict[Key, Finding], gate: Gate) -> R
         unscored=sorted((f for f in passing if f.score is None), key=gate.order),
         below=sorted((f for f in passing if f.score is not None), key=gate.order),
         build_only=sorted(build_only, key=gate.order),
-        fixed=sorted((base[k] for k in base.keys() - head.keys()), key=gate.order),
+        fixed=sorted((narrow(f, hosts, runtime) for f, hosts in changed_on_hosts(base, head)), key=gate.order),
         exploited_open=sorted(
             (head[k] for k in head.keys() & base.keys() if k[1] in gate.intel.kev), key=gate.order
         ),
+        base=base,
     )
 
 
@@ -441,7 +491,7 @@ def table(findings: list[Finding], gate: Gate, all_hosts: list[str]) -> list[str
     return lines
 
 
-def host_table(base: dict[Key, Finding], head: dict[Key, Finding], all_hosts: list[str], gate: Gate) -> list[str]:
+def host_table(res: Result, base: dict[Key, Finding], head: dict[Key, Finding], all_hosts: list[str], gate: Gate) -> list[str]:
     """Per host: findings new, fixed and still open, compared on that host alone."""
     lines = [
         "| Host | New | New, failing | Fixed | Still open | Known exploited |",
@@ -450,13 +500,11 @@ def host_table(base: dict[Key, Finding], head: dict[Key, Finding], all_hosts: li
     for host in all_hosts:
         on_head = {k for k, f in head.items() if host in f.hosts}
         on_base = {k for k, f in base.items() if host in f.hosts}
-        new = on_head - on_base
-        failing = sum(1 for k in new if gate.fails(head[k]))
+        new = sum(1 for f in res.new() if host in f.hosts)
+        failing = sum(1 for f in res.failing if host in f.hosts)
+        fixed = sum(1 for f in res.fixed if host in f.hosts)
         exploited = sum(1 for k in on_head if k[1] in gate.intel.kev)
-        lines.append(
-            f"| {host} | {len(new)} | {failing} | {len(on_base - on_head)} "
-            f"| {len(on_head & on_base)} | {exploited} |"
-        )
+        lines.append(f"| {host} | {new} | {failing} | {fixed} | {len(on_head & on_base)} | {exploited} |")
     return lines
 
 
@@ -475,6 +523,10 @@ def summary(res: Result, gate: Gate, base=None, head=None, all_hosts=(), lapsed=
     def tbl(findings):
         return table(findings, gate, all_hosts)
 
+    def already(f: Finding) -> str:
+        where = [h for h in res.elsewhere(f) if h not in f.hosts]
+        return f"; new on {', '.join(f.hosts)}, already on {', '.join(where)} on the base" if where else ""
+
     out = ["## CVE scan (vulnix)", ""]
     if gate.intel.error:
         out += [
@@ -486,7 +538,13 @@ def summary(res: Result, gate: Gate, base=None, head=None, all_hosts=(), lapsed=
         out += ["Judged by CVSS alone (no KEV/EPSS data asked for).", ""]
     if all_hosts and base is not None and head is not None:
         out += [f"Scanned {len(all_hosts)} host(s) whose closure this change touches.", ""]
-        out += [*host_table(base, head, all_hosts, gate), ""]
+        out += [
+            *host_table(res, base, head, all_hosts, gate),
+            "",
+            "New and fixed are per host: a CVE is new on a host that did not have it "
+            "on the base, even if another host did.",
+            "",
+        ]
     if lapsed:
         out += [
             f"**{len(lapsed)} accepted CVE(s) whose exception in "
@@ -505,7 +563,7 @@ def summary(res: Result, gate: Gate, base=None, head=None, all_hosts=(), lapsed=
             *tbl(res.failing),
             "",
         ]
-        out += [f"- {f.pname} {f.cve}: {'; '.join(gate.reasons(f))}" for f in res.failing]
+        out += [f"- {f.pname} {f.cve}: {'; '.join(gate.reasons(f))}{already(f)}" for f in res.failing]
         out.append("")
     else:
         out += [f"No new CVE fails the gate ({criteria(gate)}).", ""]
@@ -643,6 +701,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             base, head = load(args.base), load(args.head)
         all_hosts: list[str] = []
+        runtime: dict[str, set[str]] | None = None
         if args.head_closures:
             head_closures = read_closures(args.head_closures)
             head = attribute(head, head_closures)
@@ -672,7 +731,7 @@ def main(argv: list[str] | None = None) -> int:
         sections = {"open": open_, "lapsed": lapsed}
         rc = 0
     else:
-        res = compare(base, head, gate)
+        res = compare(base, head, gate, runtime)
         report = summary(res, gate, base, head, all_hosts, lapsed)
         sections = {
             "failing": res.failing,

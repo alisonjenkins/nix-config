@@ -109,8 +109,10 @@ An update auto-merges only when all of these pass:
    the top-level Markdown files (a module or host change can swap package
    versions as surely as a lock bump). It evaluates every NixOS host on the PR's base and head (nothing is built),
    leaves out each host whose derivation is the same on both sides, and runs
-   vulnix from the base's nixpkgs over the rest. A (package, CVE) pair the
-   head has and the base did not fails when any of these hold:
+   vulnix from the base's nixpkgs over the rest. A (package, CVE) pair that
+   a host has on the head and did not have on the base fails when any of
+   these hold (judged per host, so a CVE another host already had still
+   counts as new on a host it reaches for the first time):
    - its CVSSv3 score is 7.0 or higher;
    - it is in CISA's Known Exploited Vulnerabilities catalog, whatever its
      score and whether or not NVD has scored it yet;
