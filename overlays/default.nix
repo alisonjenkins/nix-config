@@ -225,6 +225,13 @@ in
       env = (old.env or { }) // { NX_DAEMON = "false"; };
     });
 
+    # awscli (v1) is only a test input here, and on nixpkgs 26.11 it fails its
+    # own runtime-deps check (pins botocore 1.42.31, nixpkgs has 1.43.x).
+    git-remote-codecommit = prev.git-remote-codecommit.overridePythonAttrs (old: {
+      nativeCheckInputs = final.lib.remove final.awscli (old.nativeCheckInputs or [ ]);
+      doCheck = false;
+    });
+
     # obs-do 0.1.13 only exposes toggle-stream, so a which-key "start
     # streaming" binding has no way to avoid toggling the wrong direction
     # if a stream is already live. Pull in start-stream/stop-stream, plus

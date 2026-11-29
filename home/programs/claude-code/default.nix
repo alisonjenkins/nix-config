@@ -455,6 +455,10 @@ in
   # permission / your turn). The module appends its `claude-monitor hook`
   # entries to programs.claude-code.settings.hooks alongside the ones below.
   programs.claude-monitor.enable = true;
+  # nixpkgs 26.11 links rusqlite against the system sqlite; claude-monitor does not list it yet.
+  programs.claude-monitor.package = inputs.claude-monitor.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+    buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.sqlite ];
+  });
 
   # Web view as a background user service (systemd unit on Linux, launchd agent
   # on macOS); it also runs the live refresh loop that keeps the store current
