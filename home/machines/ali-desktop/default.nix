@@ -206,6 +206,9 @@
 
   home.packages = [
     pkgs.nbt-studio
+    # VR games' launch options: `steamvr-ready %command%`, so SteamVR is up
+    # before the game's OpenXR loader looks for it.
+    pkgs.steamvr-ready
     # Provides uhk-switch-keymap, used by the pre_launch/post_exit hooks
     # below. The gamescope shim below is symlinked separately by name
     # rather than exposed via this package, so this doesn't duplicate it.
