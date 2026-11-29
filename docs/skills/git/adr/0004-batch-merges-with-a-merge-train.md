@@ -111,6 +111,12 @@ unless every guard passes:
 2. pharos next.
 3. nix-config last.
 
+On 2026-11-28 the repo owner asked for nix-config to go first. Its train
+runs on ali-desktop from `/home/ali/git/merge-trains/nix-config` and gates
+on `flake-check` and `cve-scan`. The nightly flake.lock PRs and Renovate
+keep their own auto-merge: their commits are unsigned, so the train's
+signature guard would skip them.
+
 Photon's `scripts/merge-queue.sh` keeps running on elementium for one week
 alongside, then is retired.
 

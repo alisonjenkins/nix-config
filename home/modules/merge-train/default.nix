@@ -2,13 +2,19 @@
 let
   cfg = config.modules.mergeTrain;
 
-  script = ../../skills/git/scripts/merge-train.sh;
+  # Interpolate the directory, not the file: merge-train.sh calls
+  # check-no-fixups.sh, verify-signed.sh and lib/ from its own directory,
+  # so a store path holding only the script finds none of them.
+  script = "${../../skills/git/scripts}/merge-train.sh";
 
   runtimePath = lib.makeBinPath [
     pkgs.bash
     pkgs.coreutils
     pkgs.gh
     pkgs.git
+    # The user git config names a bare `git-lfs` filter with
+    # filter.lfs.required, so checkouts of LFS paths fail without it.
+    pkgs.git-lfs
     pkgs.gnugrep
     pkgs.gnused
     pkgs.jq
@@ -65,6 +71,18 @@ let
         '';
       };
 
+      sshAuthSock = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "/home/ali/.1password/agent.sock";
+        description = ''
+          SSH agent socket for the run. systemd user services do not get the
+          login shell's SSH_AUTH_SOCK, and the train needs an agent to push
+          over SSH and to sign its merge commits with an SSH key. Null leaves
+          it unset.
+        '';
+      };
+
       frequency = lib.mkOption {
         type = lib.types.str;
         default = "*:0/15";
@@ -97,7 +115,10 @@ in
         Unit.Description = "Merge train for ${r.repo}";
         Service = {
           Type = "oneshot";
-          WorkingDirectory = r.worktree;
+          # "-": a missing checkout is not a systemd error. The script then
+          # stops with "QUEUE_WORKTREE is not a valid directory: <path>",
+          # which names the path to clone, instead of status=200/CHDIR.
+          WorkingDirectory = "-${r.worktree}";
           Environment = [
             "PATH=${runtimePath}"
             "QUEUE_WORKTREE=${r.worktree}"
@@ -107,7 +128,7 @@ in
             "QUEUE_BATCH_MAX=${toString r.batchMax}"
             # Quoted: systemd splits an unquoted Environment= value on spaces.
             "\"QUEUE_REQUIRED_CHECKS=${lib.concatStringsSep " " r.requiredChecks}\""
-          ];
+          ] ++ lib.optional (r.sshAuthSock != null) "SSH_AUTH_SOCK=${r.sshAuthSock}";
           ExecStart = "${pkgs.bash}/bin/bash ${script}";
         };
       })
