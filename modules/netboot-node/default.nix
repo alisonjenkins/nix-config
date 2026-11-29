@@ -199,7 +199,7 @@ in
 
     # Everything lives in RAM, so keep the image small and logs bounded.
     documentation.enable = false;
-    services.journald.extraConfig = "SystemMaxUse=64M";
+    services.journald.settings.Journal.SystemMaxUse = "64M";
     nix.enable = false;
   };
 }
