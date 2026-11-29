@@ -368,6 +368,12 @@ let
   # the bare REPL / prompt invocations, stripping them when a subcommand follows
   # so subcommands run clean. `@REAL@` is substituted with the absolute store
   # path of `.claude-real` at build time (below).
+  #
+  # Since claudeWrapped carries a version >= 2.1.157 the module no longer
+  # injects any flags (plugins, MCP and LSP load as personal plugins from
+  # ~/.claude/skills/), so the peeling is a no-op guard. The dispatcher stays
+  # for the Darwin cert-store fix and in case the module falls back to the
+  # legacy wrapper again.
   claudeDispatcher = pkgs.writeShellScript "claude-dispatcher" ''
     ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
       # nixpkgs' launcher does `--set-default CLAUDE_CODE_CERT_STORE system`,
@@ -402,8 +408,14 @@ let
 
   # claude-code with bin/claude replaced by the dispatcher; the upstream
   # entrypoint is preserved as bin/.claude-real.
+  #
+  # The name carries the version: home-manager reads it with lib.getVersion to
+  # decide between persistent personal plugins (2.1.157+, linked under
+  # ~/.claude/skills/) and the legacy `--plugin-dir` wrapper. Without it the
+  # module falls back to the legacy wrapper and warns on every eval.
   claudeWrapped = pkgs.symlinkJoin {
-    name = "claude-code";
+    name = "claude-code-${pkgs.claude-code.version}";
+    inherit (pkgs.claude-code) version;
     paths = [ pkgs.claude-code ];
     postBuild = ''
       mv $out/bin/claude $out/bin/.claude-real
@@ -848,7 +860,23 @@ in
     # pup-claude is intentionally NOT global — it ships 49 agents + ~14 skills
     # that would load into every session/subagent. It's layered in on demand via
     # the `claude-dd` wrapper (see let block) only for Datadog work.
-    plugins = [ pkgs.superpowers pkgs.cache-tax pkgs.savvy-progress ] ++ lib.attrValues inputs.self.lib.mods;
+    # Named, so each plugin's directory under ~/.claude/skills/ is stable
+    # (a list derives names from store paths, e.g. `bxa1s0m3h4sh-source`).
+    # A mod sharing a packaged plugin's name would silently replace it in
+    # the `//`, so reject that at eval time.
+    plugins =
+      let
+        packaged = {
+          superpowers = pkgs.superpowers;
+          cache-tax = pkgs.cache-tax;
+          savvy-progress = pkgs.savvy-progress;
+        };
+        mods = inputs.self.lib.mods;
+        clashes = builtins.attrNames (builtins.intersectAttrs packaged mods);
+      in
+      lib.throwIf (clashes != [ ])
+        "claude-code: mods/ entries ${lib.concatStringsSep ", " clashes} clash with packaged Claude Code plugins of the same name; rename the mod directory"
+        (packaged // mods);
 
     # Listed explicitly (not agentsDir) so the shared gitStrategy mandate can
     # be appended to the git-touching agents.

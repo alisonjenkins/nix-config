@@ -109,7 +109,7 @@ in
     };
   };
 
-  config = lib.mkIf (cfg.repos != { } && pkgs.stdenv.isLinux) {
+  config = lib.mkIf (cfg.repos != { } && pkgs.stdenv.hostPlatform.isLinux) {
     systemd.user.services = lib.mapAttrs'
       (name: r: lib.nameValuePair (unitName name) {
         Unit = {
