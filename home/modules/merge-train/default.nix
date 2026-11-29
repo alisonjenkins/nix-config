@@ -112,7 +112,14 @@ in
   config = lib.mkIf (cfg.repos != { } && pkgs.stdenv.isLinux) {
     systemd.user.services = lib.mapAttrs'
       (name: r: lib.nameValuePair (unitName name) {
-        Unit.Description = "Merge train for ${r.repo}";
+        Unit = {
+          Description = "Merge train for ${r.repo}";
+          # A switch must not kill a run in progress: it can be hours into
+          # train CI, and the next run rebuilds the train with new merge
+          # commits, so CI starts over. keep-old lets the run finish; the
+          # next timer tick runs the new unit.
+          X-SwitchMethod = "keep-old";
+        };
         Service = {
           Type = "oneshot";
           # "-": a missing checkout is not a systemd error. The script then
