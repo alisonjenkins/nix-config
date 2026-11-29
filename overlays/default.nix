@@ -3,50 +3,6 @@
 , ...
 }:
 let
-  # openldap with its flaky syncreplication tests removed, for package
-  # sets where openldap gets built locally: top-level nixpkgs (our own
-  # overlays, such as `systemd`, can change its inputs) and nixpkgs
-  # master (commits ahead of Hydra are not cached). Every openldap
-  # consumer links it (cyrus_sasl, nfs-utils, zfs, libvirt, QEMU, ...),
-  # so this overlay moves all of them off cache.nixos.org. Never add it
-  # to the nixos-* channel imports (stable, unstable): Hydra has built
-  # those, so their plain openldap is a cache hit and its tests never run
-  # here.
-  openldapOverlay = _final: prev:
-    let
-      # Patch applied to every openldap derivation. Consumers
-      # (apr-util, libreoffice, kldap, lutris, gnupg, nfs-utils,
-      # cyrus_sasl, ...) often call `openldap.override { withCyrus
-      # = true; }` which re-runs the package function and bypasses
-      # a plain `overrideAttrs`. We re-apply the patch on .override
-      # so EVERY descendant derivation inherits it too.
-      patch = drv: drv.overrideAttrs (oldAttrs: {
-        doCheck = false;
-        preCheck = (oldAttrs.preCheck or "") + ''
-          rm -f tests/scripts/test017-syncreplication-refresh
-          rm -f tests/scripts/test018-syncreplication-persist
-          rm -f tests/scripts/test019-syncreplication-cascade
-          rm -f tests/scripts/test020-proxycache
-          rm -f tests/scripts/test058-syncrepl-asymmetric
-          rm -f tests/scripts/test059-slave-config
-          rm -f tests/scripts/test061-syncreplication-initiation
-          rm -f tests/scripts/test065-syncreplication-distributed
-          rm -f tests/scripts/test067-2master
-          rm -f tests/scripts/test074-multiprovider
-        '';
-      });
-      origOverride = prev.openldap.override;
-      patched = patch prev.openldap;
-    in {
-      openldap = patched // {
-        # Wrap .override so consumer-driven overrides still get the
-        # test deletions baked back in. Important: must wrap the
-        # RESULT of origOverride too, so chained .override.override
-        # paths keep the patch.
-        override = args: patch (origOverride args);
-      };
-    };
-
   # Narrow source scoped to patches/ only: `self + "/path"` points into the
   # single store path Nix copies for the WHOLE flake tree, so any commit
   # anywhere in the repo changes that path's hash and invalidates every
@@ -178,13 +134,6 @@ in
     zsh = if prev.stdenv.hostPlatform.isDarwin
       then prev.zsh.overrideAttrs (_: { doCheck = false; })
       else prev.zsh;
-
-    # openldap flaky syncreplication tests: consumers like lutris call
-    # `openldap.override { withCyrus = true; }` which re-runs the package
-    # function and produces an uncached variant that runs the test suite.
-    # The wrapped .override ensures the patch sticks across consumer
-    # overrides.
-    inherit (openldapOverlay null prev) openldap;
 
     # fastmcp's pytest suite takes 2+ hours and is uncached upstream
     # (cache.nixos.org has no narinfo for it), so disabling doCheck
@@ -503,7 +452,6 @@ in
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
       overlays = [
-        openldapOverlay
         (mfinal: mprev: {
           # fastmcp pytest takes 2+ hours, uncached upstream — skip checks
           pythonPackagesExtensions = mprev.pythonPackagesExtensions ++ [
