@@ -11,9 +11,9 @@ model's source (Kaggle, Hugging Face, a local conversion) is just the file
 the server loads.
 
 The EmbeddingGemma 2 GGUF is `pkgs.llama-models.embeddinggemma-2-q8-0`
-(`.modelFile`). It needs `pkgs.llama-cpp-upstream`: nixpkgs unstable (build
-9190) and release v0.6.0 both fail with `unknown model architecture:
-'gemma-embedding2'`.
+(`.modelFile`). It needs `pkgs.llama-cpp-upstream`, which is nixpkgs master's
+llama.cpp (v1.1.0 or later): nixpkgs unstable (build 9190) and release v0.6.0
+both fail with `unknown model architecture: 'gemma-embedding2'`.
 
 ```bash
 # from the repo root
