@@ -516,7 +516,7 @@ in
     # scxctl splits its --args value on commas, so an argument that holds
     # one (e.g. --log-level warn,tokio=info) would reach the scheduler as two.
     assertions = [{
-      assertion = !(lib.any (lib.hasInfix ",") (cfg.onBattery.scxArgs ++ cfg.onAC.scxArgs));
+      assertion = !scxLoader.enable || !(lib.any (lib.hasInfix ",") (cfg.onBattery.scxArgs ++ cfg.onAC.scxArgs));
       message = "modules.powerManagement: scxArgs must not contain commas; scxctl splits --args on them.";
     }];
 
