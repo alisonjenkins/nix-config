@@ -533,6 +533,13 @@ in {
             }
           ];
           extraRelinkPorts = binauralLinks;
+          # Element Call's surround stream is pinned to the binaural chain,
+          # so friends on a call are only heard in the Frame if its output
+          # is also linked to the headset.
+          steamLinkAudio.links = map (ch: {
+            output = "effect_output.binaural71:output_${ch}";
+            input = "vrlink-sink:playback_${ch}";
+          }) [ "FL" "FR" ];
           # This host's SteamVR install lives on the second Steam library,
           # not ~/.local/share/Steam (see programs.steam.package below).
           steamLibraryRoots = [ "/media/steam-games-1/Steam" ];
