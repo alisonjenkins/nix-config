@@ -15,7 +15,7 @@ let
         self.overlays.master-packages
         self.overlays.unstable-packages
         self.overlays.zk
-        self.overlays.freeplane-no-opennlp
+        self.overlays.freeplane-hardened
         inputs.nur.overlays.default
         inputs.fenix.overlays.default
       ]
