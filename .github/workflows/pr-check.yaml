@@ -102,6 +102,19 @@ jobs:
           nix shell --inputs-from . nixpkgs#bats nixpkgs#python3 nixpkgs#jq --command bash -c
           "bats scripts/tests/cve-scan.bats
           && python3 -m unittest discover -s scripts/tests -p 'test_cve_*.py'"
+      # vulnix's NVD database, as the daily scan of main last left it. Without
+      # it every scan downloads and indexes every NVD feed since 2002, its
+      # slowest step. Only cve-daily.yaml writes it, on main: a PR can read
+      # the default branch's caches but never write them, so no PR can plant
+      # a database that hides a CVE from another. vulnix still refreshes it
+      # from NVD's "modified" feed before scanning, as it does now.
+      - name: Restore vulnix's NVD data
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/vulnix
+          key: vulnix-nvd-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: vulnix-nvd-${{ runner.os }}-
       - name: vulnix, base against head
         if: github.event_name == 'pull_request'
         env:
