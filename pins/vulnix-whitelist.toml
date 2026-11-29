@@ -75,3 +75,8 @@ comment = "False positive. CVE-2021-26720 is in Debian's avahi-daemon-check-dns.
 cve = ["CVE-2026-37555"]
 until = "2026-12-29"
 comment = "Patched. nixpkgs 26.11 applies CVE-2026-37555.patch, but the derivation uses __structuredAttrs, so its patches sit in __json where vulnix does not look. Drop once vulnix reads structured attrs or libsndfile ships a release with the fix."
+
+["opennlp-2.5.4.pom"]
+cve = ["CVE-2026-42027", "CVE-2026-42440", "CVE-2026-40682", "CVE-2026-82617", "CVE-2026-63317"]
+until = "2026-12-29"
+comment = "Build-only. Freeplane's Gradle dependency cache fetches opennlp-tools 2.5.4 for its AI plugin; the freeplane-no-opennlp overlay deletes the jar from the installed package and fails the build if it is gone upstream, so nothing ships it. Drop with that overlay."
