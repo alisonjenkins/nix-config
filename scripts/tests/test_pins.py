@@ -82,6 +82,19 @@ class DetectTests(unittest.TestCase):
         self.assertEqual(sorted(found["pnpm-1"]), ["a.nix", "b.nix"])
         self.assertEqual(found["x-2"], ["a.nix"])
 
+    def test_insecure_packages_found_in_the_shared_list(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "lib").mkdir()
+            (root / "lib" / "permitted-insecure-packages.nix").write_text(
+                '# see "registry"\n[\n  # EOL\n  "keybase-gui-1"\n]\n'
+            )
+            (root / "m.nix").write_text(
+                '{ permittedInsecurePackages = import ./lib/permitted-insecure-packages.nix; }'
+            )
+            found = pins.detect_insecure(root)
+        self.assertEqual(found, {"keybase-gui-1": ["lib/permitted-insecure-packages.nix"]})
+
     def test_detect_insecure_ignores_agent_worktrees(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
