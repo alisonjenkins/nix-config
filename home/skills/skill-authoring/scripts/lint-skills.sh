@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Model-free convention checks for shared skills (see ../conventions.md and
 # ../frontmatter.md). Usage: lint-skills.sh [skills_dir]
-# Defaults to the directory holding this skill. Needs yq-go on PATH.
+# Defaults to the directory holding this skill. Needs yq-go and perl on PATH.
 # Prints one "FAIL <skill>: <reason>" line per problem; exits 1 if any.
 set -euo pipefail
 
@@ -11,6 +11,13 @@ readonly MAX_BODY_LINES=500
 readonly ALLOWED_KEYS='["name","description","license","compatibility","metadata","allowed-tools","argument-hint"]'
 # Split so this file does not match its own check.
 readonly MACHINE_PATHS='(^|[^[:alnum:]_./-])(/run/current-''system|/ho''me/[a-z]|/Users/[a-z]|/nix/store/[a-z0-9]{32})'
+
+for tool in yq perl; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "error: lint-skills.sh needs ${tool} on PATH" >&2
+        exit 2
+    fi
+done
 
 skills_dir="${1:-"$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"}"
 failures=0
@@ -42,9 +49,13 @@ lint_body_length() {
 }
 
 # A link inside a fenced block or an inline code span is an example, not a link.
+# A fenced block becomes a blank line, so a stray backtick cannot pair across
+# it. A code span opens and closes with backtick runs of equal length and ends
+# at a blank line (LF or CRLF), as in CommonMark.
 prose_only() {
-    # shellcheck disable=SC2016 # the backticks are literal, for sed
-    awk '/^```/ { fenced = !fenced; next } !fenced' "$1" | sed 's/`[^`]*`//g'
+    # shellcheck disable=SC2016 # the backticks are literal, for perl
+    awk '/^```/ { fenced = !fenced; if (!fenced) print ""; next } !fenced' "$1" |
+        perl -0777 -pe 's/(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\r?\n).)*?(?<!`)\1(?!`)//gs'
 }
 
 lint_links() {

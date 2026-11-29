@@ -214,6 +214,12 @@ in
             # the machine can't pivot to the real root, so /persistence/passwords/root
             # is unreachable and sulogin locks us out.
             emergencyAccess = true;
+            # The cryptsetup generator gives only /dev/mapper/<name> an
+            # infinite job timeout. Devices stacked on it (LVM LVs, the root
+            # filesystem) keep the 90 s default, so a passphrase typed after
+            # 90 s drops the boot into emergency mode. Wait for them forever.
+            settings.Manager.DefaultDeviceTimeoutSec =
+              lib.mkIf (config.boot.initrd.luks.devices != { }) "infinity";
           };
         };
 
@@ -265,26 +271,6 @@ in
       nixpkgs = {
         config = {
           allowUnfree = true;
-
-          # signal-desktop builds with pnpm 10.29.2, which nixpkgs marked
-          # insecure (CVE-2026-48995 et al).
-          #
-          # NOTE: this is a GLOBAL eval-time policy — it lets *any* consumer of
-          # this exact pnpm version evaluate/build system-wide without the
-          # insecure-package refusal, not just signal. It does NOT scope to
-          # signal. We accept that because (a) pnpm is a build-time-only tool
-          # for assembling node_modules — never in the system runtime closure
-          # or PATH, so the CVEs don't affect the running system — and (b)
-          # signal-desktop (+ its node-sqlcipher / sticker-creator) is currently
-          # the only pnpm consumer in our closures (vesktop was dropped for this
-          # reason). True per-consumer scoping isn't expressible here; it would
-          # need an overlay clearing meta.knownVulnerabilities on a pnpm threaded
-          # through those derivations.
-          #
-          # REMOVE this permit once nixpkgs ships a non-flagged pnpm for signal
-          # (or pin signal to a build that uses one). Re-check after flake
-          # updates: `nix-store -q --requisites <toplevel.drv> | grep pnpm`.
-          permittedInsecurePackages = [ "pnpm-10.29.2" ];
         };
 
         overlays = [
@@ -299,7 +285,11 @@ in
           outputs.overlays.tmux-sessionizer
           outputs.overlays.systemd
           outputs.overlays.unstable-packages
-        ] ++ lib.optional cfg.enableCachyOSKernel inputs.nix-cachyos-kernel.overlays.pinned;
+          outputs.overlays.cve-fixes
+        ] ++ lib.optionals cfg.enableCachyOSKernel [
+          inputs.nix-cachyos-kernel.overlays.pinned
+          outputs.overlays.cachyos-lto-btf
+        ];
       };
 
       nix = {
@@ -333,7 +323,7 @@ in
           max-jobs = lib.mkDefault "auto";
           trusted-users = [ "root" "@wheel" ];
 
-          substituters = lib.mkBefore [
+          substituters = lib.mkBefore ([
             "https://cache.nixcache.org"
             "https://cache.nixos.org"
             "https://jovian.cachix.org"
@@ -345,7 +335,7 @@ in
             "https://nix-gaming.cachix.org"
             "https://nixpkgs-wayland.cachix.org"
             "https://fenix.cachix.org"
-          ];
+          ] ++ lib.optional cfg.enableCachyOSKernel "https://cache.lantian.pub/lantian");
 
           trusted-public-keys = [
             "nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak="
@@ -360,7 +350,7 @@ in
             "nix-gaming.cachix.org-1:nbjlureqMbRAxR1gJ/f3hxemL9svXaZF/Ees8vCUUs4="
             "nixpkgs-wayland.cachix.org-1:3lwxaILxMRkVhehr5StQprHdEo4IrE8sRho9R9HOLYA="
             "fenix.cachix.org-1:ecJhr+RdYEdcVgUkjruiYhjbBloIEGov7bos90cZi0Q="
-          ];
+          ] ++ lib.optional cfg.enableCachyOSKernel "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=";
         };
       };
 
@@ -501,8 +491,10 @@ in
       # zswap in front of zram would keep pages out of it.
       modules.kernelTuning = {
         zswapOff = lib.mkDefault config.zramSwap.enable;
-        swappinessZram = lib.mkDefault config.zramSwap.enable;
-        swappinessDisk = lib.mkDefault (!config.zramSwap.enable);
+        zswapOn = lib.mkDefault (!config.zramSwap.enable && config.swapDevices != [ ]);
+        zswapShrinker = lib.mkDefault config.modules.kernelTuning.zswapOn;
+        swappinessCompressed = lib.mkDefault (config.zramSwap.enable || config.modules.kernelTuning.zswapOn);
+        swappinessDisk = lib.mkDefault (!config.modules.kernelTuning.swappinessCompressed);
         pageClusterZero = lib.mkDefault config.zramSwap.enable;
         dirtyRatioLow = lib.mkDefault true;
         dirtyBackgroundRatioLow = lib.mkDefault true;
@@ -533,7 +525,10 @@ in
       };
 
       zramSwap = {
-        enable = true;
+        # Hosts with disk swap get zswap instead: zram has no writeback here,
+        # so cold pages would sit in RAM while newer ones overflow to disk.
+        # 900 outranks Jovian's mkDefault true on the Steam Deck.
+        enable = lib.mkOverride 900 (config.swapDevices == [ ]);
         algorithm = "zstd";
         # mkDefault so memory-heavy hosts (e.g. compile boxes with a real disk
         # swap) can lower this — zram-compressed pages stay resident in RAM, so

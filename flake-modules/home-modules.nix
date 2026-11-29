@@ -19,9 +19,12 @@
     memory-recall =import ../home/modules/memory-recall;
     observability-stack = import ../home/modules/observability-stack;
     rust-build-cache = import ../home/modules/rust-build-cache;
+    merge-train = import ../home/modules/merge-train;
+    kobo-sync = import ../home/modules/kobo-sync;
     antigravity-cli = import ../home/modules/antigravity-cli;
     overseer = import ../home/modules/overseer;
     rootly = import ../home/modules/rootly;
+    printing-3d = import ../home/modules/printing-3d;
     wm-river = import ../home/wms/river;
 
     # Host-specific home-manager configs
@@ -43,6 +46,8 @@
         };
       };
     };
+    # Valve Steam Frame (standalone, flake-modules/hosts/home-only).
+    steam-frame-config = import ../home/machines/steam-frame;
     steam-deck-config = { pkgs, ... }: {
       nix = {
         package = pkgs.nix;

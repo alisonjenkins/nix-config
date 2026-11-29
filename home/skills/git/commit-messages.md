@@ -36,14 +36,16 @@ don't:
   `origin/main..HEAD`). Fix: either `--commit-filter 'git commit-tree -S
   "$@";'` inline, or cherry-pick the range onto a fresh base and
   force-push (cherry-pick signs normally).
-- **`gh pr merge --rebase/--squash/--merge`** (and the GitHub UI buttons):
-  server-side, GitHub has no access to your key, so the result lands unsigned
-  on the default branch regardless of source commits
+- **`gh pr merge --rebase/--squash`** (and the GitHub UI buttons):
+  server-side, GitHub has no access to your key, so the new commits land
+  unsigned on the default branch regardless of source commits
   ([cli/cli#1512](https://github.com/cli/cli/issues/1512)). Known limitation,
-  not fixable via `gh`. Default to `scripts/merge-onto-default.sh` instead —
-  it rebases locally and pushes directly (fast-forward, no new commit
-  objects, signatures intact) — and only fall back to the API merge, with
-  the user's OK, when it's rejected (branch protection requires a PR).
+  not fixable via `gh`. `--merge` is the exception: the source commits land
+  as they are, signed, under one merge commit GitHub signs itself. Default to
+  `scripts/merge-onto-default.sh` instead — it rebases locally and pushes
+  directly (fast-forward, no new commit objects, signatures intact) — and
+  only fall back to `gh pr merge --merge`, with the user's OK, when it's
+  rejected (branch protection requires a PR).
 
 ## Splitting a change
 

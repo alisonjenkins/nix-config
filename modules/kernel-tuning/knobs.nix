@@ -163,6 +163,17 @@
     conflictsWith = [ "zswapOff" ];
   };
 
+  # Without the shrinker zswap writes back only when its pool is full; with it,
+  # cold pages move to the disk swap device under memory pressure.
+  zswapShrinker = {
+    category = "performance";
+    params = [ "zswap.shrinker_enabled=1" ];
+    minKernel = "6.8"; # shrinker_enabled was added in v6.8
+    cost = "low";
+    breaks = "cold pages are written to disk sooner, so a later swap-in reads disk instead of RAM";
+    conflictsWith = [ "zswapOff" ];
+  };
+
   # The knobs below were the gaming sysctl block in modules/desktop. minKernel
   # is the first mainline release that has the setting; the fleet runs 6.18+.
   # vm.page-cluster is not here: modules/base sets it whenever zram is on.
@@ -215,13 +226,14 @@
   # The vm.* block below was set directly in modules/base. Base turns these on
   # for every host; the mkDefault-priority ones (sysctlPriority 1000) keep the
   # priority base used so a host's mkForce or mkOverride still wins.
-  # With zram as swap, swapping cold anon pages is cheap and frees RAM for cache.
-  swappinessZram = {
+  # With compressed swap (zram, or zswap in front of disk), swapping cold anon
+  # pages is cheap and frees RAM for cache.
+  swappinessCompressed = {
     category = "performance";
     sysctls."vm.swappiness" = 100;
     sysctlPriority = 1000;
     cost = "low";
-    breaks = "anonymous pages are swapped out eagerly; wrong on a disk swap device";
+    breaks = "anonymous pages are swapped out eagerly; wrong on bare disk swap";
     conflictsWith = [ "swappinessDisk" ];
   };
 
@@ -231,7 +243,7 @@
     sysctlPriority = 1000;
     cost = "low";
     breaks = "cold anonymous pages stay resident until memory pressure";
-    conflictsWith = [ "swappinessZram" ];
+    conflictsWith = [ "swappinessCompressed" ];
   };
 
   # zram is random-access RAM: swap-in readahead only wastes work.

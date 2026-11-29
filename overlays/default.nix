@@ -123,9 +123,13 @@ in
       ovrCompatSearchPaths = "${prev.opencomposite}/lib/opencomposite";
     };
 
-    # Pin claude-code to nixpkgs-master — nixos-unstable often lags behind
-    # and yanked versions (e.g. 2.1.88) cause build failures.
-    inherit (final.master) claude-code;
+    # claude-code from nixpkgs-master — nixos-unstable often lags behind
+    # and yanked versions (e.g. 2.1.88) cause build failures. The manifest
+    # is vendored from Anthropic's release bucket to run ahead of master
+    # (see pins/registry.json, id claude-code-manifest).
+    claude-code = final.master.claude-code.override {
+      manifest = builtins.fromJSON (builtins.readFile (self + "/pkgs/claude-code/manifest.zst.json"));
+    };
 
     # Only apply pipewireFix to the Jovian fork (1.6.4-jupiter1.5).
     # Upstream nixpkgs pipewire is at 1.4.9 in nixos-25.11, where:
@@ -302,6 +306,9 @@ in
         '';
       })
       else prev.fish;
+
+    # Electron 43 renders Obsidian blank (webFrame API removed); 44 works.
+    obsidian = prev.obsidian.override { electron = final.electron_44-bin; };
   };
 
   # When applied, the stable nixpkgs set (declared in the flake inputs) will
@@ -558,14 +565,6 @@ in
       if (builtins.tryEval latest.drvPath).success then latest else final.mcp-nixos;
   };
 
-  lqx-pin-packages = final: _prev: {
-    lqx_pin = import inputs.nixpkgs_lqx_pin {
-      system = final.stdenv.hostPlatform.system;
-      config.allowUnfree = true;
-      overlays = [ openldapOverlay ];
-    };
-  };
-
   # python-lsp-server 1.14.0 declares `jedi<0.20.0` in pyproject.toml, but
   # nixpkgs now ships jedi 0.20.0 → pythonRuntimeDepsCheckHook fails. pylsp
   # works fine at runtime with jedi 0.20 (no API breakage), the upper bound
@@ -610,6 +609,20 @@ in
   };
 
   # Take linux-firmware from unstable rather than the stable channel: stable's
+  # Security fixes taken early from another channel, one package at a time:
+  # scripts/cve_fix.py adds an entry to cve-fixes.json when the daily CVE scan
+  # alerts on a package that nixos-unstable has fixed and taking it rebuilds
+  # little, and opens a PR (never auto-merged). Each entry has a
+  # cve-fix-<name> entry in pins/registry.json whose probe says when
+  # nixos-26.05 has caught up and the entry can go. Applied last in
+  # modules/base, so it wins over the overlays before it.
+  cve-fixes = final: _prev:
+    builtins.mapAttrs
+      (name: fix:
+        assert builtins.elem fix.from [ "unstable" "master" ];
+        final.${fix.from}.${name})
+      (builtins.fromJSON (builtins.readFile ./cve-fixes.json)).fixes;
+
   # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
   # producing 0-byte files. This overlay used to pin a kernel.org snapshot
   # (20260514) for the AMD GC 12.0.1 (gfx1201, RX 9070 XT) firmware before a
@@ -697,7 +710,9 @@ in
         "${patchesDir}/solaar-pro-x3-superstrike.patch"
       ];
       # The patch reads a new Device property that the suite's fake devices
-      # lack (the PR changes no tests), so these three report-rate tests fail.
+      # lack (the PR changes no tests), so three report-rate tests fail:
+      # test_get_polling_rate[responses0-1ms] and [responses1-500us], and
+      # test_simple_template[test46].
       disabledTests = (old.disabledTests or [ ]) ++ [
         "test_get_polling_rate"
         "test46"
@@ -717,6 +732,43 @@ in
       ];
     });
   };
+
+  # nix-cachyos-kernel turns RUST off for the LTO kernels when the pahole in
+  # scope is older than 1.33 (nixpkgs has 1.32; upstream 9d100180, before
+  # that it turned DEBUG_INFO_BTF off instead, nix-cachyos-kernel#115). Keep
+  # both on for the LTO zen4 kernel: Rust .ko files need CachyOS's two
+  # dwarf_loader patches to get BTF, so the patched pahole goes first on the
+  # kernel build PATH. Our structuredExtraConfig is merged last with `//`,
+  # so it replaces upstream's mkForce'd values. Applied by modules/base with
+  # enableCachyOSKernel; drop it once upstream ships pahole >= 1.33.
+  cachyos-lto-btf = _final: prev:
+    let
+      # 1.31 (26.05) rejects the patches, which are written against 1.32, so
+      # take pahole 1.32's source from unstable and build it with this stdenv.
+      pahole = prev.pahole.overrideAttrs (old: {
+        inherit (prev.unstable.pahole) version src;
+        patches = (old.patches or [ ]) ++ [
+          "${patchesDir}/pahole/0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch"
+          "${patchesDir}/pahole/0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch"
+        ];
+      });
+    in
+    {
+      cachyosKernels = prev.cachyosKernels // {
+        linuxPackages-cachyos-latest-lto-zen4 =
+          prev.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4.extend
+            (_: kernelPrev: {
+              kernel = (kernelPrev.kernel.override {
+                structuredExtraConfig = {
+                  DEBUG_INFO_BTF = prev.lib.kernel.yes;
+                  RUST = prev.lib.kernel.yes;
+                };
+              }).overrideAttrs (old: {
+                nativeBuildInputs = [ pahole ] ++ (old.nativeBuildInputs or [ ]);
+              });
+            });
+      };
+    };
 
   snapper = final: _prev: {
     snapper = _prev.snapper.overrideAttrs (oldAttrs: {

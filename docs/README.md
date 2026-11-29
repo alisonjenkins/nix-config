@@ -11,11 +11,17 @@ Documentation, runbooks, architecture decision records, specifications, and benc
 - [Local model capabilities](./local-model-capabilities.md): Capability and safety evaluations of candidate local LLMs running on Vulkan
 - [Spec-Kit setup](./spec-kit-setup.md): Integration guide and packaging for Spec-Kit with Claude Code and GitHub Copilot CLI
 
+## Updates and supply chain
+
+- [Update policy](./update-policy.md): Trust tiers, cooldowns and auto-merge rules for every automated update in nix-config and home-cluster (draft)
+
 ## Hosts and hardware
 
 - [ali-desktop boot time](./ali-desktop-boot-time.md): Boot phase profiling, LUKS keyslot optimization, and timing analysis
 - [Fix broken Nix store on ali-desktop](./ali-desktop-fix-broken-nix-store.md): Live-disk recovery steps to mount the root filesystem and repair the Nix store
 - [ali-desktop GPU tuning and hang triage](./ali-desktop-gpu.md): RX 9070 XT voltage curves, kernel parameters, and DRM hang diagnostics
+- [home-k8s-server-1](./home-k8s-server-1.md): Bare-metal fitlet2 k3s agent: hardware, LUKS unlock paths and the TPM plus Secure Boot runbook
+- [Homelab LUKS unlock](./homelab-luks-unlock.md): Unlock the hypervisor and its encrypted VMs over initrd SSH, in boot order
 - [Hardware video on ali-mba-linux](./ali-mba-linux-hardware-video.md): VA-API hardware video decode configuration on Asahi Linux
 - [Pull and build this system](./nix-pull-build.md): Shared workflow and skill to pull latest changes and rebuild system configurations
 
@@ -98,6 +104,7 @@ Architectural decisions are tracked in `docs/adr/`. The recording process is est
 | 0053 | [Tag game audio streams for OBS instead of routing them through a sink](./adr/0053-tag-game-audio-streams-for-obs.md) |
 | 0054 | [Link desktop streams to an OBS sink by title, not by app](./adr/0054-link-desktop-streams-to-an-obs-sink-by-title.md) |
 | 0055 | [Hide user-typed and unused skills from the model's listing](./adr/0055-hide-user-typed-and-unused-skills-from-the-listing.md) |
+| 0062 | [Scope the PR check to what the PR changes](./adr/0062-scope-the-pr-check-to-what-the-pr-changes.md) |
 
 ## Design specs and plans
 

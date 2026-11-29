@@ -15,6 +15,8 @@
             pkgs.gnused
             pkgs.gawk
             pkgs.findutils
+            # flock, for merge-train.sh's run lock.
+            pkgs.util-linux
           ];
         } ''
         bats ${self + "/home/skills/git/scripts"}/tests

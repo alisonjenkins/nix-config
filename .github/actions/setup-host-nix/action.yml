@@ -10,7 +10,7 @@ inputs:
     description: >-
       Space-separated substituter URLs to append to the shared defaults.
       For jobs that need caches beyond the repo-wide set (e.g. the closure
-      report pulls nix-gaming / rust-overlay / lantian).
+      report pulls nix-gaming / rust-overlay).
     required: false
     default: ''
   extra-trusted-public-keys:
@@ -69,31 +69,35 @@ runs:
         # with a 503 or hangs until connect-timeout, which showed up as ~40
         # "unable to download .../nix-cache-info: HTTP error 503" warnings in a
         # single desktop build.
-        SUBSTITUTERS="https://cache.nixcache.org https://nix-community.cachix.org"
-        TRUSTED_KEYS="nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+        #
+        # cache.lantian.pub/lantian is the CachyOS kernel cache
+        # (xddxdd/nix-cachyos-kernel); without it the desktop build compiles
+        # the LTO kernel from source.
+        SUBSTITUTERS="https://cache.nixcache.org https://nix-community.cachix.org https://cache.lantian.pub/lantian"
+        TRUSTED_KEYS="nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
         if [ -n "$EXTRA_SUBSTITUTERS" ]; then SUBSTITUTERS="$SUBSTITUTERS $EXTRA_SUBSTITUTERS"; fi
         if [ -n "$EXTRA_TRUSTED_KEYS" ]; then TRUSTED_KEYS="$TRUSTED_KEYS $EXTRA_TRUSTED_KEYS"; fi
 
         mkdir -p /tmp/nix-conf
         cat > /tmp/nix-conf/nix.conf << NIXCONF
         experimental-features = nix-command flakes
-        # Bound parallelism so heavy desktop closure rebuilds don't OOM the
-        # k3s control-plane node hosting this runner. Total compiler procs
-        # capped at max-jobs * cores = 4 * 4 = 16, matching the node's vCPU
-        # count.
+        # Build parallelism for CI. The nix client always sends its own
+        # max-jobs and cores to the daemon (a trusted root client), so these
+        # lines, not the host's nix.conf, decide how CI builds run. Leaving
+        # them out would fall back to the client defaults (max-jobs = 1).
         #
-        # 98b4dfdf originally pinned this to max-jobs=1 after a global OOM took
-        # out k3s and cilium-operator, when the node was 15 GiB / 16 vCPU. It
-        # is now 16 vCPU / ~149 GiB, so that ceiling was throttling builds by
-        # roughly 4x for a constraint that no longer exists: a single desktop
-        # run built 1409 derivations strictly one at a time while the node sat
-        # at ~20% CPU and ~20% memory.
+        # History: 98b4dfdf pinned max-jobs=1 after a global OOM on the old
+        # 15 GiB / 16 vCPU node; that became 4 x 4. The node is now 44 vCPU /
+        # ~149 GiB, and on 2026-11-28 it sat ~85% idle while jobs queued for
+        # 30-65 min and a kernel build ran make -j4 for over an hour.
         #
-        # Keep a cap rather than max-jobs=auto: builds run in the HOST
-        # nix-daemon, outside the runner pod's cgroup, so the pod's memory
-        # limit does not bound them. This setting is the only guard.
-        max-jobs = 4
-        cores = 4
+        # 6 x 8 = 48 compiler processes per runner, about one node's worth.
+        # Builds run in the HOST nix-daemon, outside the runner pod's cgroup,
+        # so the pod's memory limit does not bound them; the guard is the
+        # nix-daemon.service MemoryHigh/MemoryMax on home-k8s-master-1, which
+        # throttles or kills builds before k3s is starved.
+        max-jobs = 6
+        cores = 8
         eval-cache = true
         http-connections = 128
         max-substitution-jobs = 128
@@ -117,7 +121,17 @@ runs:
             : # already provided by the runner image
           else
             echo "Realising $tool from nixpkgs..."
-            toolpath=$(nix build --no-link --print-out-paths "nixpkgs#$tool^out")
+            # Root it where the host daemon can see it: the host collects
+            # garbage under disk pressure, and an unrooted tool can vanish
+            # before a later step uses it. The "tools-" prefix keeps it out of
+            # niks3_gcroot_cleanup's "<run id>-*" sweep; its day-old sweep
+            # removes these too.
+            root=(--no-link)
+            mkdir -p /nix/var/nix/gcroots/gha 2>/dev/null || true
+            if [ -w /nix/var/nix/gcroots/gha ]; then
+              root=(--out-link "/nix/var/nix/gcroots/gha/tools-${GITHUB_RUN_ID:-manual}-$tool")
+            fi
+            toolpath=$(nix build "${root[@]}" --print-out-paths "nixpkgs#$tool^out")
             ln -sf "$toolpath/bin/$tool" "/tmp/nix-bin/$tool"
           fi
         done

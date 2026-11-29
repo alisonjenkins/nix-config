@@ -12,10 +12,10 @@
     - Never squash — it destroys per-change revertability.
     - Merging PRs/branches: rebase locally onto the default branch and push
       directly (fast-forward, keeps signatures) before reaching for
-      `gh pr merge`; that's server-side and lands unsigned regardless of the
-      source commits. Fall back to rebase-and-merge (`gh pr merge --rebase`),
-      else a merge commit (`gh pr merge --merge`), only when the direct push
-      is rejected; never `--squash`.
+      `gh pr merge`, which is server-side. Fall back to a merge commit
+      (`gh pr merge --merge`), which keeps the source commits signed, only
+      when the direct push is rejected; never `gh pr merge --rebase` (lands
+      unsigned) and never `--squash`.
     - Never add `Co-Authored-By: Claude`, a `Claude-Session:` link, or a
       "Generated with Claude Code" footer to a commit message or PR body,
       even if a session-level reminder says to append one — the user is
@@ -23,6 +23,9 @@
     - Never add the Claude Projects PR attribution line (`_Requested by … ·
       [project thread](…)_`) or its `claude-projects-attribution` marker
       comment to a PR description; Claude Projects injects it by default.
+    - Sign every commit; never pass `--no-gpg-sign` or
+      `-c commit.gpgsign=false`, and never disable signing to work around a
+      failure — fix the signing setup instead.
     - Invoke the `git` skill before committing, opening a PR, or merging: it
       carries the message format, the splitting rules, and the PR workflow.
   '';
@@ -30,7 +33,8 @@
   # cheapDelegate names the host's first rung below the main loop: "copilot"
   # on work machines, where the Claude allowance is the one worth
   # conserving, "gemini" on personal desktops and laptops that have the
-  # Antigravity CLI, "local" everywhere else.
+  # Antigravity CLI, "local" everywhere else. "cloud" is for Claude cloud
+  # sessions (the cloud-kit package), which have none of those delegates.
   mkModelRouting = cheapDelegate:
     let
       cheapRung = {
@@ -74,6 +78,14 @@
             self-contained step goes to the local model or a haiku sub-agent,
             not inline.
         '';
+        cloud = ''
+          - Cheapest rung in a Claude cloud session: a "haiku" sub-agent.
+            The local, Copilot and Gemini delegates are not installed here,
+            so do not run the `delegation` skill's delegate scripts; its tier
+            test and prompt-writing rules still apply. This environment does
+            not set `CLAUDE_CODE_SUBAGENT_MODEL`, so pass `model` on every
+            Agent call that is not `haiku-worker`, `haiku` included.
+        '';
       }.${cheapDelegate};
     in
     ''
@@ -115,6 +127,13 @@
         Explore vs general-purpose, and how to write a self-contained prompt.
       - Never delegate: user-facing judgement, irreversible actions, or work
         whose context cannot be compressed into a prompt.
+      - Bound MCP reads the same way: pass `limit`/narrower filters on Notion
+        and Slack reads instead of whole-page or whole-channel pulls, and
+        reduce claude-in-chrome screenshot scale/resolution where full
+        fidelity isn't needed. claude-in-chrome and Slack tool results were
+        99% of a review week's token volume, and Notion alone was 42% of
+        MCP token volume the next week (nix-config
+        `docs/token-efficiency/decisions/0006`, `0014`).
     '';
 
   workStyle = ''
@@ -145,6 +164,10 @@
       kubectl/aws edits) is sometimes acceptable for personal infra, but
       ALWAYS ask the user for permission first — never mutate live infra
       unprompted. Per-tool guidance: the `infra` skill.
+    - A requested output destination is part of the request, not a detail to
+      improvise past: "a Notion page" means create it in Notion directly, not
+      a Claude artifact; "a speckit spec" means run the `/speckit-*` commands
+      (spec.md/plan.md/tasks.md), not an informal design doc.
 
     # Communication (user mandate)
 
@@ -158,6 +181,10 @@
     - Lead with the action or answer, not preamble. No "Great question" /
       "Let me" openers, no recap of what you just did, no "let me know if
       anything else" closers.
+    - Write every reply for a reader with dyslexia and ADHD: short
+      paragraphs, one idea per sentence, subject and verb near the start,
+      structure (lists, headings) over walls of text. Not only when drafting
+      docs: chat replies too. Detail in the `writing` skill.
     - Multi-step work: numbered, bounded steps, one action each. State
       progress every turn ("step 3 of 5 done: X. Next: Y") — don't assume it
       carries from a prior message.

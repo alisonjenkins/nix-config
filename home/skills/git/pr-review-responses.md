@@ -18,6 +18,21 @@ close out the backlog first.
 
 ## Watching for a review
 
+**If `ccd_pr` tools are available in this session, skip to "Reading the
+threads" below.** That means the host app already watches the PR itself
+(`bind_pr`/`get_status`/`set_monitor`, surfaced as "Auto-fix"), and the
+session's own environment instructions already forbid self-polling
+(`ScheduleWakeup`, Monitor, `gh` polling) for this — so the manual
+watch-script mechanism described in the rest of this section does not apply
+and does not need reading. It's for environments without `ccd_pr` tools: the
+plain Claude Code CLI, a sub-agent, or an SSH session.
+
+This exception is for *watching* only. For CodeRabbit specifically, always
+read its feedback with `scripts/poll-pr-review.sh` (below), never by trusting
+Auto-fix's own detection alone — CodeRabbit's suppressed/body-only findings
+are the exact case Auto-fix's generic review-watch can miss (see "Reading the
+threads").
+
 There is no push notification for a review; poll. Start the watch
 automatically as soon as a PR is opened (see [pr-workflow.md](pr-workflow.md)
 step 5) — no need to ask — and say what interval you chose.
@@ -83,9 +98,18 @@ now have work to do), **24 hours pass with no new activity** (report that and
 hand back to the user rather than polling indefinitely), or when the user
 says so.
 
-`scripts/poll-pr-review.sh <pr-number> [owner/repo]` is the preferred wakeup
-check. In one pass it lists unresolved review threads (via GraphQL, paginated
-up to 2000 threads, then errors loudly instead of looping forever), every
+## Reading the threads
+
+Finding review content is not just the threaded comments below — some bot
+reviewers (e.g. CodeRabbit) post findings only in a review's raw body under a
+"Suppressed comments" heading, which never appear via `gh api .../comments`
+however the query is filtered, and are not covered by the GraphQL thread
+query either. This applies regardless of how you learned a review exists
+(the app's own watching, or the manual poll below), so don't skip it.
+
+`scripts/poll-pr-review.sh <pr-number> [owner/repo]` is the preferred check.
+In one pass it lists unresolved review threads (via GraphQL, paginated up to
+2000 threads, then errors loudly instead of looping forever), every
 suppressed/"previously missed" finding across *all* reviews' body text,
 deduplicated (these never get a thread or comment id — see
 [copilot-reviews.md](copilot-reviews.md)), and the chronologically-latest
@@ -120,14 +144,12 @@ manual equivalent is
 `gh pr view <number> --json reviews -q '.reviews | sort_by(.submittedAt) | .[-1].body'`
 for the verdict — **always `sort_by(.submittedAt)` first**, per the above —
 plus reading every review's raw body for `**file:line**` / `* ...` bullets
-under a "Suppressed comments" heading, since those never appear via
-`gh api .../comments` however the query is filtered. Neither the script's
-suppressed-findings list nor a manual body read replaces the thread list
-below: the summary body carries no `isResolved`, thread ids, or comment ids
-for the *threaded* comments, so triaging from it alone without the GraphQL
-query is how a fix gets made without its thread ever being replied to.
-
-## Reading the threads
+under a "Suppressed comments" heading as described above. Neither the
+script's suppressed-findings list nor a manual body read replaces the thread
+list below: the summary body carries no `isResolved`, thread ids, or comment
+ids for the *threaded* comments, so triaging from it alone without the
+GraphQL query is how a fix gets made without its thread ever being replied
+to.
 
 REST comments carry no resolution state, so use GraphQL:
 

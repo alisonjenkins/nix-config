@@ -82,6 +82,14 @@ class DetectTests(unittest.TestCase):
         self.assertEqual(sorted(found["pnpm-1"]), ["a.nix", "b.nix"])
         self.assertEqual(found["x-2"], ["a.nix"])
 
+    def test_detect_insecure_ignores_agent_worktrees(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            copy = root / ".claude" / "worktrees" / "wt"
+            copy.mkdir(parents=True)
+            (copy / "o.nix").write_text('permittedInsecurePackages = [ "stale-1" ];')
+            self.assertEqual(pins.detect_insecure(root), {})
+
 
 class ValidateTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -187,6 +195,16 @@ class ProbeTests(unittest.TestCase):
         self.assertIs(res.holds, False)  # the lock is too old even if the channel head is not
         self.assertIn("github:NixOS/nixpkgs/abcdef1234#github-copilot-cli.version", asked[0])
         self.assertIn("locked nixpkgs_unstable abcdef12", res.detail)
+
+    def test_locked_rev_resolves_renamed_root_input(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            lock = Path(tmp) / "flake.lock"
+            lock.write_text(
+                '{"root": "root", "nodes": {'
+                '"root": {"inputs": {"nixpkgs": "nixpkgs_5"}},'
+                '"nixpkgs": {"locked": {"rev": "transitive"}},'
+                '"nixpkgs_5": {"locked": {"rev": "toplevel"}}}}')
+            self.assertEqual(pins.locked_rev("nixpkgs", lock), "toplevel")
 
     def test_unknown_locked_input_is_a_failed_probe(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,12 +1,5 @@
 { pkgs, lib, config, inputs, ... } @ args:
 let
-  anthropicSkills = pkgs.fetchFromGitHub {
-    owner = "anthropics";
-    repo = "skills";
-    rev = "1ed29a03dc852d30fa6ef2ca53a67dc2c2c2c563";
-    hash = "sha256-9FGubcwHcGBJcKl02aJ+YsTMiwDOdgU/FHALjARG51c=";
-  };
-
   mandates = import ../shared-mandates.nix;
   inherit (mandates) gitStrategy workStyle;
 
@@ -27,6 +20,36 @@ let
   # contexts that may not declare the arg at all.
   hasFable = args.hasFable or true;
   topTierModel = if hasFable then "fable" else "opus";
+
+  # Work MCP server (work only): read via `args ... or` for the same reason as
+  # hasFable above. It's a remote HTTP-only MCP server, so something has to
+  # hold its bearer token. A Claude Code `http`-type entry would make Claude
+  # Code itself hold it, sitting statically in ~/.claude.json — reachable by
+  # any process running as this user. Instead `workMcpLauncher` below (a
+  # stdio `mcp-remote` bridge) fetches the PAT (and the server's URL — kept
+  # out of the Nix store the same way, since it names the internal service)
+  # at invocation time from whichever store `workMcpProvider` names, so
+  # neither value ever lives in a file Claude Code or anything else reads
+  # from disk, and never in the Nix store (world-readable, and this repo's
+  # CI pushes it to a binary cache). `workMcpProvider` is a one-line swap
+  # between stores: "onepassword" (default — the work 1Password account) or
+  # "keychain" (macOS Keychain).
+  #
+  # The onepassword provider's item/vault/field names would themselves leak
+  # the internal service's name into this public repo, so they never appear
+  # here as literal strings: `workMcpSecretsFile` names a sops-encrypted file
+  # (see home/programs/ssh/default.nix for the same pattern with work SSH
+  # keys) holding the actual `op://` refs, decrypted at activation into
+  # `~/.local/state/work-mcp/`. The launcher reads them from there at
+  # invocation time, so the refs live only in encrypted git history and the
+  # user's own disk, never in a Nix string.
+  workMcp = args.workMcp or false;
+  workMcpProvider = args.workMcpProvider or "onepassword";
+  workMcpSecretsFile = args.workMcpSecretsFile or null;
+  workMcpKeychainService = args.workMcpKeychainService or "work-mcp";
+  workMcpKeychainUrlService = args.workMcpKeychainUrlService or "work-mcp-url";
+  workMcpTokenRefPath = "${config.home.homeDirectory}/.local/state/work-mcp/token_ref";
+  workMcpUrlRefPath = "${config.home.homeDirectory}/.local/state/work-mcp/url_ref";
 
   # Consultant agents: read-only advisors the session escalates to when it hits
   # a countable trigger (third failed attempt, hard-to-reverse decision, …).
@@ -134,33 +157,10 @@ let
   '';
 
   # Merge skill directories from three sources: the curated anthropics/skills
-  # subset below, the runtime-agnostic families in home/skills/, and the
-  # skill-shipping packages (caveman, claude-statusbar, spec-kit).
-  #
-  # Curated subset of anthropics/skills rather than the whole repo: every skill's
-  # name+description loads into every agent/subagent, so the unused ones
-  # (algorithmic-art, brand-guidelines, canvas-design, theme-factory) are dropped
-  # to trim the subagent baseline.
-  anthropicSkillNames = [
-    # Document / office
-    "docx" "pdf" "pptx" "xlsx"
-    # Dev / web
-    "frontend-design" "web-artifacts-builder" "webapp-testing" "mcp-builder"
-    # Authoring / meta
-    "doc-coauthoring" "internal-comms" "skill-creator"
-    # Misc kept
-    "slack-gif-creator"
-  ];
-  # Each anthropic entry is a single skill *directory*, so it has to keep its own
-  # name: symlinkJoin merges directory contents, which would flatten every skill
-  # into the root (one winning SKILL.md, colliding scripts/ and reference/ dirs).
-  # linkFarm names each one, and the join below then merges those named dirs.
-  anthropicSkillsFarm = pkgs.linkFarm "anthropic-skills" (
-    map (n: {
-      name = n;
-      path = "${anthropicSkills}/skills/${n}";
-    }) anthropicSkillNames
-  );
+  # subset (anthropic-skills.nix, shared with the cloud-kit package), the
+  # runtime-agnostic families in home/skills/, and the skill-shipping packages
+  # (caveman, claude-statusbar, spec-kit).
+  anthropicSkillsFarm = pkgs.callPackage ./anthropic-skills.nix { };
   # Locally-authored skills live at home/skills/, not under this module: they
   # carry agentskills.io spec frontmatter only and are linked into opencode too,
   # so no single agent runtime owns them. flake.lib.skills auto-discovers that
@@ -188,6 +188,7 @@ let
 
   # modules.rootly, read by path because this module is imported where it may not be.
   rootly = lib.attrByPath [ "modules" "rootly" ] { enable = false; skills = null; } config;
+  printing3d = lib.attrByPath [ "modules" "printing3d" ] { enable = false; skills = null; } config;
 
   # The remaining paths are *parents* of many skills, so merging contents is right.
   fullSkills = pkgs.symlinkJoin {
@@ -199,7 +200,8 @@ let
       "${claudeStatusbarPkg}/share/claude-statusbar/skills"
       speckitInitSkill
     ] ++ lib.optional config.programs.rea.enable config.programs.rea.skills
-      ++ lib.optional rootly.enable rootly.skills;
+      ++ lib.optional rootly.enable rootly.skills
+      ++ lib.optional printing3d.enable printing3d.skills;
   };
 
   lspmuxPkg = inputs.ali-neovim.packages.${pkgs.stdenv.hostPlatform.system}.lspmux;
@@ -247,6 +249,43 @@ let
   githubMcpLauncher = pkgs.writeShellScript "github-mcp-launcher" ''
     export GITHUB_PERSONAL_ACCESS_TOKEN="$(${pkgs.gh}/bin/gh auth token)"
     exec ${pkgs.master.github-mcp-server}/bin/github-mcp-server stdio
+  '';
+
+  # Fetches the work MCP PAT and server URL at invocation time from whichever
+  # store `workMcpProvider` names, then bridges this stdio MCP connection to
+  # that remote HTTP endpoint via `mcp-remote` (npx), injecting the token as
+  # a header on that one subprocess only. Swapping provider is a one-line
+  # change (`workMcpProvider`) — both branches just set `token`/`url`.
+  workMcpLauncher = pkgs.writeShellScript "work-mcp-launcher" ''
+    set -euo pipefail
+    case "${workMcpProvider}" in
+      onepassword)
+        token=$(${pkgs._1password-cli}/bin/op read "$(cat "${workMcpTokenRefPath}")")
+        url=$(${pkgs._1password-cli}/bin/op read "$(cat "${workMcpUrlRefPath}")")
+        ;;
+      keychain)
+        token=$(/usr/bin/security find-generic-password \
+          -a "$USER" -s "${workMcpKeychainService}" -w)
+        url=$(/usr/bin/security find-generic-password \
+          -a "$USER" -s "${workMcpKeychainUrlService}" -w)
+        ;;
+      *)
+        echo "workMcpLauncher: unknown workMcpProvider '${workMcpProvider}'" >&2
+        exit 1
+        ;;
+    esac
+    # Pass the token via env, not argv: an argv value is visible to any local
+    # user via `ps aux` / `/proc/<pid>/cmdline`. The single-quoted arg below
+    # is the literal string `''${WORK_MCP_TOKEN}` (bash leaves it unexpanded
+    # inside single quotes) — mcp-remote expands `''${VAR}` in header values
+    # itself, from its own env, so the token never appears as a process
+    # argument anywhere. The URL is a plain argv value (not a secret in the
+    # same sense) but is still fetched at runtime rather than hardcoded here,
+    # since the Nix store is world-readable and this repo's CI pushes it to
+    # a binary cache — the internal hostname shouldn't sit in either.
+    exec env WORK_MCP_TOKEN="$token" ${pkgs.nodejs}/bin/npx -y mcp-remote \
+      "$url" \
+      --header 'Authorization:Bearer ''${WORK_MCP_TOKEN}'
   '';
 
   obscuraMcpLauncher = pkgs.writeShellScript "obscura-mcp-launcher" ''
@@ -365,14 +404,14 @@ let
   # entrypoint is preserved as bin/.claude-real.
   claudeWrapped = pkgs.symlinkJoin {
     name = "claude-code";
-    paths = [ pkgs.master.claude-code ];
+    paths = [ pkgs.claude-code ];
     postBuild = ''
       mv $out/bin/claude $out/bin/.claude-real
       install -m755 ${claudeDispatcher} $out/bin/claude
       substituteInPlace $out/bin/claude --replace '@REAL@' "$out/bin/.claude-real"
       chmod 555 $out/bin/claude
     '';
-    inherit (pkgs.master.claude-code) meta;
+    inherit (pkgs.claude-code) meta;
   };
 
   # Map friendly name → binary path from neovim flake's exports.
@@ -395,6 +434,22 @@ let
 in
 {
   imports = [ inputs.claude-monitor.homeManagerModules.default ];
+
+  # Decrypts the onepassword provider's `op://` refs out of sops at
+  # activation time — see workMcpSecretsFile above for why they can't be Nix
+  # strings in this public repo.
+  sops.secrets = lib.mkIf (workMcp && workMcpProvider == "onepassword") {
+    "op_token_ref" = {
+      sopsFile = workMcpSecretsFile;
+      mode = "0600";
+      path = workMcpTokenRefPath;
+    };
+    "op_url_ref" = {
+      sopsFile = workMcpSecretsFile;
+      mode = "0600";
+      path = workMcpUrlRefPath;
+    };
+  };
 
   # Live dashboard of every Claude Code session in tmux (working / needs
   # permission / your turn). The module appends its `claude-monitor hook`
@@ -452,7 +507,7 @@ in
       alwaysThinkingEnabled = true;
 
       # Tokens, capped at the model's window: pulls compaction forward on 1M-window models.
-      autoCompactWindow = 350000;
+      autoCompactWindow = 200000;
 
       # Sonnet always, including plan mode: it is the fastest model that
       # isn't Haiku, and Haiku can't run auto mode. Everything Sonnet cannot
@@ -529,6 +584,7 @@ in
         nix-pull-build = "user-invocable-only";
         process-todo = "user-invocable-only";
         docs-audit = "user-invocable-only";
+        ci-audit = "user-invocable-only";
         # Skills synced from claude.ai (~/.claude/skills/synced). The docs only
         # offer syncClaudeAiSkills = false for the whole set; a prefixed key
         # here is undocumented but verified on 2.1.308 to take the skill out of
@@ -834,6 +890,12 @@ in
         command = "${cavememPkg}/bin/cavemem";
         args = [ "mcp" ];
       };
+    } // lib.optionalAttrs workMcp {
+      # See workMcpLauncher above: no secret lives in this store path,
+      # only logic that fetches one at invocation time.
+      workMcp = {
+        command = "${workMcpLauncher}";
+      };
     };
 
     # LSP servers shared with Neovim via lspmux — both editors connect to the
@@ -891,4 +953,5 @@ in
     run install -m 0644 "$claudeSettingsNew" "$claudeSettingsTarget"
     rm -f "$claudeSettingsOld" "$claudeSettingsNew"
   '';
+
 }

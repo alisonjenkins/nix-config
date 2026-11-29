@@ -30,7 +30,6 @@ in {
       self.nixosModules.hardware-fingerprint
       self.nixosModules.hardware-touchpad
       self.nixosModules.audio-context-suspend
-      self.nixosModules.wifi-sleep-reload
       self.nixosModules.tpm-resume-rebind
       self.nixosModules.base
       self.nixosModules.desktop
@@ -170,6 +169,7 @@ in {
         modules.rocm.enable = true;
         modules.vr = {
           enable = true;
+          frameControl.enable = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -200,7 +200,7 @@ in {
           onBattery = {
             ppdProfile = "power-saver";
             scxArgs = [ ];
-            wifiPowerSave = false;  # mt7921e power save: 13 ms avg / 150 ms max to gateway vs 2 ms / 6 ms off
+            wifiPowerSave = true;  # AX210 to gateway, power save on vs off: 2.3 ms avg / 13.5 ms max vs 1.6 ms / 2.6 ms. (The old mt7921e was 13 ms / 150 ms on.)
             pciRuntimePM = true;
             usbAutosuspend = true;
             dirtyWritebackCentisecs = 6000;
@@ -234,27 +234,17 @@ in {
           };
 
           pipewire = {
-            # Aggressive low-latency configuration with per-device overrides
             allowedSampleRates = [ 44100 48000 ];  # 48kHz for stable Bluetooth
 
-            # Default quantum - will be overridden per device type by WirePlumber rules:
-            # - ALSA (wired): uses minQuantum (256) for ~5.33ms latency
-            # - Bluetooth: uses quantum (512) for ~10.67ms latency and stability
-            quantum = 512;          # Default for Bluetooth and fallback
-            minQuantum = 256;       # Aggressive low-latency for wired ALSA devices
-            maxQuantum = 1024;      # Safety limit to prevent excessive buffering/desync
-
-            # Alternative configs:
-            # For even lower latency on wired (may cause crackling on some hardware):
-            #   minQuantum = 128;  # ~2.67ms latency
-            # For 96kHz support (adds latency, may cause video desync):
-            #   allowedSampleRates = [ 44100 48000 96000 ];
-            #   quantum = 1024;
-            #   maxQuantum = 2048;
+            # 512 frames (~10.7 ms) on every device. At 256 the EasyEffects
+            # chain on the speakers missed deadlines under load and crackled.
+            quantum = 512;
+            minQuantum = 512;
+            maxQuantum = 1024;
 
             resampleQuality = 10;   # soxr-hq (high quality resampling)
             suspendTimeoutSeconds = 0;  # Disable suspend-on-idle to prevent crackling
-            alsaHeadroom = 2048;    # Increased headroom to prevent audio clipping/crackling
+            alsaHeadroom = 512;     # ~10.7 ms of jitter margin; 2048 added ~43 ms of delay
 
             # Pin Ryzen onboard analog codec to stereo. The card otherwise
             # auto-selects analog-surround-40 which doubles per-frame bandwidth
@@ -265,7 +255,7 @@ in {
 
           wifi = {
             optimizeForLowLatency = true;  # Enable low-latency WiFi for gaming/Discord/media
-            roamThreshold = -70;           # Aggressive roaming on 2.4GHz (-70 dBm)
+            roamThreshold = -20;           # Above any real RSSI: iwd keeps roam-scanning while on 2.4 GHz, so a 2.4 GHz join moves to the same SSID on 5 GHz
             roamThreshold5G = -78;         # Below iwd's -76 default: office sits at -74 on 5/6 GHz, and each roam scan stalls traffic ~7 s
             bandModifier5GHz = 1.3;        # Prefer 5GHz band (30% bonus)
             bandModifier6GHz = 1.5;        # Strongly prefer 6GHz if available (50% bonus)
@@ -298,7 +288,6 @@ in {
           user = "ali";
         };
 
-        services.wifi-sleep-reload.enable = true;
         services.tpm-resume-rebind.enable = true;
 
         # Nullify the disko-generated keyFile so systemd-cryptsetup uses the TPM2 token
@@ -564,9 +553,6 @@ in {
         # CPU governor + EPP are managed dynamically by modules.powerManagement
         # (performance/performance on AC, powersave/balance_power on battery).
         # See modules/power-management/default.nix.
-
-        # Reduce ZRAM for faster hibernation (less data to serialize)
-        zramSwap.memoryPercent = lib.mkForce 50;
 
         programs = {
 

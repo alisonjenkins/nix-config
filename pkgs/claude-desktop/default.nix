@@ -55,18 +55,18 @@
 }:
 
 let
-  version = "4.23118.0";
+  version = "5.11492.5";
 
   poolBase = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop";
 
   srcs = {
     x86_64-linux = {
       url = "${poolBase}/claude-desktop_${version}_amd64.deb";
-      hash = "sha256-GtmW6MqrBcmzdGRgUcQMtrudhPNxdW8VuNNyiJdRWpc=";
+      hash = "sha256-uWIIsgfkULdA99vjBPYHf+2A5/PTfd1UWZHE6CAVZM8=";
     };
     aarch64-linux = {
       url = "${poolBase}/claude-desktop_${version}_arm64.deb";
-      hash = "sha256-tMBOCDOLMh9cAlQ6tr6BnLufOO8FGj59j/3FtNUkjqQ=";
+      hash = "sha256-/mzYpw+WuW605rZHMAz67mqv9M4TOg+74Rws23dfWmo=";
     };
   };
 
@@ -178,6 +178,8 @@ stdenv.mkDerivation {
   # Claude Code ELF that NixOS cannot exec (exit 127, stub-ld);
   # CLAUDE_CODE_LOCAL_BINARY (revived by the postInstall patch) makes it use the user's own profile `claude`
   # (the home-manager wrapper), falling back to the nixpkgs build.
+  # Electron picks its keyring from XDG_CURRENT_DESKTOP; niri falls to
+  # basic_text and safeStorage reports unavailable, so pin kwallet6.
   installPhase = ''
     runHook preInstall
 
@@ -185,6 +187,7 @@ stdenv.mkDerivation {
     cp -a usr/lib usr/share $out/
     makeWrapper $out/lib/claude-desktop/claude-desktop \
       $out/bin/claude-desktop \
+      --add-flags "--password-store=kwallet6" \
       --prefix VK_ADD_DRIVER_FILES : \
         "${addDriverRunpath.driverLink}/share/vulkan/icd.d" \
       --run '

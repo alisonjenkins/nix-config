@@ -71,6 +71,7 @@ in {
       self.nixosModules.desktop-wm-plasma6
       self.nixosModules.audio-context-suspend
       self.nixosModules.tpm-resume-rebind
+      self.nixosModules.wifi-regdom-from-timezone
       self.nixosModules.audio-usb-reconnect-heal
       self.nixosModules.base
       self.nixosModules.camera-resume
@@ -107,14 +108,29 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer ];
+          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d self.homeModules.merge-train self.homeModules.kobo-sync ];
 
           programs.rea.enable = true;
+          modules.printing3d.enable = true;
 
           # Local Loki, Tempo, Prometheus and Grafana for Claude Code token spend.
           # Design: specs/007-local-observability-stack.
           modules.observabilityStack.enable = true;
           modules.overseer.enable = true;
+
+          # Batches PRs labelled queue:ready into one tested train and
+          # fast-forwards main to it (decision git/0004). Its checkout is a
+          # clone used by nothing else, never ~/git/personal/nix-config.
+          # flake-check and cve-scan are the PR gates of docs/update-policy.md.
+          modules.mergeTrain.repos.nix-config = {
+            repo = "alisonjenkins/nix-config";
+            worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
+            requiredChecks = [ "flake-check" "cve-scan" ];
+          };
+
+          # Kobo Libra Colour annotations into the vault over Wi-Fi.
+          # Kobo side: Cobalt setup (SSH key ~/.ssh/kobo_cobalt).
+          modules.koboSync.enable = true;
 
           # Trial: injects matching memories and skill sections and logs scores
           # (never prompts) to ~/.local/state/memory-recall/recall.jsonl; read it with
@@ -317,7 +333,28 @@ in {
           dockerCompat = false;
           dockerSocket = false;
         };
-        modules.virtual-cameras.enable = true;
+        # Feed the loopbacks from the bridge's 720p YUY2 node, not the camera:
+        # the camera node has one fixed format the bridges already claim, so
+        # reading it would either fail to link or cost another MJPEG decode.
+        modules.virtual-cameras = {
+          enable = true;
+          target = config.home-manager.users.${username}.custom.obsbotRawCamera.nodeName720p;
+        };
+        # Zoom reads V4L2 directly and the bridges hold the camera, so it gets
+        # "Virtual Camera 2" instead. The bridges keep the camera on anyway,
+        # so running this feeder all the time costs no extra LED time.
+        systemd.user.services."virtual-camera@2" = {
+          overrideStrategy = "asDropin";
+          wantedBy = [ "graphical-session.target" ];
+          wants = [ "obsbot-raw-camera-720p.service" ];
+          after = [ "obsbot-raw-camera-720p.service" ];
+          # When the camera re-enumerates on USB, the bridge restarts with a
+          # new PipeWire node. pipewiresrc stays on the dead node without
+          # exiting, so Zoom shows a frozen frame. Restart with the bridge.
+          partOf = [ "obsbot-raw-camera-720p.service" ];
+          # The bridge may come up after the feeder, so keep retrying it.
+          startLimitIntervalSec = 0;
+        };
         modules.opentrack = {
           enable = true;
           virtualCameraIndex = 4;
@@ -336,12 +373,12 @@ in {
           };
         };
 
-        # Halve zram (base default 100%) — with a real 64G disk swap present,
-        # a smaller zram lets large compile working sets overflow to disk (which
-        # frees physical RAM) instead of compressing into RAM-resident zram and
-        # driving reclaim churn during builds.
-        zramSwap.memoryPercent = 50;
         modules.uresourced.enable = true;
+        # The Steam Frame's USB Wi-Fi dongle (rtw89_8852cu) joins the headset's
+        # hidden network. On the world regdomain (no AP on this wired desktop
+        # to learn the country from) every 5 GHz channel is passive-scan only
+        # and 6 GHz is off; pinning GB from the timezone opens them.
+        modules.wifiRegdomFromTimezone.enable = true;
         modules.base = {
           enable = true;
           enableImpermanence = true;
@@ -454,6 +491,9 @@ in {
 
         modules.vr = {
           enable = true;
+          frameControl.enable = true;
+          framePort.enable = true;
+          frameDongle.disablePowerSave = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -671,7 +711,6 @@ in {
           # kernelPackages = pkgs.linuxPackages_latest;
           # kernelPackages = pkgs.linuxPackages_lqx;
           # kernelPackages = pkgs.linuxPackages_xanmod;
-          # kernelPackages = pkgs.lqx_pin.linuxKernel.packages.linux_lqx;
           kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
 
           kernelParams = [
@@ -927,12 +966,6 @@ in {
           };
         };
 
-        nixpkgs = {
-          overlays = [
-            self.overlays.lqx-pin-packages
-          ];
-        };
-
         nix = {
           package = pkgs.nix;
           nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
@@ -944,6 +977,9 @@ in {
         # a hard kernel-enforced ceiling that guarantees headroom for PipeWire and games.
         systemd.services.lactd.serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f /run/lactd.sock";
         systemd.services.nix-daemon.serviceConfig.CPUQuota = "2880%";
+        # Past 40G of the 62G, builds are throttled and reclaimed into zswap
+        # instead of pushing the desktop and games out of RAM. Not a kill limit.
+        systemd.services.nix-daemon.serviceConfig.MemoryHigh = "40G";
 
         powerManagement = {
           cpuFreqGovernor = "performance";
@@ -1058,7 +1094,15 @@ in {
             # positions only; game-mode streams send real relative motion.
             # Why: docs/adr/0006-extest-remote-play-input.md and
             # docs/adr/0007-remote-play-game-mode.md.
-            patchedExtest = pkgs.pkgsi686Linux.extest.overrideAttrs (old: {
+            #
+            # Built for both ABIs. Steam's client was 32-bit when this was
+            # written, but it now runs as steamrt64/steam, and the loader
+            # rejected the i686-only build there ("wrong ELF class:
+            # ELFCLASS32"). No fake device was created and the pointer was
+            # spread over every output, landing on DP-2 (seen live from a
+            # Steam Frame on 2026-11-29). Each process loads the build that
+            # matches its own ABI. See docs/adr/0068-extest-for-64-bit-steam.md.
+            patchExtest = extest: extest.overrideAttrs (old: {
               patches = (old.patches or []) ++ [
                 "${patchesDir}/extest-remote-play-relative-motion.patch"
               ];
@@ -1067,6 +1111,8 @@ in {
               # a live Wayland session; make `nix build` actually run them.
               doCheck = true;
             });
+            patchedExtest32 = patchExtest pkgs.pkgsi686Linux.extest;
+            patchedExtest64 = patchExtest pkgs.extest;
           in {
             enable = true;
             # Steam's FHS root supplies libva from the base package set, which
@@ -1168,7 +1214,8 @@ in {
                 LD_PRELOAD = lib.concatStringsSep ":" [
                   "${pkgs.steam-display-filter-multiarch}/lib/libsteam-display-filter.so"
                   "${pkgs.steam-display-filter-multiarch}/lib64/libsteam-display-filter.so"
-                  "${patchedExtest}/lib/libextest.so"
+                  "${patchedExtest32}/lib/libextest.so"
+                  "${patchedExtest64}/lib/libextest.so"
                 ];
               };
             };

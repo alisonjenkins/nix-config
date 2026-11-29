@@ -8,6 +8,8 @@
     camera-resume = import ../modules/camera-resume.nix;
     hetzner = import ../modules/hetzner;
     initrd-ssh = import ../modules/initrd-ssh.nix;
+    home-lan-hosts = import ../modules/home-lan-hosts.nix;
+    k8s-dns-vip = import ../modules/k8s-dns-vip.nix;
     btfs-streaming = import ../modules/btfs-streaming;
     desktop = import ../modules/desktop;
     docker = import ../modules/docker;
@@ -19,6 +21,8 @@
     mosh = import ../modules/mosh;
     luks-controller-unlock = import ../modules/luks-controller-unlock.nix;
     luksPCR15 = import ../modules/luksPCR15;
+    netboot-node = import ../modules/netboot-node;
+    netboot-server = import ../modules/netboot-server;
     niks3-cache-push = import ../modules/niks3-cache-push;
     nohang = import ../modules/nohang;
     llama-cpp = import ../modules/llama-cpp;
