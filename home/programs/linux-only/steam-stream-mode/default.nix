@@ -53,9 +53,10 @@ in
       default = pkgs.niri;
       defaultText = lib.literalExpression "pkgs.niri";
       description = ''
-        niri package supplying `niri msg`. Must be the same build the session
-        runs: the IPC is versioned with it, and virtual output support is a
-        patch rather than an upstream feature.
+        Fallback niri package for `niri msg`, used only when the running
+        compositor's own binary cannot be found. stream-mode prefers that
+        binary because the IPC is versioned with the build, and a switch
+        without a re-login leaves a newer CLI on PATH than the session runs.
       '';
     };
 

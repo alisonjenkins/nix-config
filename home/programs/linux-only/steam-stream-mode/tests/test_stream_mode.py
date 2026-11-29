@@ -2876,6 +2876,52 @@ class TestNiriSocket(unittest.TestCase):
         open(live, "w").close()
         self.assertEqual(stream_mode.niri_env()["NIRI_SOCKET"], live)
 
+    def test_socket_pid_reads_the_pid_from_the_name(self):
+        self.assertEqual(stream_mode.socket_pid("/run/user/1000/niri.wayland-1.8869.sock"), 8869)
+        self.assertIsNone(stream_mode.socket_pid("/run/user/1000/niri.sock"))
+        self.assertIsNone(stream_mode.socket_pid("/run/user/1000/niri.wayland-1.x.sock"))
+        self.assertIsNone(stream_mode.socket_pid(None))
+
+
+class TestNiriBinary(unittest.TestCase):
+    """`niri msg` must come from the running compositor, not from PATH.
+
+    After a switch without a logout the CLI on PATH is newer than the
+    compositor, and the old compositor rejected its requests with "error
+    parsing request", so games stopped being fullscreened on the stream.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._env = dict(os.environ)
+        os.environ.pop("NIRI_SOCKET", None)
+        os.environ["XDG_RUNTIME_DIR"] = self.tmp.name
+
+    def tearDown(self):
+        os.environ.clear()
+        os.environ.update(self._env)
+        self.tmp.cleanup()
+
+    def test_uses_the_executable_of_the_compositor_owning_the_socket(self):
+        live = os.path.join(self.tmp.name, "niri.wayland-1.{}.sock".format(os.getpid()))
+        open(live, "w").close()
+        os.environ["NIRI_SOCKET"] = live
+        self.assertEqual(stream_mode.niri(), "/proc/{}/exe".format(os.getpid()))
+
+    def test_finds_the_compositor_when_the_inherited_socket_is_gone(self):
+        os.environ["NIRI_SOCKET"] = os.path.join(self.tmp.name, "niri.wayland-1.4294967.sock")
+        live = os.path.join(self.tmp.name, "niri.wayland-2.{}.sock".format(os.getpid()))
+        open(live, "w").close()
+        self.assertEqual(stream_mode.niri(), "/proc/{}/exe".format(os.getpid()))
+
+    def test_falls_back_to_the_configured_binary_without_a_compositor(self):
+        self.assertEqual(stream_mode.niri(), stream_mode.NIRI)
+
+    def test_falls_back_when_the_compositor_has_exited(self):
+        os.environ["NIRI_SOCKET"] = os.path.join(self.tmp.name, "niri.wayland-1.4294967.sock")
+        open(os.environ["NIRI_SOCKET"], "w").close()
+        self.assertEqual(stream_mode.niri(), stream_mode.NIRI)
+
 
 class TestVrLinkRefresh(unittest.TestCase):
     """SteamVR logs the rate it agreed with the headset; the last one stands."""
