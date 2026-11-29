@@ -70,3 +70,8 @@ comment = "False positive. CVE-2022-26635 is for php-memcached, not the memcache
 cve = ["CVE-2021-26720"]
 until = "2026-12-29"
 comment = "False positive. CVE-2021-26720 is in Debian's avahi-daemon-check-dns.sh packaging script, which nixpkgs does not ship. Build-only on the servers too: yazi -> ffmpeg-headless 9 -> rubberband -> openjdk -> cups -> avahi."
+
+["libsndfile-1.2.2"]
+cve = ["CVE-2026-37555"]
+until = "2026-12-29"
+comment = "Patched. nixpkgs 26.11 applies CVE-2026-37555.patch, but the derivation uses __structuredAttrs, so its patches sit in __json where vulnix does not look. Drop once vulnix reads structured attrs or libsndfile ships a release with the fix."
