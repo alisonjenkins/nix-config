@@ -126,17 +126,22 @@ fn release_fix(input: &LockedInput, reference: &str, have: &str, want: &str) -> 
 /// Every input whose ref names a release (`release-26.05`, `nixos-26.05`,
 /// ...) must name the release the root `nixpkgs` input follows, unless
 /// `release_exceptions` in pins/sources.json allows it with a reason.
+/// The root `nixpkgs` input, whatever path `via` recorded for its node.
+fn is_main(input: &LockedInput) -> bool {
+    input.via == MAIN_INPUT || input.root_names.iter().any(|n| n == MAIN_INPUT)
+}
+
 fn check_releases(sources: &Sources, inputs: &[LockedInput], today: Date) -> Vec<Finding> {
     let mut out = Vec::new();
     let expected = inputs
         .iter()
-        .find(|i| i.via == MAIN_INPUT)
+        .find(|i| is_main(i))
         .and_then(|i| i.reference.as_deref())
         .and_then(release_of);
     let exceptions = sources.release_exceptions();
 
     if let Some(want) = expected {
-        for input in inputs.iter().filter(|i| i.via != MAIN_INPUT) {
+        for input in inputs.iter().filter(|i| !is_main(i)) {
             let Some(reference) = input.reference.as_deref() else {
                 continue;
             };
@@ -221,6 +226,7 @@ mod tests {
             key: key.map(str::to_string),
             original: "type=github".into(),
             reference: None,
+            root_names: if via.contains('/') { Vec::new() } else { vec![via.into()] },
         }
     }
 
@@ -311,6 +317,18 @@ mod tests {
         assert_eq!(suggested_pattern("github:a"), "github:a");
         assert_eq!(suggested_pattern("tarball:https://x/y"), "tarball:https://x/y");
         assert_eq!(suggested_pattern("gitlab:h/o/r"), "gitlab:h/o/r");
+    }
+
+    #[test]
+    fn an_alias_of_the_root_nixpkgs_node_still_sets_the_release() {
+        // `base` and `nixpkgs` lock to one node; the shortest-path walk
+        // records it as `base`, so the root release must come from
+        // root_names, not via.
+        let main = LockedInput { root_names: vec!["base".into(), "nixpkgs".into()], ..on("base", "nixos-26.05") };
+        let got = check_releases(&release_sources(""), &[main, on("stylix", "release-25.11")], today());
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].message.contains("`stylix` follows release 25.11"), "{}", got[0].message);
+        assert!(got[0].message.contains("`nixpkgs` follows 26.05"), "{}", got[0].message);
     }
 
     #[test]

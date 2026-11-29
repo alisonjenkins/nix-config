@@ -21,6 +21,9 @@ history.
 | # | Decision | Status |
 |---|---|---|
 | [0001](git/adr/0001-merge-by-rebasing-locally-and-pushing.md) | Merge by rebasing locally and pushing, not with GitHub's rebase | Accepted |
+| [0002](git/adr/0002-land-stacks-by-pushing-each-base.md) | Land a stack by pushing the trunk, then each layer's base | Accepted |
+| [0003](git/adr/0003-fall-back-to-merge-commits.md) | Fall back to merge commits, never GitHub's rebase | Accepted |
+| [0004](git/adr/0004-batch-merges-with-a-merge-train.md) | Batch merges with a local merge train | Accepted |
 
 ## nix
 

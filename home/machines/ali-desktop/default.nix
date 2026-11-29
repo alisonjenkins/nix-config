@@ -155,6 +155,14 @@
       "/media/steam-games-1/SteamLibrary"
     ];
   };
+  # Lands unstuff PRs labelled queue:ready through one batched CI run
+  # (decision git/0004). The checkout below is used only by the train.
+  modules.mergeTrain.repos.unstuff = {
+    repo = "alisonjenkins/unstuff";
+    worktree = "${config.home.homeDirectory}/git/merge-trains/unstuff";
+    sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
+  };
+
   modules.helldivers2Mods = {
     enable = true;
     # Helldivers 2 lives in the same secondary library as Beat Saber (see

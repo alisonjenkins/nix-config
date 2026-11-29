@@ -19,6 +19,7 @@
   tiny4linux-gui = pkgs.callPackage ./tiny4linux { inherit pkgs; withCli = false; };
   tiny4linux-cli = pkgs.callPackage ./tiny4linux { inherit pkgs; withGui = false; };
   lucien = pkgs.callPackage ./lucien {};
+  kollate-cli = pkgs.callPackage ./kollate {};
   rootly-cli = pkgs.callPackage ./rootly-cli { inherit (pkgs.master) go_1_26; };
   photocraft = pkgs.callPackage ./photocraft {};
   filmcraft = pkgs.callPackage ./filmcraft {};
@@ -30,6 +31,7 @@
   uresourced = pkgs.callPackage ./uresourced {};
   xr-video-player = pkgs.callPackage ./xr-video-player {};
   frame-control = pkgs.callPackage ./frame-control {};
+  frameport = pkgs.callPackage ./frameport {};
   obs-openvr = pkgs.callPackage ./obs-openvr {};
   piper-voice-jenny-dioco = pkgs.callPackage ./piper-voice-jenny-dioco {};
   piper-tts-talk = pkgs.callPackage ./piper-tts-talk { inherit pkgs; piper-voice = piper-voice-jenny-dioco; };

@@ -25,8 +25,9 @@ of them. Do them in order and state progress each turn
 
 ## This machine
 
-- Printer: Qidi X-Max 4, 0.4 mm nozzle. Its address is read from
-  the Qidi Studio config at run time, never written down here.
+- Printer: Qidi X-Max 4, 0.4 mm nozzle, at hostname `qidi-max4.lan`.
+  `scripts/printer.sh` uses that name, falling back to the Qidi Studio config
+  (see [printing.md](printing.md)).
 - Qidi Studio's own CLI does the slicing, so the result matches what the user
   sees in the GUI. Do not slice with another slicer and hand over its file.
 - Materials are not fixed. The printer has a Qidi filament box and can print
@@ -52,6 +53,8 @@ of them. Do them in order and state progress each turn
   presets, slices, prints the settings that landed (and the diff against a
   known-good project with `QIDI_REFERENCE`), writes `MODEL.sliced.3mf` and
   `MODEL.gcode`. `QIDI_SLOT=0-3` picks the filament box slot.
+- `scripts/check-model.py MODEL.3mf|STL [--parts N]`: fails when the model is not
+  the expected number of solid pieces. `slice.sh` runs it first.
 - `scripts/flatten.py`: resolves preset `inherits` chains; used by `slice.sh`.
 - `scripts/printer.sh status | start FILE.gcode --bed-clear | cancel | off`:
   Moonraker control. `start` refuses without `--bed-clear`, which you pass only

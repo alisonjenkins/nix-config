@@ -6,7 +6,9 @@
     "my pull request has review comments to respond to",
     "rebase onto main and push",
     "split this into atomic commits",
-    "push this change with jj"
+    "push this change with jj",
+    "split this feature into stacked PRs",
+    "land this gh stack of pull requests"
   ],
   "not_fire": [
     "review this diff before I merge it",
