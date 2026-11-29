@@ -329,6 +329,17 @@
       }];
     };
 
+    # Road Rash (1995 DirectDraw, DW-Proton) needs gamescope even while
+    # streaming. Launched directly on the streamed output it asks for an
+    # exclusive fullscreen mode at the whole X screen's size (5120x1440),
+    # niri tiles it back to the output's size, and it draws only black
+    # (seen live from a Steam Frame, 2026-11-29: three streamed launches
+    # black, the same game through gamescope on DP-2 drawing its menu).
+    # gamescope fakes the mode change, and the shim still sizes it to the
+    # stream target. Steam then captures the desktop rather than the game
+    # window (steam-command-runner ADR 0007), which suits a 2D game.
+    games."2448570".stream_bypass_gamescope = false;
+
     # Forza Horizon 6: ForzaTech takes no resolution argument either, and
     # left at its saved 1024x768 it drew a small corner of the streamed
     # output. Same rewrite-and-restore as HD2, on its UserConfigSelections.
