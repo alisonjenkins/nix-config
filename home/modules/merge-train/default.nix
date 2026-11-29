@@ -112,7 +112,11 @@ in
   config = lib.mkIf (cfg.repos != { } && pkgs.stdenv.hostPlatform.isLinux) {
     systemd.user.services = lib.mapAttrs'
       (name: r: lib.nameValuePair (unitName name) {
-        Unit.Description = "Merge train for ${r.repo}";
+        Unit = {
+          Description = "Merge train for ${r.repo}";
+          # A run lasts minutes; restarting it on switch makes home-manager wait on it and time out.
+          X-SwitchMethod = "keep-old";
+        };
         Service = {
           Type = "oneshot";
           # "-": a missing checkout is not a systemd error. The script then

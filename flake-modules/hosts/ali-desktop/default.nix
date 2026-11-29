@@ -772,7 +772,6 @@ in {
             unstable.antigravity-ide
             blender
             cifs-utils
-            citron
             cpu-x
             drawio
             # Wayland build: this host's default session is niri, and the plain
