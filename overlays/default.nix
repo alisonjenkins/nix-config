@@ -733,6 +733,26 @@ in
     });
   };
 
+  # Freeplane 1.13.2's AI plugin bundles opennlp-tools 2.5.4 (CVE-2026-42027,
+  # -42440, -40682, -82617). Only langchain4j's DocumentBySentenceSplitter
+  # loads opennlp classes and the plugin never uses it, so the jar goes. The
+  # Gradle cache still fetches it at build time, which is why
+  # pins/vulnix-whitelist.toml carries opennlp-2.5.4.pom. Drop both once
+  # freeplane ships opennlp >= the fixed release: the build then fails here.
+  # postFixup, not postInstall: the package runs postInstall twice.
+  freeplane-no-opennlp = _final: prev: {
+    freeplane = prev.freeplane.overrideAttrs (old: {
+      postFixup = (old.postFixup or "") + ''
+        jars=( "$out"/share/freeplane/plugins/org.freeplane.plugin.ai/lib/opennlp-tools-2.5.4.jar )
+        if [ ! -e "''${jars[0]}" ]; then
+          echo "freeplane-no-opennlp: the AI plugin no longer ships opennlp-tools-2.5.4.jar; drop this overlay and its vulnix-whitelist entry" >&2
+          exit 1
+        fi
+        rm -- "''${jars[@]}"
+      '';
+    });
+  };
+
   # nix-cachyos-kernel turns RUST off for the LTO kernels when the pahole in
   # scope is older than 1.33 (nixpkgs has 1.32; upstream 9d100180, before
   # that it turned DEBUG_INFO_BTF off instead, nix-cachyos-kernel#115). Keep
