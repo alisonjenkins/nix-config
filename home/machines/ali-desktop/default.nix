@@ -338,6 +338,16 @@
       replacement = "\${1}{width}\${2}{height}";
     }];
 
+    # Road Rash (2448570), a 1995 DirectDraw game, changes the display mode
+    # at startup. Launched bare onto niri/xwayland-satellite while streaming,
+    # it fought the compositor (window flipping 1280x800 <-> 5120x1440),
+    # streamed black, and fell back to DP-2. Under gamescope, which fakes the
+    # mode change, it renders. Keep gamescope for it while streaming; the
+    # shim then sizes gamescope to the stream target and Steam captures the
+    # desktop, which suits a 2D game. ADR 0007's escape hatch in
+    # steam-command-runner.
+    games."2448570".stream_bypass_gamescope = false;
+
     # Subnautica (264710): syncs the subnautica-vr-mods payload (see
     # modules.subnauticaVR above) before every launch. hooks.pre_launch
     # waits for the sync to finish (steam-command-runner's own `wait = true`
