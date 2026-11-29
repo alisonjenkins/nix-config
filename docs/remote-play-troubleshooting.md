@@ -39,7 +39,8 @@ from reasoning about what the client showed instead of what Steam logged.
 | A dialog never appears on the monitor (KDE Wallet prompt, so `gh` and other keyring users hang), no stream running | It opened on the `steam` output: `niri msg -j outputs` shows `steam` still enabled beside DP-2, and `niri msg -j windows` puts the window on a `steam` workspace. stream-mode leaves `steam` on while it is the only output and turns it off when another returns; if it has not, `niri msg action move-window-to-monitor --id <id> DP-2` | [0013](adr/0013-disarm-on-client-disconnect.md) |
 | Client can't start a stream, host log shows nothing | No `connected`/`streaming request` line in `remote_connections.txt` means the client never reached Steam. Restart the client | |
 | Game went through gamescope while streaming | Target withdrawn before launch? `journalctl --user -u steam-stream-mode \| grep -E 'published\|withdrew'` | [0013](adr/0013-disarm-on-client-disconnect.md) |
-| Aspect stretched or wrong size | `cat ~/.local/state/stream-mode/clients.json`; `grep -E 'Maximum capture\|output size' streaming_log.txt` | [0012](adr/0012-size-output-from-client-reports.md) |
+| Aspect stretched or wrong size | `cat ~/.local/state/stream-mode/clients.json`; `grep -E 'Maximum capture\|Client resolution\|output size' streaming_log.txt` | [0012](adr/0012-size-output-from-client-reports.md), [0069](adr/0069-headset-launches-before-its-stream.md) |
+| Game launched from a headset opens on the desktop monitor | `journalctl --user -u steam-stream-mode \| grep -E 'connected;\|moved workspace\|in use on'`. The workspace should move at the connect line. `in use on` means a window was already on it | [0069](adr/0069-headset-launches-before-its-stream.md) |
 | Stream is a white or grey window | [Focus and helper windows](#which-window-has-focus) | [0005](adr/0005-stream-mode-owns-stream-state.md) |
 | Stream flips between game and desktop mode | [`GAMESCOPE_*` atoms on `:0`](#gamescope-atoms-on-the-host-display) | [0007](adr/0007-remote-play-game-mode.md) |
 | Clicks land on the wrong monitor | [extest loaded and current](#is-the-current-extest-loaded) | [0006](adr/0006-extest-remote-play-input.md) |
@@ -146,10 +147,17 @@ grep -c libextest /proc/$(pgrep -f 'steamrt64/steam ' | head -1)/maps
 grep -l 'extest fake device' /sys/class/input/*/name
 ```
 
-A `0`, or no fake device while a client streams, means the loader skipped it.
+A `0` means the loader skipped it in that process.
 `journalctl --user | grep 'libextest.*wrong ELF class'` names which build was
 skipped. One such line per process is normal, because each process skips the
 build for the other ABI. Every process skipping it is the fault.
+
+A non-zero count with no fake device has two causes. extest creates its
+device lazily, on the first XTEST call, so either nothing has called it yet,
+or the device is being rebuilt: the patched extest replaces it whenever the
+bounding box of the outputs changes size, so it can be missing for a moment
+after earlier calls. Look again a second later, and check which process makes
+the XTEST calls while a client streams.
 
 Steam reads `LD_PRELOAD` once, at start.
 **After a switch, fully restart Steam** or it keeps the old build. On

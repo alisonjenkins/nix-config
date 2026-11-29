@@ -40,6 +40,7 @@ something is wrong.
 | [0054](0054-link-desktop-streams-to-an-obs-sink-by-title.md) | Link desktop streams to an OBS sink by title, not by app | Accepted, pending live test in OBS |
 | [0067](0067-steam-frame-vr-stream-size-restart-and-idle.md) | Size VR streams for a headset's virtual screen, resume them after a restart, hold off idle while streaming | Accepted, pending live test |
 | [0068](0068-extest-for-64-bit-steam.md) | Preload extest for the 64-bit Steam client as well as the 32-bit one | Accepted |
+| [0069](0069-headset-launches-before-its-stream.md) | Take the game workspace when a client connects, and read a Frame's stated resolution | Accepted, pending live test |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)

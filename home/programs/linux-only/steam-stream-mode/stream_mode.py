@@ -211,6 +211,12 @@ CLIENT_SIZE_RE = re.compile(
 # capture down to fit inside it, so any output pixels beyond it are rendered
 # and then thrown away.
 MAX_CAPTURE_RE = re.compile(r"Maximum capture: (\d+)x(\d+)(?: ([\d.]+) FPS)?")
+# A Steam Frame states its panel and its limit together, and never logs the
+# capitalised line above (2026-11-29). The frame rate can be "-nan".
+CLIENT_RESOLUTION_RE = re.compile(
+    r"Client resolution: (\d+)x(\d+), maximum capture: (\d+)x(\d+)"
+    r"(?: (-?nan|[\d.]+) FPS)?"
+)
 # How long the client's reported size has to hold before the output follows
 # it. Its window opens at the size of our output and only then goes
 # fullscreen, so the first reports are our own size echoed back. Acting on the
@@ -834,6 +840,21 @@ def workspace_output(name):
     except (subprocess.CalledProcessError, ValueError, OSError) as exc:
         log("stream-mode: could not read workspaces: {}".format(exc))
     return None
+
+
+def workspace_is_empty(name):
+    """Whether a named workspace holds no windows.
+
+    Unreadable counts as in use, so a failure leaves things where they are.
+    """
+    try:
+        for ws in niri_workspaces():
+            if ws.get("name") == name:
+                return ws.get("active_window_id") is None
+    except (subprocess.CalledProcessError, ValueError, OSError) as exc:
+        log("stream-mode: could not read workspaces: {}".format(exc))
+        return False
+    return True
 
 
 def move_workspace_to_output(name, output):
@@ -1471,6 +1492,11 @@ class Session:
                 client_name or client_id, self.output, width, height
             )
         )
+        # Now rather than at the start marker. A game launched from a
+        # headset starts before its stream does: Road Rash was launched 16s
+        # before "Streaming started" (2026-11-29), opened on the desktop
+        # monitor at its size and kept it.
+        self.borrow_empty_game_workspace()
         return True
 
     def disconnect(self, client_id):
@@ -2010,6 +2036,21 @@ class Session:
         publish_target(self.output, target[0], target[1], refresh)
         return self.apply_mode(target[0], target[1], refresh)
 
+    def note_client_resolution(self, width, height, max_width, max_height, fps=None):
+        """The client stated its panel and its limit, as a Steam Frame does.
+
+        Learned at once rather than settled: it is the client's own
+        statement, not its window echoing our output back. The output size it
+        reports later is the video fitted into whatever output it was given.
+        """
+        log("stream-mode: client {} states {}x{} (limit {}x{})".format(
+            self.client_id, width, height, max_width, max_height
+        ))
+        self.max_capture = (max_width, max_height)
+        if fps is not None:
+            self.max_fps = fps
+        return self.learn(width, height)
+
     def note_client_output(self, width, height, now=None, video=None):
         """The client reported its size; act on it once it has settled.
 
@@ -2075,6 +2116,10 @@ class Session:
         target = client_size(key, self.clients, self.max_capture)
         if self.output is None:
             return changed
+        # The headset's rate is not learned per client: it is SteamVR's, and
+        # a size learned mid-stream must not drop a 90 Hz panel to 60.
+        if self.vr_stream and self.vr_refresh is not None:
+            refresh = self.vr_refresh
         current_refresh = output_refresh(self.output)
         if output_logical_size(self.output) == target and current_refresh in (None, refresh):
             return changed
@@ -2471,6 +2516,20 @@ class Session:
         ))
         return True
 
+    def borrow_empty_game_workspace(self):
+        """Borrow the game workspace ahead of a launch, unless it is in use.
+
+        A client can connect while a game is being played at the desk: a
+        Mac's Steam reconnects on its own. Taking the workspace then would
+        move that game into an output nobody is watching. The start marker
+        still borrows it unconditionally, because a stream has begun.
+        """
+        if not workspace_is_empty(GAME_WORKSPACE):
+            log("stream-mode: workspace {} is in use on {}; leaving it until a "
+                "stream starts".format(GAME_WORKSPACE, workspace_output(GAME_WORKSPACE)))
+            return False
+        return self.borrow_game_workspace()
+
     def fallback_workspace_home(self):
         """Somewhere to put the game workspace when no home was recorded.
 
@@ -2612,6 +2671,11 @@ class Session:
         self.nudge_return_to = None
         self.game_capturing = False
         self.reset_low_rate()
+        # The stop marker returned the workspace while this game still ran.
+        # A client still connected is back in its library, and its next
+        # launch starts before its stream does, so take the workspace again.
+        if self.client_id is not None and (self.stopping or not self.streaming):
+            self.borrow_empty_game_workspace()
         return True
 
 
@@ -2997,6 +3061,16 @@ def handle_steam_line(session, line, remove_at):
 
     if GAME_CAPTURE_RE.search(line):
         session.game_capture_started()
+        return remove_at
+
+    match = CLIENT_RESOLUTION_RE.search(line)
+    if match:
+        fps = match.group(5)
+        session.note_client_resolution(
+            int(match.group(1)), int(match.group(2)),
+            int(match.group(3)), int(match.group(4)),
+            float(fps) if fps and "nan" not in fps else None,
+        )
         return remove_at
 
     match = MAX_CAPTURE_RE.search(line)
