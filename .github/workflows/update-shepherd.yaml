@@ -58,7 +58,21 @@ jobs:
           # Always main, whatever event started the run.
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
+      # This workflow runs ~75 times a day, and pkgs/update-policy changes
+      # rarely, so keep the built binary between runs instead of compiling it
+      # every time. The key is the hash of every file in the crate (sources,
+      # tests, Cargo.lock), so any change to the code builds afresh. Only
+      # runs on main can write this cache (this workflow never runs on a PR
+      # ref), so a PR cannot plant a binary that later runs with the App
+      # token.
+      - name: Restore update-policy
+        id: update-policy-cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: pkgs/update-policy/target/release/update-policy
+          key: update-policy-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-${{ hashFiles('pkgs/update-policy/**') }}
       - name: Build update-policy
+        if: steps.update-policy-cache.outputs.cache-hit != 'true'
         run: cargo build --release --locked --manifest-path pkgs/update-policy/Cargo.toml
       - name: Get the updater App token
         id: app-token
