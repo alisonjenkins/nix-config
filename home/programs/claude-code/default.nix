@@ -858,11 +858,21 @@ in
     # the `claude-dd` wrapper (see let block) only for Datadog work.
     # Named, so each plugin's directory under ~/.claude/skills/ is stable
     # (a list derives names from store paths, e.g. `bxa1s0m3h4sh-source`).
-    plugins = {
-      superpowers = pkgs.superpowers;
-      cache-tax = pkgs.cache-tax;
-      savvy-progress = pkgs.savvy-progress;
-    } // inputs.self.lib.mods;
+    # A mod sharing a packaged plugin's name would silently replace it in
+    # the `//`, so reject that at eval time.
+    plugins =
+      let
+        packaged = {
+          superpowers = pkgs.superpowers;
+          cache-tax = pkgs.cache-tax;
+          savvy-progress = pkgs.savvy-progress;
+        };
+        mods = inputs.self.lib.mods;
+        clashes = builtins.attrNames (builtins.intersectAttrs packaged mods);
+      in
+      lib.throwIf (clashes != [ ])
+        "claude-code: mods/ entries ${lib.concatStringsSep ", " clashes} clash with packaged Claude Code plugins of the same name; rename the mod directory"
+        (packaged // mods);
 
     # Listed explicitly (not agentsDir) so the shared gitStrategy mandate can
     # be appended to the git-touching agents.
