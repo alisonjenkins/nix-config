@@ -3,9 +3,11 @@ pkgs.writeShellApplication {
   name = "audio-mode";
   runtimeInputs = with pkgs; [
     coreutils
+    gawk
     gnugrep
     jq
     libnotify
+    pipewire
     pulseaudio
   ];
   text = builtins.readFile ./audio-mode.sh;
