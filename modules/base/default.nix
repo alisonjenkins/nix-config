@@ -8,6 +8,7 @@ in
     inputs.impermanence.nixosModules.impermanence
     inputs.lanzaboote.nixosModules.lanzaboote
     ../luksPCR15
+    ../kernel-tuning
     ./vm-variant.nix
   ] ++ lib.optional (builtins.pathExists /etc/nixos/cachix/ajenkins-public.nix) [ /etc/nixos/cachix/ajenkins-public.nix ];
 
@@ -213,6 +214,12 @@ in
             # the machine can't pivot to the real root, so /persistence/passwords/root
             # is unreachable and sulogin locks us out.
             emergencyAccess = true;
+            # The cryptsetup generator gives only /dev/mapper/<name> an
+            # infinite job timeout. Devices stacked on it (LVM LVs, the root
+            # filesystem) keep the 90 s default, so a passphrase typed after
+            # 90 s drops the boot into emergency mode. Wait for them forever.
+            settings.Manager.DefaultDeviceTimeoutSec =
+              lib.mkIf (config.boot.initrd.luks.devices != { }) "infinity";
           };
         };
 
@@ -220,65 +227,6 @@ in
           "hibernate=lz4"
           "preempt=full"
         ] ++ lib.optional (cfg.amdgpuPPFeatureMask != null) "amdgpu.ppfeaturemask=${cfg.amdgpuPPFeatureMask}";
-
-        kernel = {
-          sysctl = {
-            "dev.hpet.max-user-freq" = 1000;
-            "fs.dentry-negative" = 1;
-
-            # Network Perf Tuning
-            "net.core.default_qdisc" = lib.mkDefault "dualpi2";
-            "net.core.netdev_budget" = 600;
-            "net.core.netdev_budget_usecs" = 8000;
-            "net.core.netdev_max_backlog" = 16384;
-            "net.core.optmem_max" = 65536;
-            "net.core.rmem_default" = 1048576;
-            "net.core.rmem_max" = 16777216;
-            "net.core.somaxconn" = 8192;
-            "net.core.wmem_default" = 1048576;
-            "net.core.wmem_max" = 16777216;
-            "net.ipv4.conf.all.accept_redirects" = 0;
-            "net.ipv4.conf.all.log_martians" = 0;
-            "net.ipv4.conf.all.rp_filter" = 1;
-            "net.ipv4.conf.all.secure_redirects" = 0;
-            "net.ipv4.conf.all.send_redirects" = 0;
-            "net.ipv4.conf.default.accept_redirects" = 0;
-            "net.ipv4.conf.default.log_martians" = 0;
-            "net.ipv4.conf.default.rp_filter" = 1;
-            "net.ipv4.conf.default.secure_redirects" = 0;
-            "net.ipv4.conf.default.send_redirects" = 0;
-            "net.ipv4.icmp_echo_ignore_all" = if cfg.enableICMPPing then 0 else 1;
-            "net.ipv4.tcp_congestion_control" = "bbr";
-            "net.ipv4.tcp_ecn" = 1;
-            "net.ipv4.tcp_fastopen" = 3;
-            "net.ipv4.tcp_fin_timeout" = 10;
-            "net.ipv4.tcp_keepalive_intvl" = 10;
-            "net.ipv4.tcp_keepalive_probes" = 6;
-            "net.ipv4.tcp_keepalive_time" = 60;
-            "net.ipv4.tcp_max_syn_backlog" = 8192;
-            "net.ipv4.tcp_max_tw_buckets" = 2000000;
-            "net.ipv4.tcp_mtu_probing" = 1;
-            "net.ipv4.tcp_rfc1337" = 1;
-            "net.ipv4.tcp_rmem" = "4096 1048576 16777216";
-            "net.ipv4.tcp_sack" = 1;
-            "net.ipv4.tcp_slow_start_after_idle" = 0;
-            "net.ipv4.tcp_syncookies" = 1;
-            "net.ipv4.tcp_timestamps" = 1;
-            "net.ipv4.tcp_tw_reuse" = 1;
-            "net.ipv4.tcp_wmem" = "4096 1048576 16777216";
-            "net.ipv4.udp_rmem_min" = 8192;
-            "net.ipv4.udp_wmem_min" = 8192;
-            "net.ipv6.conf.all.accept_redirects" = 0;
-            "net.ipv6.conf.default.accept_redirects" = 0;
-            "net.ipv4.tcp_window_scaling" = 1;
-
-            # Virtual memory tuning
-            "vm.swappiness" = lib.mkDefault 10;
-            "vm.dirty_ratio" = 20;
-            "vm.dirty_background_ratio" = 5;
-            "vm.vfs_cache_pressure" = 25;
-          };
-        };
 
         loader = {
           timeout = lib.mkDefault 5;
@@ -304,7 +252,7 @@ in
           rush-parallel
           tmux
           trash-cli
-          vim
+          unstable.vim
           yazi
         ] ++ (if (cfg.bootLoader == "secure-boot") then [pkgs.sbctl] else [])
         ++ (if cfg.useAliNeovim then [
@@ -323,26 +271,6 @@ in
       nixpkgs = {
         config = {
           allowUnfree = true;
-
-          # signal-desktop builds with pnpm 10.29.2, which nixpkgs marked
-          # insecure (CVE-2026-48995 et al).
-          #
-          # NOTE: this is a GLOBAL eval-time policy — it lets *any* consumer of
-          # this exact pnpm version evaluate/build system-wide without the
-          # insecure-package refusal, not just signal. It does NOT scope to
-          # signal. We accept that because (a) pnpm is a build-time-only tool
-          # for assembling node_modules — never in the system runtime closure
-          # or PATH, so the CVEs don't affect the running system — and (b)
-          # signal-desktop (+ its node-sqlcipher / sticker-creator) is currently
-          # the only pnpm consumer in our closures (vesktop was dropped for this
-          # reason). True per-consumer scoping isn't expressible here; it would
-          # need an overlay clearing meta.knownVulnerabilities on a pnpm threaded
-          # through those derivations.
-          #
-          # REMOVE this permit once nixpkgs ships a non-flagged pnpm for signal
-          # (or pin signal to a build that uses one). Re-check after flake
-          # updates: `nix-store -q --requisites <toplevel.drv> | grep pnpm`.
-          permittedInsecurePackages = [ "pnpm-10.29.2" ];
         };
 
         overlays = [
@@ -357,7 +285,11 @@ in
           outputs.overlays.tmux-sessionizer
           outputs.overlays.systemd
           outputs.overlays.unstable-packages
-        ] ++ lib.optional cfg.enableCachyOSKernel inputs.nix-cachyos-kernel.overlays.pinned;
+          outputs.overlays.cve-fixes
+        ] ++ lib.optionals cfg.enableCachyOSKernel [
+          inputs.nix-cachyos-kernel.overlays.pinned
+          outputs.overlays.cachyos-lto-btf
+        ];
       };
 
       nix = {
@@ -391,9 +323,8 @@ in
           max-jobs = lib.mkDefault "auto";
           trusted-users = [ "root" "@wheel" ];
 
-          substituters = lib.mkBefore [
+          substituters = lib.mkBefore ([
             "https://cache.nixcache.org"
-            "https://attic.xuyh0120.win/lantian"
             "https://cache.nixos.org"
             "https://jovian.cachix.org"
             # Third-party daily builds of Jovian-NixOS `development` against
@@ -404,7 +335,7 @@ in
             "https://nix-gaming.cachix.org"
             "https://nixpkgs-wayland.cachix.org"
             "https://fenix.cachix.org"
-          ];
+          ] ++ lib.optional cfg.enableCachyOSKernel "https://cache.lantian.pub/lantian");
 
           trusted-public-keys = [
             "nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak="
@@ -415,12 +346,11 @@ in
             # substitutes from that cache were silently rejected.
             "jovian.cachix.org-1:8Vq4Txku6VZIRhYrHYki3Ab9XHJRoWmdYqMqj4rB/Uc="
             "hacker1024-jovian.cachix.org-1:YGV/5tSwGzqffiA1TuhqnWN8PWlJX6nwPo6ZTMcRHmg="
-            "lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc="
             "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
             "nix-gaming.cachix.org-1:nbjlureqMbRAxR1gJ/f3hxemL9svXaZF/Ees8vCUUs4="
             "nixpkgs-wayland.cachix.org-1:3lwxaILxMRkVhehr5StQprHdEo4IrE8sRho9R9HOLYA="
             "fenix.cachix.org-1:ecJhr+RdYEdcVgUkjruiYhjbBloIEGov7bos90cZi0Q="
-          ];
+          ] ++ lib.optional cfg.enableCachyOSKernel "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=";
         };
       };
 
@@ -558,8 +488,47 @@ in
         };
       };
 
+      # zswap in front of zram would keep pages out of it.
+      modules.kernelTuning = {
+        zswapOff = lib.mkDefault config.zramSwap.enable;
+        zswapOn = lib.mkDefault (!config.zramSwap.enable && config.swapDevices != [ ]);
+        zswapShrinker = lib.mkDefault config.modules.kernelTuning.zswapOn;
+        swappinessCompressed = lib.mkDefault (config.zramSwap.enable || config.modules.kernelTuning.zswapOn);
+        swappinessDisk = lib.mkDefault (!config.modules.kernelTuning.swappinessCompressed);
+        pageClusterZero = lib.mkDefault config.zramSwap.enable;
+        dirtyRatioLow = lib.mkDefault true;
+        dirtyBackgroundRatioLow = lib.mkDefault true;
+        vfsCachePressureLow = lib.mkDefault true;
+        hpetUserFreqHigh = lib.mkDefault true;
+        dentryNegative = lib.mkDefault true;
+        qdiscDualpi2 = lib.mkDefault true;
+        netRxQueueLarge = lib.mkDefault true;
+        socketBacklogHigh = lib.mkDefault true;
+        socketBuffersLarge = lib.mkDefault true;
+        udpMinBuffers = lib.mkDefault true;
+        noIcmpRedirects = lib.mkDefault true;
+        rpFilterStrict = lib.mkDefault true;
+        icmpEchoReply = lib.mkDefault cfg.enableICMPPing;
+        icmpEchoIgnore = lib.mkDefault (!cfg.enableICMPPing);
+        tcpBbr = lib.mkDefault true;
+        tcpEcnOn = lib.mkDefault true;
+        tcpFastopenAll = lib.mkDefault true;
+        tcpFastTeardown = lib.mkDefault true;
+        tcpKeepaliveShort = lib.mkDefault true;
+        tcpSynBacklogHigh = lib.mkDefault true;
+        tcpSyncookies = lib.mkDefault true;
+        tcpMtuProbing = lib.mkDefault true;
+        tcpRfc1337 = lib.mkDefault true;
+        tcpBuffersLarge = lib.mkDefault true;
+        tcpSlowStartAfterIdleOff = lib.mkDefault true;
+        tcpStandardFeatures = lib.mkDefault true;
+      };
+
       zramSwap = {
-        enable = true;
+        # Hosts with disk swap get zswap instead: zram has no writeback here,
+        # so cold pages would sit in RAM while newer ones overflow to disk.
+        # 900 outranks Jovian's mkDefault true on the Steam Deck.
+        enable = lib.mkOverride 900 (config.swapDevices == [ ]);
         algorithm = "zstd";
         # mkDefault so memory-heavy hosts (e.g. compile boxes with a real disk
         # swap) can lower this — zram-compressed pages stay resident in RAM, so

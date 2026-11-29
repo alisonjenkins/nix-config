@@ -51,14 +51,19 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux ];
+          imports = [
+            self.homeModules.home-linux
+            self.homeModules.overseer
+          ];
           custom.niri.touchpadTap = false;
+          modules.overseer.enable = true;
         };
         home-manager.extraSpecialArgs =
           specialArgs
           // {
             hostname = "ali-mba-linux";
-            bluetoothHeadsetMac = "";  # No paired headset yet; swayidle uses empty string as no-op
+            cheapDelegate = "gemini";
+            bluetoothHeadsetMac = ""; # No paired headset yet; swayidle uses empty string as no-op
             gitEmail = "1176328+alisonjenkins@users.noreply.github.com";
             gitGPGSigningKey = "";
             gitUserName = "Alison Jenkins";
@@ -108,6 +113,10 @@ in {
         };
 
         services.automatic-timezoned.enable = true;
+        # gaming.enable is off here, so keep off the desktop-profile tuning that
+        # the gaming block never applied. The watermark sysctls are forced below.
+        modules.kernelTuning.schedAutogroup = false;
+        modules.kernelTuning.thpMadvise = false;
         modules.locale.enable = true;
         modules.libvirtd.enable = true;
         modules.podman.enable = true;
@@ -163,6 +172,8 @@ in {
           # assumptions). Gaming on aarch64 lives in
           # modules.desktop-gaming-arm64 instead.
           gaming.enable = false;
+          # Plymouth is untested on Asahi's framebuffer handover.
+          flickerFreeBoot.enable = false;
           power = {
             hibernateDelaySec = "1h";
             handleLidSwitch = "suspend-then-hibernate";
@@ -289,17 +300,11 @@ in {
           };
         };
 
-        zramSwap.memoryPercent = lib.mkForce 50;
-
-        # Tune VM for zram-first paging: kernel resists swapping by default
-        # (vm.swappiness=10 in modules/base), which keeps cold JVM heap pages
-        # resident and triggers OOM under memory pressure (e.g. heavy Minecraft
-        # modpacks). zram is fast — prefer it over keeping cold anon pages.
+        # Start reclaim earlier so heavy Minecraft modpacks push cold JVM heap
+        # into zswap instead of hitting OOM.
         boot.kernel.sysctl = {
-          "vm.swappiness" = lib.mkForce 180;
           "vm.watermark_boost_factor" = lib.mkForce 0;
           "vm.watermark_scale_factor" = lib.mkForce 125;
-          "vm.page-cluster" = lib.mkForce 0;
         };
 
         system = {

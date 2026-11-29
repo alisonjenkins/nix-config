@@ -1,9 +1,9 @@
 ---
 name: delegation
 description: >-
-  Use before doing a multi-step task yourself, not only once you're already considering a sub-agent: a multi-file sweep, several similar gh/GraphQL/API lookups, a log trawl, a round of mechanical edits across files, 2+ independent research questions, or any batch of same-shaped calls — check whether it belongs on a cheaper model, in a sub-agent, or fanned out in parallel before touching it inline. Also use when picking a model tier (haiku/sonnet/opus/fable), choosing Explore vs general-purpose, batching parallel Agent calls in one message, or when a delegated result came back wrong or incomplete. Covers background execution, self-contained prompts, Copilot CLI delegation, and delegating to a locally-hosted model. Not for escalating to a stronger model — see `consulting`.
+  Use before doing a multi-step task yourself, not only once you're already considering a sub-agent: a multi-file sweep, several similar gh/GraphQL/API lookups, a log trawl, a round of mechanical edits across files, 2+ independent research questions, or any batch of same-shaped calls — check whether it belongs on a cheaper model, in a sub-agent, or fanned out in parallel before touching it inline. Also use when picking a model tier (haiku/sonnet/opus/fable), choosing Explore vs general-purpose, batching parallel Agent calls in one message, or when a delegated result came back wrong or incomplete. Covers background execution, self-contained prompts, Copilot CLI delegation, delegating to a locally-hosted model, setting one up or benchmarking it (`local-llm-setup`), and caveman-style sub-agents (`cavecrew`). Not for escalating to a stronger model — see `consulting`.
 metadata:
-  summary: "Use before any multi-step sweep, batch of similar lookups, or mechanical edits: pick a cheaper model or sub-agent, fan out in parallel."
+  summary: "Use before any multi-file sweep, batch of similar lookups, or mechanical edits: pick a cheaper model or sub-agent, fan out in parallel."
 ---
 
 # Delegation
@@ -11,6 +11,19 @@ metadata:
 The main loop runs on a fast, capable model reserved for voice, scope, and
 judgement. Anything that needs none of those belongs on a cheaper model in a
 sub-agent, not ground through inline.
+
+## Routing
+
+| Doing | Read |
+|---|---|
+| Quoting a price, index or speed figure; comparing tiers; checking which model `model: "haiku"` runs | [tiers.md](tiers.md) |
+| Choosing the first rung on the work machine (Copilot/Luna) or a personal machine (local model); loading a local profile; credit exhaustion | [ladder.md](ladder.md) |
+| Delegating to GitHub Copilot's CLI | [delegate-to-copilot.md](delegate-to-copilot.md) |
+| Delegating to Google's Antigravity CLI (Gemini, `agy`) | [delegate-to-gemini.md](delegate-to-gemini.md) |
+| Delegating to a locally-hosted model | [delegate-to-local.md](delegate-to-local.md) |
+| Several code-writing sub-agents in one project | [parallel-writers.md](parallel-writers.md) |
+| Adding, configuring or benchmarking a locally hosted model (llama.cpp, mlx_lm) for the local rung | invoke `local-llm-setup` |
+| Choosing a caveman-style sub-agent (investigator, builder, reviewer) for terse hand-backs | invoke `cavecrew` |
 
 ## Before doing it yourself, check for these
 
@@ -29,76 +42,18 @@ sub-agents in parallel" below — they're the moment this skill gets skipped:
 
 ## Cost and speed by tier
 
-Prices from [claude.com/pricing](https://claude.com/pricing); intelligence
-index and output speed from [Artificial
-Analysis](https://artificialanalysis.ai/providers/anthropic) (medium effort).
-Both checked 2026-09-28 — verify current numbers before quoting them, since
-this table will drift. The Haiku 5.5 row was checked 2026-10-08: price from
-the Claude Code changelog, index and speed read from the Artificial Analysis
-Anthropic page. The other rows' index figures date from 2026-09-28 and were
-measured at medium effort unless noted, so compare Haiku 5.5's medium
-figure with them:
-
-| Tier | Input / output per MTok (million tokens) | Roughly vs. Haiku | AA intelligence index | Output tok/s |
-|---|---|---|---|---|
-| Haiku 5.5 (`claude-haiku-5-5`) | $0.10 / $0.50 | 1x | 34 at medium effort (29 low, 38 high, 43 max) | ~243 (max effort) |
-| Haiku 4.5 (legacy) | $1 / $5 | ~10x | 15 | ~80 |
-| Sonnet 5 | $2 / $10 | ~20x | 28 | ~60 |
-| Opus 5.5 | $4 / $20 | ~40x | 51 (up to 58 at max effort) | ~82 |
-| Fable 5.1 | $10 / $50 | ~100x | 49 (up to 53 at max effort) | ~56 |
-
-Haiku 5.5 is the default Haiku on the Anthropic API: 1M context, and
-$0.50 / $2.50 for prompts over 100K. It costs a tenth of Haiku 4.5 and scores
-above Sonnet 5 on the index at medium effort (34 against 28), so the "haiku"
-tier in this skill means 5.5. Anthropic positions it for classification,
-extraction, routing and sub-agent tasks, and it is the first Haiku with
-effort levels (default medium). Claude Code's docs list it as supported for
-auto mode; Haiku 4.5 is not.
-
-Which model `model: "haiku"` actually runs depends on the Claude Code
-version. Haiku 5.5 became the default Haiku on the Anthropic API in 2.1.293;
-on Bedrock, Vertex and Foundry the alias still resolves to 4.5. Before
-2.1.293, which includes 2.1.286 (what was installed on 2026-10-08) and the
-2.1.292 nixpkgs pinned then, expect 4.5 (inferred from the changelog, not stated by the docs). Check with
-`claude --version`, and a pin via `ANTHROPIC_DEFAULT_HAIKU_MODEL` also lands
-on whatever it names.
-
-Known Haiku 5.5 weak spots, from Anthropic's prompting guide: at low or
-medium effort it sometimes reports code as done without running a check, can
-skip a search, and can stop early on a long agent prompt. Its safety
-classifiers can return a `refusal` stop reason on benign security work. The
-new tokenizer counts about 30% more tokens than Haiku 4.5 for the same text.
-So ask for the check to be run and read its output.
-
-Opus 5.5 replaced Opus 5 ($5 / $25, now listed under legacy models) and is
-cheaper than it. The index shifts several points with effort/reasoning
-settings, so compare tiers by rough gap, not exact integers; it also
-measures benchmark reasoning, not long-running agentic work, which is where
-Fable is positioned.
-
-Haiku is the cheapest tier. Per that same pricing page, Opus's
-base speed is not fast — it has an optional "fast mode" at double its own
-price for roughly 2.5x the speed — and Fable is priced and positioned for
-long-running agentic work, not quick bulk calls.
+Haiku costs a tenth of Haiku 4.5, and "haiku" in this skill means Haiku 5.5
+($0.10 / $0.50 per MTok): Sonnet is ~20x that, Opus ~40x, Fable ~100x. Prices
+and index figures drift, so verify before quoting. Full table, which model
+`model: "haiku"` runs per Claude Code version, and Haiku 5.5's weak spots (ask
+for the check to be run and read its output): [tiers.md](tiers.md).
 
 The gap compounds with volume: 50 haiku-tiered calls cost roughly what 2.5
-sonnet-tiered ones would (Sonnet's ~20x table ratio) for work that doesn't
-need sonnet's judgement — or ~1 opus-tiered one (~40x), if that's the
-comparison at hand. That gap, not a stylistic preference for cheap models,
-is the whole case for
+sonnet-tiered ones would for work that doesn't need sonnet's judgement. That
+gap, not a stylistic preference for cheap models, is the whole case for
 delegating aggressively rather than defaulting every call to whatever tier
-the main loop runs on.
-
-GitHub Copilot CLI delegation (below) moved to the same unit as this table —
-since 2026-06 Copilot bills per-token in "AI Credits" ($0.01/credit) instead
-of premium-request multipliers, so its models are directly $/MTok comparable
-to Claude's, not a separate currency. Claude models cost the same through
-Copilot as through Anthropic's own API — no markup. See
-[delegate-to-copilot.md](delegate-to-copilot.md) for the comparison and when
-it beats an Agent-tool sub-agent on price. (The multiplier system still
-exists for legacy annual-plan subscribers who didn't move to usage billing,
-but that plan doesn't get new models — check which billing mode an account
-is on before assuming either applies.)
+the main loop runs on. Copilot bills per-token too, so its models are directly
+comparable (see [delegate-to-copilot.md](delegate-to-copilot.md)).
 
 ## When to delegate at all
 
@@ -185,6 +140,45 @@ checked cheaply (tests, a diff, a grep), and step up if the check fails.
 Pick sonnet outright only when a wrong answer would be acted on without a
 check.
 
+Before setting `model: "sonnet"`, name in one line the open-design call or
+judgement the step makes. If you cannot, it is a haiku-worker or Gemini step.
+Sonnet `general-purpose` spend went from $49.8 to $111.6 a week between the
+2026-10-25 and 2026-11-12 reviews with the Haiku default in place, so most
+of it is likely calls that ask for Sonnet by name (decision 0021).
+
+For a haiku-shaped step with no need for MCP tools, spawn `subagent_type: "haiku-worker"`:
+it is pinned to Haiku and carries a short tool list, so forgetting `model` cannot make
+it run on Sonnet.
+
+**Set `model` on every Agent call that should not run on Haiku.** An Agent call without
+`model` now falls through to `CLAUDE_CODE_SUBAGENT_MODEL`, which the nix config sets to
+`haiku`; name `sonnet` or a higher tier explicitly when the step needs judgement.
+Measured by the observability stack over
+2026-10-09/16 on `ali-desktop`: `general-purpose` sub-agents were 55.8% of
+estimated cost, and `cc-obs-query top subagent --by cost` (which splits by model)
+put 99.78% of sub-agent cost on Sonnet and 0.18% on Haiku. The nix config sets
+`CLAUDE_CODE_SUBAGENT_MODEL` to `haiku`; since Claude Code 2.1.251 it only applies when
+neither the Agent call nor the agent definition names a model, so per-agent `model:`
+still wins, including the consultant agents whose `model:` is deliberate.
+
+**Put edit-and-build workers on Haiku, and bound their runs.** One orchestration day on
+`ali-desktop` (2026-10-16, 37 sub-agents, $452 at list price) showed that 36 of 37 runs were
+Bash and Edit loops with a build or test as the done-check, a median of 124 requests, and
+that cache reads were 86% of sub-agent cost: a long run re-reads its growing context on every
+request, and the periodic progress summaries re-read it again. Cache reads cost $0.20 per
+million tokens on Sonnet and $0.01 on Haiku. So when the done-check is a build or test, spawn
+`haiku-worker`, and keep Sonnet for steps whose design is still open. Give each agent a narrow
+scope and tell it to commit early and hand back with the state at about 150 requests; start a
+fresh agent for the next phase rather than letting one context grow. Tried on 2026-10-16:
+two shipped Sonnet tasks (a 3-test census fix, and an 8 s wait plus pressure logging in two
+commits) replayed on `haiku-worker` from their original bases both passed the full test
+suite and clippy when re-run by hand, in 23 and 79 tool calls against Sonnet's 26 and 69,
+10 to 40% slower. The three `haiku-worker` runs in those two hours (those two and a
+measurement task) cost $0.27 in total. Two caveats: the specs were fully written (the census diagnosis was
+given), and Haiku found the same 16 s worst case as Sonnet only because the prompt asked for
+anything it was unsure about. Give Haiku a spec and a done-check, and ask for doubts; keep
+root-cause hunting on Sonnet.
+
 ### The per-machine ladder
 
 Below haiku there is a cheaper rung, and which one depends on the machine.
@@ -194,65 +188,21 @@ per host through `cheapDelegate`):
 | Machine | First rung | Falls back to |
 |---|---|---|
 | Work (`cheapDelegate = "copilot"`) | Copilot's Haiku 5.5, falling back to Luna, via `scripts/delegate.sh` (the "Luna" below means this rung) | haiku sub-agent when credits are exhausted or the task needs MCP tools or context only this session has |
+| Personal desktops and laptops (`cheapDelegate = "gemini"`) | Antigravity CLI (Gemini) via `scripts/delegate-to-gemini.sh`, see [delegate-to-gemini.md](delegate-to-gemini.md) | haiku sub-agent when agy is signed out or out of quota or the task needs MCP tools or session context; a live local model for text-only work |
 | Personal (default, `"local"`) | Local model via `scripts/delegate-to-local.sh` / `delegate-to-local-agent.sh` | haiku sub-agent when no profile is live or the task isn't haiku-shaped |
 
-The local first rung is text in, text out (its agent mode adds read, and
-optionally edit, over one directory) and runs no commands. Luna can run an
-allowlisted set of commands through `delegate.sh`'s `read-shell` and
-`write-shell` profiles (see [delegate-to-copilot.md](delegate-to-copilot.md)),
-so on the work machine only MCP tools, anything outside those lists (`aws`,
-`pup`, `kubectl apply`, `terraform plan`) go straight to a sub-agent. Needing
-a Claude skill is not a reason to skip Luna: `delegate.sh` takes skill names
-as its third argument and the delegate reads them.
-
-On the work machine the Claude balance is the scarce one and Copilot's is
-separate, so the default is to hand Luna the work, not to ask whether it is
-worth a sub-agent. The thresholds in "When to delegate at all" (two or more
-calls, spawn overhead) are for Claude sub-agents. Luna is one Bash call whose
-only Claude cost is the prompt you write and the reply you read, so a single
-self-contained step qualifies.
-
-Luna-shaped work on the work machine, tried before any haiku or sonnet
-sub-agent: writing or editing code from a clear spec, writing tests and
-running them (`write-shell`), config and manifest edits, commit and PR text
-drafts, first-pass reviews, repo and log sweeps (`read-shell`), and format
-conversion. Pass the `programming` or `testing` skill by name for code work.
-It sometimes misses items in a sweep, so read its result before relying on it;
-raise `DELEGATE_REASONING_EFFORT` before moving up a tier. Only a wrong result
-at high reasoning effort, or a task needing judgement you cannot write down,
-moves it up to a sonnet sub-agent.
-
-On a personal machine the same default applies: send local-shaped work to
-the local model and the rest to a haiku sub-agent, rather than doing it
-inline. Local-shaped work is text-in/text-out drafts, summaries and format
-conversion, and, through `delegate-to-local-agent.sh`, reads and edits over
-one directory from an exact spec (with a diff to review). A single
-self-contained step qualifies; the two-call threshold is no longer the bar.
-Check `list-local-profiles.sh` first; it is read-only and cheap. If no
-profile is live and local-shaped work is in front of you, load one instead
-of falling straight to haiku: run `switch-local-profile.sh <profile>` with
-`run_in_background` (up to two minutes), give the first step to a haiku
-sub-agent meanwhile, and use the local model from the next step. Load it
-once and leave it loaded for the session; the switch's VRAM fit check
-refuses a profile that won't fit beside a game and names one that does, so a
-refusal is the signal to use haiku, not a reason to avoid trying. Don't load
-for a single one-off step you could hand to haiku in the time it takes (see
-[delegate-to-local.md](delegate-to-local.md)). On the work machine, a
-credit-exhaustion error from `delegate.sh` is cached for 24h, so after one,
-go straight to haiku for the rest of the session.
+The default is to hand first-rung-shaped work (a single self-contained step
+qualifies) to the first rung rather than do it inline or spawn a sub-agent:
+Luna on the work machine, the local model on a personal one. MCP tools and
+commands outside Luna's `read-shell`/`write-shell` lists go straight to a
+sub-agent; needing a Claude skill is not a reason to skip Luna. What counts as
+Luna-shaped or local-shaped, loading a local profile, the
+credit-exhaustion cache, and why the first rung no longer wins on price alone:
+[ladder.md](ladder.md).
 
 Review every result from the first rung before using it. It is weaker
 (local) or external (Copilot) output, and wrong output costs more to redo
 than a haiku call would have.
-
-Haiku 5.5 ($0.10 / $0.50) now costs the same as GPT-6 Luna, the cheapest
-GPT model in Copilot, so the first rung no longer wins on price alone. Its edges
-are zero marginal cost (local) and, on the work machine, Copilot's separate
-credit pool: Claude and Copilot are metered apart there, so keep offloading
-Luna-shaped work to Luna to conserve the Claude balance for sonnet/opus
-judgement work. Haiku 5.5's lower price does not change that ladder. On a
-personal machine with no live local profile, or where the task needs this
-session's tools or skills, a haiku sub-agent is the better choice.
 
 **The test:** could a competent assistant, given your instructions and the
 files, get this right without a design decision of its own, and can you check
@@ -281,6 +231,12 @@ Haiku-shaped work (default here unless the task itself says otherwise):
   positioned for sub-agent work and scores above Sonnet 5 on the
   intelligence index, so these no longer need sonnet by default; the
   done-check is what catches its "reported done without running it" misses.
+- Build, benchmark, corpus-assembly and run-the-suite steps with a stated done-check
+  (a build exit code, a results file), even when they take many turns. Split them from
+  the fix-the-code step, which stays on Sonnet. Evidence: on 2026-10-16/17 one session
+  spawned about 30 sub-agents and set `model: sonnet` on all but one, including
+  "Build integration/parity-N" and "Assemble corpora" steps. Sonnet agents were about
+  $417 of the night's spend and Haiku about 0.1%; Sonnet costs about 20x Haiku per token.
 
 Sonnet-shaped work:
 - Writing code whose design is still open, or whose spec you cannot write
@@ -314,6 +270,12 @@ evidence the task needed judgement after all (see the test above), so redo it
 at sonnet rather than retrying the same tier. A wrong result at the right tier
 means the prompt was underspecified — fix the prompt, not just the output.
 
+An agent's report is a claim, not a result. Before acting on a load-bearing one (a field
+name, a version, "this works on your build"), run the cheapest positive control yourself.
+One research report said a hook field replaced tool output while bug reports said it did
+not; a ten-line test on the installed build settled it. Review an agent's diff as you
+would your own, and check it against the original failure, not against its summary.
+
 ## Writing the prompt
 
 - Sub-agent prompts must be self-contained: every path, ID, query, and the
@@ -325,33 +287,30 @@ means the prompt was underspecified — fix the prompt, not just the output.
   Skip this for Explore/Plan sweeps, which are read-only.
 - Cap the reply length explicitly (e.g. "return at most 30 lines: one line
   per PR — number, state, mergeable").
+- Tell the agent to read with the Read tool's `offset` and `limit` and to search with the Grep
+  tool, not `sed -n` or `grep` through Bash, and to set a repeated environment variable (such as
+  `CARGO_TARGET_DIR`) once for the run. In last week's transcripts (sub-agents included, token
+  figures estimated as bytes/4), `sed -n` ranges returned about 1.4M tokens and `grep -n` about
+  1M, and 115 Bash calls repeated an identical `env CARGO_TARGET_DIR=...` prefix.
 
 ## Delegating outside the Agent tool
 
 Everything above picks a *model tier* for an Agent-tool sub-agent. GitHub
 Copilot's own `copilot` CLI is a separate, external delegate whose cheapest
-models (Haiku 5.5 first, then GPT-6 Luna, then `gpt-5.6-luna`) are
-priced at or below Haiku 5.5 and, against Haiku 4.5 on public benchmarks,
-faster and more capable. Haiku 5.5 scores 34 on that index at medium effort
-and runs at ~243 tok/s, so it is no longer the weaker option. Read
-[delegate-to-copilot.md](delegate-to-copilot.md) for the actual numbers and
-when that beats a Claude sub-agent instead of assuming Claude tiers are
-always the cheaper or only option.
+models (Haiku 5.5 first, then GPT-6 Luna, then `gpt-5.6-luna`) are priced at
+or below Haiku 5.5; read [delegate-to-copilot.md](delegate-to-copilot.md) for
+the numbers and when that beats a Claude sub-agent.
 
 A third option, for zero-marginal-cost text-only work with no cloud
 dependency: a model running on your own hardware via an OpenAI-compatible
 endpoint. Text in, text out by default, or an agent over one directory
 through `delegate-to-local-agent.sh`: read-only, or with
 `LOCAL_LLM_AGENT_EDIT=1` allowed to edit there, with a diff to review before
-anything is kept. It never runs commands. On ali-desktop, a 35B
-mixture-of-experts model and a 9B wrote new modules, unit tests and
-multi-edit changes from an exact spec, read-before-write and test-passing
-(see the scorecard), and only the 27B says correctly what code does. So it
-takes spec'd code, tests, drafts, summaries and extraction, not
-"explain what this does", with every result reviewed by a diff or a test
-run. See
-[delegate-to-local.md](delegate-to-local.md): its "Picking a model" table
-first, then the measured scorecard.
+anything is kept. It never runs commands. It takes spec'd code, tests,
+drafts, summaries and extraction, not "explain what this does", with every
+result reviewed by a diff or a test run (ali-desktop measurements in
+[ladder.md](ladder.md)). See [delegate-to-local.md](delegate-to-local.md): its
+"Picking a model" table first, then the measured scorecard.
 
 ## Never delegate
 
@@ -364,9 +323,3 @@ compressed into a prompt.
   volume to a cheaper one.
 - `programming`, `testing`, `git`, and other skills: name them explicitly in
   a sub-agent prompt when the delegated task needs their guidance.
-- [parallel-writers.md](parallel-writers.md): running several code-writing
-  sub-agents in one project at once.
-- [delegate-to-copilot.md](delegate-to-copilot.md): delegating to GitHub
-  Copilot's CLI instead of an Agent-tool sub-agent.
-- [delegate-to-local.md](delegate-to-local.md): delegating to a
-  locally-hosted model over an OpenAI-compatible endpoint.

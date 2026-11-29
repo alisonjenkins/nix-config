@@ -9,12 +9,15 @@ mocking shell internals.
 - One `.bats` file per script, in `scripts/tests/`, named after the script
   under test (`poll-pr-review.sh` → `poll-pr-review.bats`).
 - `setup()` builds a `script_dir`, resolves `script` to the real script's
-  path, and prepends a fixture-CLI directory to `PATH` so the script's calls
-  to `gh`/`copilot`/etc. hit the fake, not the real network tool.
-- `run "$script" args...` captures `$status` and `$output`; assert on both
+  path, and stages fakes through `stage_fakes_and_export_path "$script_dir"`
+  (`load 'sandbox-path-helpers'`), which copies them with a shebang that
+  resolves, instead of `export PATH="$script_dir:$PATH"`.
+- `run bash "$script" args...` captures `$status` and `$output`; assert on both
   (`[ "$status" -eq 1 ]`, `[[ "$output" == *"usage:"* ]]`), not just exit
   code — the message is part of the contract for a script a human or agent
   reads.
+- Any script a test generates and git or the script executes (for example a
+  hook): write `'#!'"$(command -v bash)"` as its shebang.
 - See `home/skills/git/scripts/tests/poll-pr-review.bats` and
   `home/skills/delegation/scripts/tests/delegate.bats` for the working
   pattern.
@@ -45,3 +48,23 @@ When a project can't add a `bats` dependency, a plain-bash harness works:
 `scripts/tests/*.test.sh` file; `run-all.sh` drives them all and reports a
 summary. Prefer `bats` when available (clearer per-test output,
 `run`/`$status`/`$output` capture); fall back to this only when it isn't.
+
+## Mutation testing
+
+Skill scripts under `home/skills/*/scripts/` have a mutation runner:
+`home/skills/skill-authoring/scripts/mutate-scripts.sh`. It flips one
+operator at a time (`-eq`/`-ne`, `&&`/`||`, `exit 1`/`exit 0`, a dropped
+`!`, and so on) in a temporary copy, runs the script's tests, and reports
+each mutant no test killed as `SURVIVED <script>:<line> <op>`.
+
+- Default `--changed` mode re-runs only pairs whose script or tests changed
+  since the recorded baseline, or that still have open survivors.
+- Which tests belong to a script: `<skill>/scripts/tests/<name>.bats` (or
+  `.test.sh`) by default, else an entry in `mutation/map.json`. A new script
+  with neither fails the check.
+- Kill a survivor with a test that asserts the behaviour the mutant broke.
+  If the mutant is equivalent (no observable change), add it to `accepted`
+  in `map.json` with the reason.
+- After a run, commit the updated `mutation/baseline.json`.
+  `mutate-scripts.sh --check` (a flake check) fails when it is stale.
+

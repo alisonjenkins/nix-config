@@ -143,17 +143,21 @@ in
       type = types.submodule {
         options = {
           enable = mkEnableOption ''
-            a LAN-facing Unbound resolver. Listens on `listenAddress`,
+            a LAN-facing Unbound resolver. Listens on `listenAddresses`,
             answers queries from `allowSubnets`, and forces upstream
             queries out via the VPN interface for privacy. Pair with an
             in-cluster CoreDNS (or any forwarder) that delegates `.` to
             this address.
           '';
-          listenAddress = mkOption {
-            type = types.str;
-            default = "";
-            description = "LAN IP address Unbound should bind to (UDP+TCP/53).";
-            example = "192.168.1.132";
+          listenAddresses = mkOption {
+            type = types.listOf types.str;
+            default = [];
+            description = ''
+              LAN IP addresses Unbound binds to (UDP+TCP/53). More than one
+              lets the host keep answering on its old address during an IP
+              move.
+            '';
+            example = [ "192.168.1.40" ];
           };
           allowSubnets = mkOption {
             type = types.listOf types.str;
@@ -181,7 +185,7 @@ in
           };
         };
       };
-      default = { enable = false; listenAddress = ""; allowSubnets = []; };
+      default = { enable = false; listenAddresses = []; allowSubnets = []; };
       description = ''
         Optional LAN-facing Unbound resolver. Designed for
         download-server-1: an in-cluster CoreDNS forwards LAN-bound
@@ -312,6 +316,13 @@ in
       };
     in
     {
+      assertions = [
+        {
+          assertion = !cfg.lanDns.enable || cfg.lanDns.listenAddresses != [];
+          message = "services.proxyVpnGateway.lanDns.listenAddresses must list at least one address when lanDns is enabled.";
+        }
+      ];
+
       environment.systemPackages = with pkgs; [
         iproute2
         microsocks
@@ -336,8 +347,9 @@ in
             LAN_IF="${builtins.head cfg.lanInterfaces}"
             echo "Attempting to find IP for interface $LAN_IF..."
 
-            # This command finds the IPv4 address for the specified interface.
-            LISTEN_IP=$(${pkgs.iproute2}/bin/ip -4 addr show dev "$LAN_IF" | ${pkgs.gnugrep}/bin/grep -oP "inet \K[\d.]+")
+            # The interface's primary IPv4 address. It may hold more than one
+            # during an IP move, and microsocks binds to a single address.
+            LISTEN_IP=$(${pkgs.iproute2}/bin/ip -4 addr show dev "$LAN_IF" | ${pkgs.gnugrep}/bin/grep -oP "inet \K[\d.]+" | ${pkgs.coreutils}/bin/head -n1)
 
             if [ -z "$LISTEN_IP" ]; then
               echo "FATAL: Could not find IPv4 address for $LAN_IF. Cannot start proxy." >&2
@@ -442,13 +454,15 @@ in
 
                   # == LAN DNS RESOLVER (lanDns) ==
                   # Accept DNS queries (UDP+TCP/53) from allowed subnets
-                  # to the Unbound listener bound on listenAddress.
+                  # to the Unbound listeners bound on listenAddresses.
                   ${lib.optionalString cfg.lanDns.enable (
                     lib.concatMapStringsSep "\n" (lanInterface:
-                      lib.concatMapStringsSep "\n" (sub: ''
-                        iifname "${lanInterface}" ip saddr ${sub} ip daddr ${cfg.lanDns.listenAddress} udp dport 53 accept
-                        iifname "${lanInterface}" ip saddr ${sub} ip daddr ${cfg.lanDns.listenAddress} tcp dport 53 accept
-                      '') cfg.lanDns.allowSubnets
+                      lib.concatMapStringsSep "\n" (sub:
+                        lib.concatMapStringsSep "\n" (addr: ''
+                          iifname "${lanInterface}" ip saddr ${sub} ip daddr ${addr} udp dport 53 accept
+                          iifname "${lanInterface}" ip saddr ${sub} ip daddr ${addr} tcp dport 53 accept
+                        '') cfg.lanDns.listenAddresses
+                      ) cfg.lanDns.allowSubnets
                     ) cfg.lanInterfaces
                   )}
 
@@ -524,7 +538,7 @@ in
       # ====================================================================
       # LAN DNS resolver (services.proxyVpnGateway.lanDns)
       # ====================================================================
-      # Unbound listens on lanDns.listenAddress, answers queries from
+      # Unbound listens on lanDns.listenAddresses, answers queries from
       # lanDns.allowSubnets, and routes upstream queries (DoT to Quad9 /
       # Cloudflare by default) out via the VPN interface using Unbound's
       # `outgoing-interface:` directive bound to the VPN's source IP.
@@ -546,8 +560,12 @@ in
               pidfile: "/var/lib/unbound-lan-dns/unbound.pid"
               username: ""
 
-              # Bind to LAN IP only.
-              interface: ${cfg.lanDns.listenAddress}
+              # Bind to the LAN IPs only. Freebind lets Unbound start before
+              # NetworkManager has put every address on the interface.
+              ${lib.concatMapStringsSep "\n    " (addr:
+                "interface: ${addr}"
+              ) cfg.lanDns.listenAddresses}
+              ip-freebind: yes
               port: 53
               do-ip4: yes
               do-ip6: no
@@ -656,6 +674,12 @@ in
       # the physical interface, even when the VPN is down. Privacy leak
       # is bounded to a known set of public resolvers used only by the
       # host's bootstrap stub (Unbound's recursion still goes via VPN).
+      #
+      # Only plain DNS (udp/53) takes the bypass, matching the nftables
+      # exception. A whole-address rule also pulled Unbound's DoT (tcp/853)
+      # to the same IPs (Quad9 9.9.9.9 / 149.112.112.112) out the physical
+      # interface, where nftables dropped it, so those upstreams were dead.
+      # With the port match, DoT to them goes through the tunnel again.
       systemd.services.proxy-vpn-dns-bootstrap-routes = {
         description = "Pin DNS exception IPs to main routing table (bypass VPN)";
         wantedBy = [ "multi-user.target" "network-pre.target" ];
@@ -669,13 +693,14 @@ in
             set +e
             ${lib.concatMapStringsSep "\n" (ip: ''
               ${pkgs.iproute2}/bin/ip rule del to ${ip}/32 lookup main priority 5000 2>/dev/null
-              ${pkgs.iproute2}/bin/ip rule add to ${ip}/32 lookup main priority 5000
+              ${pkgs.iproute2}/bin/ip rule del to ${ip}/32 ipproto udp dport 53 lookup main priority 5000 2>/dev/null
+              ${pkgs.iproute2}/bin/ip rule add to ${ip}/32 ipproto udp dport 53 lookup main priority 5000
             '') cfg.exceptions.dnsServers}
             exit 0
           '';
           ExecStop = pkgs.writeShellScript "proxy-vpn-dns-bootstrap-routes-down" ''
             ${lib.concatMapStringsSep "\n" (ip: ''
-              ${pkgs.iproute2}/bin/ip rule del to ${ip}/32 lookup main priority 5000 2>/dev/null
+              ${pkgs.iproute2}/bin/ip rule del to ${ip}/32 ipproto udp dport 53 lookup main priority 5000 2>/dev/null
             '') cfg.exceptions.dnsServers}
             exit 0
           '';

@@ -47,7 +47,10 @@ Make a **family** when:
   pay for a full description in the listing.
 
 Keep it a **leaf** when it has a distinct trigger and no siblings:
-`process-todo` and `mcp-builder` are correctly standalone.
+`handoff` and `requirements` are correctly standalone. A leaf the model never
+invokes can still go `name-only` under a family that names it in its routing
+table (`mcp-builder` under `token-efficiency`), and a leaf only the user types
+(`process-todo`) goes `user-invocable-only` so it leaves the listing entirely.
 
 ## These files run on machines you are not sitting at
 
@@ -101,3 +104,9 @@ say plainly it's superseded and why; never leave it presented as live.
   (`testing`) rather than restating their content.
 - Never duplicate what another skill owns. A pointer that costs one line beats
   a paragraph that will drift out of sync.
+- Keep the why of a non-obvious rule out of the skill (decision 0064).
+  A decision for the whole collection goes in `docs/adr/`, cited as
+  "(decision NNNN)". One for a single skill goes in
+  `docs/skills/<skill>/adr/`, cited as "(decision <skill>/NNNN)". Read the
+  record before changing a rule that cites it; if the reason no longer
+  holds, supersede it with a new record rather than editing the old one.

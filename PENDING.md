@@ -443,3 +443,15 @@ freely. These are what the live test surfaced.
   --refresh-rate 60`) stands in, and **must be removed afterwards**
   (`niri msg remove-virtual-output gatetest`). A stray virtual output left behind
   once became the focused output when DP-2 disconnected and read as a hung machine.
+
+## project-management skill follow-ups
+
+- Projects v2 fields (`est`, `prio`, `due`) for the github backend. Version 1 reads `est:` and `prio:` labels and the milestone due date.
+- Jira (alias `j`) and Linear (alias `L`) backends. Each is a new directory under `home/skills/project-management/scripts/backends/`, a doc, and a pass of the contract suite.
+- GitHub lookups past 1000 issues when a `--label`, `--milestone` or `--assignee` filter is set (GitHub search caps there). Unfiltered lookups page without limit through `--max`.
+
+## time-management skill follow-ups
+
+- A live `google` backend: read free/busy and create events. Needs a Google Calendar connector or `gcalcli`; none was reachable on 2026-10-21. Until then `tm -b g` fails with a pointer to `-b i`.
+- `TZID` on `--busy` events: they are read as UTC. Converting them needs the zone's offset at arbitrary instants, which the per-day offset table cannot give.
+- RRULE forms beyond the supported subset (ordinal `BYDAY`, `BYSETPOS`, `RDATE`, `RECURRENCE-ID` overrides): they warn and plan only the first occurrence.

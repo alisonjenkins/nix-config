@@ -12,10 +12,15 @@ non-obvious flags.
    default branch, fetches, rebases, and reports what happened (including
    commits dropped as already-applied) in one call instead of the
    fetch/rebase/inspect sequence by hand.
+   Do the same at the start of work on an existing branch, and after a
+   merge train lands, so local branches do not drift from the default
+   branch and conflict with other people's and agents' changes.
 3. `gh pr create` with a body that says what changed and why, and what was
    verified (with the command output that proves it). No AI-attribution
    footer — see [commit-messages.md](commit-messages.md)'s rule; it applies
-   to PR bodies the same as commit messages.
+   to PR bodies the same as commit messages. That includes the Claude
+   Projects line (`_Requested by … · [project thread](…)_`) and its
+   `claude-projects-attribution` marker comment: never add either.
 4. Keep the atomic commits; do not flatten them when pushing.
 5. **Start the review watch immediately after `gh pr create` succeeds** —
    don't wait to be told, and don't ask first. Run
@@ -51,9 +56,9 @@ non-obvious flags.
 - The guard is `scripts/check-no-fixups.sh [range]` (default
   `origin/<default>..HEAD`; exits 1 and names each offender).
   `scripts/merge-onto-default.sh` runs it before touching anything, so the
-  preferred merge route cannot land a fixup. **`gh pr merge --rebase` /
-  `--merge` and the GitHub UI have no such gate** — run the script yourself
-  immediately before either fallback, and never merge with it red.
+  preferred merge route cannot land a fixup. **`gh pr merge --merge` and the
+  GitHub UI have no such gate** — run the script yourself immediately before
+  the fallback, and never merge with it red.
 - A fix for something that predates this PR (a pre-existing bug noticed in
   passing): a normal commit — it's not part of this PR's history to keep
   legible.
@@ -79,12 +84,17 @@ non-obvious flags.
   CI wait is often minutes — run in the background or with a raised
   timeout.
 - If it's rejected (branch protection requires a PR — the script says
-  so plainly), fall back to `gh pr merge --rebase`, or `--merge` if
-  rebase merges are disabled. **Never** `--squash`. Ask the user first
-  if signed history on the default branch matters for this repo: both
-  fallbacks land unsigned regardless of the source commits (GitHub
-  limitation) — see [commit-messages.md](commit-messages.md)'s
-  "Preserving signatures".
+  so plainly), fall back to `gh pr merge --merge` with the user's OK: it
+  keeps the source commits signed under a merge commit signed by GitHub.
+  **Never** `--rebase` (lands unsigned) or `--squash`. See
+  [commit-messages.md](commit-messages.md)'s "Preserving signatures".
+- A stacked PR (`gh stack`) never goes through `gh pr merge`: land the
+  whole chain with `scripts/land-stack.sh`, per
+  [stacked-prs.md](stacked-prs.md).
+- `scripts/merge-train.sh` is not a merge route. It batches PRs labelled
+  `queue:ready` on repos that opt in, run by a systemd timer (decision
+  git/0004). Never run it, and never add `queue:ready`, unless the user
+  names the merge train in this session.
 
 ## Reviewing and receiving review
 

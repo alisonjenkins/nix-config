@@ -70,6 +70,8 @@ in {
       # set — but only if the module is in the list at all.
       self.nixosModules.desktop-wm-plasma6
       self.nixosModules.audio-context-suspend
+      self.nixosModules.tpm-resume-rebind
+      self.nixosModules.wifi-regdom-from-timezone
       self.nixosModules.audio-usb-reconnect-heal
       self.nixosModules.base
       self.nixosModules.camera-resume
@@ -81,7 +83,6 @@ in {
       self.nixosModules.opentrack
       self.nixosModules.uresourced
       self.nixosModules.virtual-cameras
-      self.nixosModules.plymouth
       self.nixosModules.hardware-scarlett-mixer
       self.nixosModules.rocm
       self.nixosModules.sunshine
@@ -107,13 +108,29 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack ];
+          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d self.homeModules.merge-train self.homeModules.kobo-sync ];
 
           programs.rea.enable = true;
+          modules.printing3d.enable = true;
 
           # Local Loki, Tempo, Prometheus and Grafana for Claude Code token spend.
           # Design: specs/007-local-observability-stack.
           modules.observabilityStack.enable = true;
+          modules.overseer.enable = true;
+
+          # Batches PRs labelled queue:ready into one tested train and
+          # fast-forwards main to it (decision git/0004). Its checkout is a
+          # clone used by nothing else, never ~/git/personal/nix-config.
+          # flake-check and cve-scan are the PR gates of docs/update-policy.md.
+          modules.mergeTrain.repos.nix-config = {
+            repo = "alisonjenkins/nix-config";
+            worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
+            requiredChecks = [ "flake-check" "cve-scan" ];
+          };
+
+          # Kobo Libra Colour annotations into the vault over Wi-Fi.
+          # Kobo side: Cobalt setup (SSH key ~/.ssh/kobo_cobalt).
+          modules.koboSync.enable = true;
 
           # Trial: injects matching memories and skill sections and logs scores
           # (never prompts) to ~/.local/state/memory-recall/recall.jsonl; read it with
@@ -282,6 +299,7 @@ in {
           specialArgs
           // {
             hostname = "ali-desktop";
+            cheapDelegate = "gemini";
             bluetoothHeadsetMac = bluetoothMacs.sonyHeadset;
             gitEmail = "1176328+alisonjenkins@users.noreply.github.com";
             gitGPGSigningKey = outputs.lib.sshKeys.primary;
@@ -301,7 +319,10 @@ in {
         modules.desktop-1password.enable = true;
         modules.desktop-aws-tools.enable = true;
         modules.desktop-base.enable = true;
-        modules.desktop-greetd-regreet.enable = true;
+        modules.desktop-greetd-regreet = {
+          enable = true;
+          video.enable = true;
+        };
         modules.desktop-kde-connect.enable = true;
         modules.desktop-kubernetes.enable = true;
         modules.desktop-local-k8s.enable = true;
@@ -312,12 +333,32 @@ in {
           dockerCompat = false;
           dockerSocket = false;
         };
-        modules.virtual-cameras.enable = true;
+        # Feed the loopbacks from the bridge's 720p YUY2 node, not the camera:
+        # the camera node has one fixed format the bridges already claim, so
+        # reading it would either fail to link or cost another MJPEG decode.
+        modules.virtual-cameras = {
+          enable = true;
+          target = config.home-manager.users.${username}.custom.obsbotRawCamera.nodeName720p;
+        };
+        # Zoom reads V4L2 directly and the bridges hold the camera, so it gets
+        # "Virtual Camera 2" instead. The bridges keep the camera on anyway,
+        # so running this feeder all the time costs no extra LED time.
+        systemd.user.services."virtual-camera@2" = {
+          overrideStrategy = "asDropin";
+          wantedBy = [ "graphical-session.target" ];
+          wants = [ "obsbot-raw-camera-720p.service" ];
+          after = [ "obsbot-raw-camera-720p.service" ];
+          # When the camera re-enumerates on USB, the bridge restarts with a
+          # new PipeWire node. pipewiresrc stays on the dead node without
+          # exiting, so Zoom shows a frozen frame. Restart with the bridge.
+          partOf = [ "obsbot-raw-camera-720p.service" ];
+          # The bridge may come up after the feeder, so keep retrying it.
+          startLimitIntervalSec = 0;
+        };
         modules.opentrack = {
           enable = true;
           virtualCameraIndex = 4;
         };
-        modules.plymouth.enable = true;
         modules.nohang = {
           enable = true;
           enableDesktopNotifications = true;
@@ -332,12 +373,12 @@ in {
           };
         };
 
-        # Halve zram (base default 100%) — with a real 64G disk swap present,
-        # a smaller zram lets large compile working sets overflow to disk (which
-        # frees physical RAM) instead of compressing into RAM-resident zram and
-        # driving reclaim churn during builds.
-        zramSwap.memoryPercent = 50;
         modules.uresourced.enable = true;
+        # The Steam Frame's USB Wi-Fi dongle (rtw89_8852cu) joins the headset's
+        # hidden network. On the world regdomain (no AP on this wired desktop
+        # to learn the country from) every 5 GHz channel is passive-scan only
+        # and 6 GHz is off; pinning GB from the timezone opens them.
+        modules.wifiRegdomFromTimezone.enable = true;
         modules.base = {
           enable = true;
           enableImpermanence = true;
@@ -350,6 +391,8 @@ in {
         nix.settings.cores = 8;
         nix.settings.max-jobs = 4;
 
+        # Adds to the profiles that modules.desktop enables.
+        modules.kernelTuning.profiles = [ "gaming" ];
         modules.locale.enable = true;
         modules.docker.enable = true;
         modules.docker.enableQemuBinfmt = true;
@@ -448,6 +491,9 @@ in {
 
         modules.vr = {
           enable = true;
+          frameControl.enable = true;
+          framePort.enable = true;
+          frameDongle.disablePowerSave = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -581,6 +627,8 @@ in {
         };
 
 
+        services.tpm-resume-rebind.enable = true;
+
         services.audio-context-suspend = {
           enable = true;
           user = "ali";
@@ -625,7 +673,15 @@ in {
               vendorId = "3564";
               productId = "fef9";
               symlink = "webcam";
+              # 50 Hz mains: the camera defaults to a setting that flickers under UK lighting.
+              controls.power_line_frequency = 1;
             }
+          ];
+          # The hub also drops on its own (no suspend), leaving the bridges
+          # linked to a dead node and the picture blank.
+          restartUserUnits = [
+            "obsbot-raw-camera.service"
+            "obsbot-raw-camera-720p.service"
           ];
         };
 
@@ -645,13 +701,16 @@ in {
           controls."PCM 02" = "DSP 1";
         };
 
+        # ddcutil (noctalia's brightness backend for the external monitor)
+        # needs i2c-dev loaded and the user in the i2c group.
+        hardware.i2c.enable = true;
+
         boot = {
           bootspec.enableValidation = true;
           # kernelPackages = pkgs.linuxPackages-rt_latest;
           # kernelPackages = pkgs.linuxPackages_latest;
           # kernelPackages = pkgs.linuxPackages_lqx;
           # kernelPackages = pkgs.linuxPackages_xanmod;
-          # kernelPackages = pkgs.lqx_pin.linuxKernel.packages.linux_lqx;
           kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
 
           kernelParams = [
@@ -670,6 +729,10 @@ in {
 
             # Allow PCI bridge window reallocation when devices appear after initial scan
             "pci=realloc"
+
+            # Plymouth starts on simpledrm, then amdgpu replaces it mid-boot (visible flicker).
+            # Without simpledrm, Plymouth waits for amdgpu, which is already in the initrd.
+            "initcall_blacklist=simpledrm_platform_driver_init"
           ];
 
           loader = {
@@ -706,7 +769,7 @@ in {
             # deadd-notification-center
             alsa-scarlett-gui
             amdgpu_top
-            antigravity
+            unstable.antigravity-ide
             blender
             cifs-utils
             citron
@@ -718,7 +781,6 @@ in {
             freeplane
             gcc
             geekbench
-            gemini-cli
             handbrake
             i2pd
             inkscape
@@ -810,6 +872,10 @@ in {
         # Disable NetworkManager-wait-online — desktop doesn't need network up before login
         systemd.services.NetworkManager-wait-online.enable = false;
 
+        # Activation re-links an unchanged generation at boot (~4s), and a switch
+        # already activates the new one, so the login screen need not wait for it.
+        systemd.services."home-manager-${username}".before = lib.mkForce [ ];
+
         # PCIe link training workaround: the RTL8125 NIC at 10:00.0 is behind 6
         # levels of PCIe switches on X670E (root port 00:02.1 → ... → 0c:03.0 →
         # 10:00.0). A smaller UKI changes UEFI load timing, so the kernel scans PCI
@@ -900,12 +966,6 @@ in {
           };
         };
 
-        nixpkgs = {
-          overlays = [
-            self.overlays.lqx-pin-packages
-          ];
-        };
-
         nix = {
           package = pkgs.nix;
           nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
@@ -917,6 +977,9 @@ in {
         # a hard kernel-enforced ceiling that guarantees headroom for PipeWire and games.
         systemd.services.lactd.serviceConfig.ExecStartPre = "${pkgs.coreutils}/bin/rm -f /run/lactd.sock";
         systemd.services.nix-daemon.serviceConfig.CPUQuota = "2880%";
+        # Past 40G of the 62G, builds are throttled and reclaimed into zswap
+        # instead of pushing the desktop and games out of RAM. Not a kill limit.
+        systemd.services.nix-daemon.serviceConfig.MemoryHigh = "40G";
 
         powerManagement = {
           cpuFreqGovernor = "performance";
@@ -1024,11 +1087,6 @@ in {
           };
 
           steam = let
-            patchedBwrap = pkgs.bubblewrap.overrideAttrs (old: {
-              patches = (old.patches or []) ++ [
-                "${patchesDir}/bubblewrap-allow-caps.patch"
-              ];
-            });
             # Remote Play input reaches niri through extest. niri never maps
             # an absolute libinput device to a specific output (its own
             # backend_ext.rs FIXME), so positions are computed in global
@@ -1061,6 +1119,10 @@ in {
             # from source for a fault only Steam's private FHS actually has.
             package = let
               steamPkgs = pkgs.extend (_final: prev: { libva = prev.unstable.libva; });
+              # Patched bubblewrap, --cap-add ALL, hidapi and the libGL profile,
+              # shared with every gaming host. Overriding `package` bypasses the
+              # module default that applies them, so pass them on.
+              shared = config.modules.desktop.gaming.steamFhsArgs steamPkgs;
               # steam-stream-mode's state directory: the published stream target
               # and the display filter's log live here.
               streamModeState = "${config.users.users.${username}.home}/.local/state/stream-mode";
@@ -1075,20 +1137,8 @@ in {
                   "Remote Play assumes custom.niri.virtualOutputs declares exactly one output named \"steam\"; got ${builtins.toJSON virtualOutputNames}. Pick the intended one explicitly instead of silently taking the first.";
                 lib.head virtualOutputNames;
             in steamPkgs.steam.override {
-              buildFHSEnv = args: (steamPkgs.buildFHSEnv.override {
-                bubblewrap = patchedBwrap;
-              }) (args // {
-                extraBwrapArgs = (args.extraBwrapArgs or []) ++ [ "--cap-add" "ALL" ];
-              });
-              # Add patched bubblewrap inside FHS environment and tell pressure-vessel to use it.
-              # hidapi mirrors programs.steam.extraPackages from modules/desktop — overriding
-              # `package` here bypasses the module-level extraPackages, so we re-add it.
-              # See NixOS/nixpkgs#518150 for the Steam Controller (2026) firmware updater bug.
-              extraPkgs = pkgs: [ patchedBwrap pkgs.hidapi ];
-              extraEnv = {
-                # Tell pressure-vessel to use the patched bubblewrap instead of its bundled one
-                BWRAP = "${patchedBwrap}/bin/bwrap";
-
+              inherit (shared) buildFHSEnv extraPkgs extraProfile;
+              extraEnv = shared.extraEnv // {
                 # Remote Play sizes its capture from its own idea of the
                 # desktop rather than from the PipeWire stream the portal gave
                 # it, so a Deck streaming the 1280x800 virtual output receives
@@ -1392,7 +1442,7 @@ in {
               autoSubUidGidRange = true;
               isNormalUser = true;
               description = "Alison Jenkins";
-              extraGroups = [ "audio" "input" "libvirtd" "networkmanager" "docker" "video" "wheel" "realtime" ];
+              extraGroups = [ "audio" "input" "libvirtd" "networkmanager" "docker" "video" "wheel" "realtime" "i2c" ];
               hashedPasswordFile = "/persistence/passwords/ali";
               useDefaultShell = true;
 

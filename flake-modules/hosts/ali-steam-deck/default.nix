@@ -45,13 +45,6 @@ in {
       # flake checks). Force the Jovian intent (50) to resolve it.
       { zramSwap.memoryPercent = lib.mkForce 50; }
 
-      # nixpkgs 26.11 marks pnpm 9.15.9 insecure. Jovian's decky-loader
-      # build pins that pnpm to assemble Decky's static frontend — a
-      # build-time-only tool that runs in the nix sandbox and never lands
-      # in the runtime closure, so the advisory doesn't reach the running
-      # system. Permit it here so this host still evaluates on 26.11.
-      { nixpkgs.config.permittedInsecurePackages = [ "pnpm-9.15.9" ]; }
-
       # Home-manager configuration
       ({ lib, pkgs, ... }: {
         # Must be a single executable: home-manager word-splits
@@ -244,7 +237,15 @@ in {
           depends = [ "/persistence" ];
         };
 
-        modules.desktop.enable = true;
+        modules.desktop = {
+          enable = true;
+          # Jovian provides the Deck's own boot splash.
+          flickerFreeBoot.enable = false;
+          logitech.enable = false;
+          # Jovian sets UPower's CriticalPowerAction to Ignore: Steam's own UI
+          # handles low battery on the Deck.
+          power.lowBattery.enable = false;
+        };
 
         # Built-in-speaker audio underruns under demanding games: the 15 W APU
         # downclocks the CPU when the GPU is maxed, so the RT audio thread can't
@@ -264,6 +265,8 @@ in {
         modules.desktop-base.enable = true;
         modules.desktop-kubernetes.enable = true;
         modules.desktop-media.enable = true;
+        # Adds to the profiles that modules.desktop enables.
+        modules.kernelTuning.profiles = [ "gaming" ];
         modules.locale.enable = true;
 
         # EmuDeck-equivalent emulation stack (modules/emulation). Initial set:
@@ -275,7 +278,7 @@ in {
         # `games` left empty for now: ROMs live in a private B2 bucket that
         # isn't set up yet. content sync is therefore NOT enabled — flip
         # content.enable + provision the sops B2 creds once the bucket exists
-        # (see modules/emulation/content.nix + CLAUDE.md "emulation follow-ups").
+        # (see modules/emulation/content.nix + PENDING.md "emulation module follow-ups").
         # Switch additionally needs prod.keys/title.keys + firmware (own dumps)
         # placed via a content set before games run.
         modules.emulation = {
@@ -644,7 +647,7 @@ in {
         networking = {
           hostName = "ali-steam-deck";
           extraHosts = ''
-            192.168.1.202 home-kvm-hypervisor-1
+            ${self.lib.homeLan.hosts.home-kvm-hypervisor-1.ip} home-kvm-hypervisor-1
           '';
         };
 

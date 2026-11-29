@@ -80,6 +80,73 @@ fn top_tool_estimates_tokens_from_result_bytes() {
 }
 
 #[test]
+fn top_tool_replaces_image_bytes_with_pixel_token_estimates() {
+    let tool_results = json!({
+        "status": "success",
+        "data": {
+            "resultType": "streams",
+            "result": [
+                {
+                    "stream": {"service_name": "claude-code", "event_name": "tool_result", "tool_name": "Read", "tool_result_size_bytes": "220000", "session_id": "s1"},
+                    "values": [["1760000000000000001", "tool_result"]]
+                },
+                {
+                    "stream": {"service_name": "claude-code", "event_name": "tool_result", "tool_name": "Read", "tool_result_size_bytes": "180000", "session_id": "s1"},
+                    "values": [["1760000000000000002", "tool_result"]]
+                }
+            ]
+        }
+    })
+    .to_string();
+    let ledger_calls = json!({
+        "status": "success",
+        "data": {
+            "resultType": "streams",
+            "result": [
+                {
+                    "stream": {"service_name": "cc-obs-ledger"},
+                    "values": [[
+                        "1760000000000000001",
+                        "cc_obs_ledger.tool_call",
+                        {"structuredMetadata": {
+                            "session_id": "s1",
+                            "tool_name": "Read",
+                            "input_hash": "h1",
+                            "input_prefix_hash": "p1",
+                            "result_bytes": "380000",
+                            "result_image_count": "2",
+                            "result_image_bytes": "360000",
+                            "result_image_tokens": "3200",
+                            "turn": "1",
+                            "seq": "0"
+                        }}
+                    ]]
+                }
+            ]
+        }
+    })
+    .to_string();
+    // Ingest can deliver the same ledger record twice: it must count once.
+    let mut ledger_value: serde_json::Value = serde_json::from_str(&ledger_calls).unwrap();
+    let values = ledger_value["data"]["result"][0]["values"].as_array_mut().unwrap();
+    let duplicate = values[0].clone();
+    values.push(duplicate);
+    let ledger_calls = ledger_value.to_string();
+    let fake = serve(with_own(vec![
+        ("event_name=\"tool_result\"", tool_results),
+        ("event_name=\"cc_obs_ledger.tool_call\"", ledger_calls),
+    ]));
+    let out = cli(&fake, &["top", "tool"]).json();
+    assert_eq!(row(&out, "Read")["value"], json!(13200));
+
+    let detail = cli(&fake, &["tool", "Read"]).json();
+    assert_eq!(row(&detail, "image_calls")["value"], json!(1));
+    assert_eq!(row(&detail, "image_tokens")["value"], json!(3200));
+    assert_eq!(row(&detail, "mean_result_bytes")["value"], json!(200000));
+    assert_eq!(row(&detail, "max_result_bytes")["value"], json!(220000));
+}
+
+#[test]
 fn top_with_no_samples_is_unavailable_not_zero() {
     let fake = serve(with_own(vec![("by (model)", fixture("prom_empty.json"))]));
     let run = cli(&fake, &["top", "model"]);
@@ -101,8 +168,11 @@ fn top_fixed_by_cost_is_unavailable() {
 #[test]
 fn top_session_adds_cache_hit_ratio_detail_when_asked() {
     let fake = serve(with_own(vec![
-        ("cc_obs_ledger_cache_hit_ratio", {
-            r#"{"status":"success","data":{"resultType":"vector","result":[{"metric":{"session_id":"s1"},"value":[1760000000.0,"0.42"]}]}}"#.to_owned()
+        ("type=\"cacheRead\"", {
+            r#"{"status":"success","data":{"resultType":"vector","result":[{"metric":{"session_id":"s1"},"value":[1760000000.0,"42"]}]}}"#.to_owned()
+        }),
+        ("type=~\"cacheRead|cacheCreation|input\"", {
+            r#"{"status":"success","data":{"resultType":"vector","result":[{"metric":{"session_id":"s1"},"value":[1760000000.0,"100"]}]}}"#.to_owned()
         }),
         ("by (session_id)", fixture("prom_tokens_by_session.json")),
     ]));
@@ -134,6 +204,36 @@ fn tool_reports_calls_sizes_share_and_repeat_rate() {
     assert_eq!(row(&out, "share_of_tokens")["value"], json!(0.8333));
     // 4 Read calls in the ledger, one of them an identical repeat
     assert_eq!(row(&out, "repeat_rate")["value"], json!(0.25));
+}
+
+#[test]
+fn tool_repeat_rate_does_not_count_the_same_call_by_two_sub_agents() {
+    let record = |i: u64, agent_id: &str| {
+        json!({
+            "stream": {"service_name": "cc-obs-ledger"},
+            "values": [[format!("{}", 1_760_000_000_000_000_000_u64 + i),
+                        "cc_obs_ledger.tool_call",
+                        {"structuredMetadata": {
+                            "session_id": "s1", "agent": "subagent", "agent_id": agent_id,
+                            "tool_name": "Read", "input_hash": "x", "input_prefix_hash": "p",
+                            "result_bytes": "10", "turn": "0", "seq": "0"}}]]
+        })
+        .to_string()
+    };
+    let body = format!(
+        r#"{{"status":"success","data":{{"resultType":"streams","result":[{},{}],"stats":{{}}}}}}"#,
+        record(0, "a1"),
+        record(1, "a2")
+    );
+    let fake = serve(with_own(vec![
+        (
+            "event_name=\"tool_result\"",
+            fixture("loki_tool_results.json"),
+        ),
+        ("event_name=\"cc_obs_ledger.tool_call\"", body),
+    ]));
+    let out = cli(&fake, &["tool", "Read"]).json();
+    assert_eq!(row(&out, "repeat_rate")["value"], json!(0), "{out}");
 }
 
 #[test]
@@ -201,6 +301,40 @@ fn session_without_fixed_context_marks_it_unavailable() {
 }
 
 #[test]
+fn session_fixed_context_counts_the_total_once() {
+    let census = json!({"status": "success", "data": {"resultType": "vector", "result": [
+        {"metric": {"component": "total"}, "value": [1760000000.0, "70000"]},
+        {"metric": {"component": "system"}, "value": [1760000000.0, "30000"]},
+        {"metric": {"component": "instructions"}, "value": [1760000000.0, "20000"]},
+        {"metric": {"component": "skills_listing"}, "value": [1760000000.0, "5000"]},
+        {"metric": {"component": "mcp_tools"}, "value": [1760000000.0, "10000"]},
+        {"metric": {"component": "other"}, "value": [1760000000.0, "5000"]}
+    ]}})
+    .to_string();
+    let fake = serve(with_own(vec![
+        (
+            "cc_obs_ledger_context_tokens",
+            fixture("prom_session_context.json"),
+        ),
+        (
+            "cc_obs_ledger_cache_hit_ratio",
+            fixture("prom_session_cache.json"),
+        ),
+        ("cc_obs_ledger_fixed_context_tokens", census),
+    ]));
+    let out = cli(&fake, &["session", "s1"]).json();
+    assert_eq!(out["fixed_context_tokens"], json!(70000));
+    let fixed_queries = fake.seen_matching("cc_obs_ledger_fixed_context_tokens");
+    assert!(!fixed_queries.is_empty(), "no fixed-context query was sent");
+    for query in &fixed_queries {
+        assert!(
+            query.contains("component=\"total\""),
+            "fixed-context query does not select the total: {query}"
+        );
+    }
+}
+
+#[test]
 fn repeats_finds_each_pattern_without_exposing_hashes() {
     let fake = serve(with_own(vec![(
         "event_name=\"cc_obs_ledger.tool_call\"",
@@ -214,7 +348,8 @@ fn repeats_finds_each_pattern_without_exposing_hashes() {
     assert_eq!(identical["evidence"], json!("tool:Read"));
     assert_eq!(row(&out, "near_identical:Grep")["value"], json!(1));
     assert_eq!(row(&out, "large_then_narrow:Read")["value"], json!(1));
-    assert_eq!(row(&out, "sequence:Read>Read>Grep")["value"], json!(2));
+    // two occurrences x (3 - 1) calls saved
+    assert_eq!(row(&out, "sequence:Read>Read>Grep")["value"], json!(4));
     assert!(!run.out.contains("h_a") && !run.out.contains("p_g"));
 }
 
@@ -326,6 +461,11 @@ fn health_flags_an_unreachable_store() {
     let out = run.json();
     assert_eq!(out["stores_ok"], json!(false));
     assert_eq!(row(&out, "tempo")["value"], json!("down"));
+    let reason = row(&out, "tempo")["reason"]
+        .as_str()
+        .expect("a down store carries a reason");
+    assert!(reason.contains("HTTP 404"), "{reason}");
+    assert!(row(&out, "loki").get("reason").is_none());
 }
 
 #[test]

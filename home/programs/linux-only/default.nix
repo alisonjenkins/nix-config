@@ -10,7 +10,7 @@
     ./lucien
     ./mangohud
     ./niri
-    ./nixcord
+    ./noctalia
     ./openal
     ./scopebuddy
     ./session-gate.nix

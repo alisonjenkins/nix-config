@@ -63,6 +63,10 @@ fn serve_on(listener: TcpListener) {
             if body.contains("slowpoke") {
                 thread::sleep(std::time::Duration::from_secs(4));
             }
+            // Past the 8 s a hook that can fall back is willing to wait.
+            if body.contains("stalled") {
+                thread::sleep(std::time::Duration::from_secs(9));
+            }
             let parsed: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
             let data: Vec<serde_json::Value> = parsed["input"]
                 .as_array()
@@ -92,6 +96,71 @@ fn serve_on(listener: TcpListener) {
             let _ = stream.write_all(reply.as_bytes());
         }
     }
+}
+
+/// A server whose first request (the hook's model probe) is answered after 5 s and
+/// whose later requests are accepted and never answered.
+fn serve_first_slow_then_silent() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    thread::spawn(move || {
+        let mut held = Vec::new();
+        for (count, stream) in listener.incoming().enumerate() {
+            let Ok(mut stream) = stream else { continue };
+            let _ = stream.read(&mut vec![0_u8; 65536]);
+            if count == 0 {
+                thread::sleep(std::time::Duration::from_secs(5));
+                let payload =
+                    r#"{"model":"fake-model","data":[{"index":0,"embedding":[0.0,1.0]}]}"#;
+                let reply = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{payload}",
+                    payload.len()
+                );
+                let _ = stream.write_all(reply.as_bytes());
+            } else {
+                held.push(stream);
+            }
+        }
+    });
+    base
+}
+
+#[test]
+fn the_embed_requests_share_one_8_s_wait() {
+    let tmp = tempfile::tempdir().unwrap();
+    write_memories(&tmp.path().join("mem"));
+    let (mem, cache, log) = (
+        tmp.path().join("mem"),
+        tmp.path().join("cache.json"),
+        tmp.path().join("recall.jsonl"),
+    );
+    let indexing = embedder(&serve());
+    let mut index = memory_args(mem.to_str().unwrap(), &indexing, cache.to_str().unwrap());
+    index.push("index");
+    assert!(run(MEMORY_BIN, &index, "").status.success());
+
+    let stalling = embedder(&serve_first_slow_then_silent());
+    let mut hook = memory_args(mem.to_str().unwrap(), &stalling, cache.to_str().unwrap());
+    hook.extend([
+        "hook",
+        "--log",
+        log.to_str().unwrap(),
+        "--on-unavailable",
+        "keyword",
+    ]);
+    let started = std::time::Instant::now();
+    let out = run(
+        MEMORY_BIN,
+        &hook,
+        &payload("how do I fix the alpha problem"),
+    );
+    let elapsed = started.elapsed();
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        elapsed < std::time::Duration::from_millis(9500),
+        "5 s + 8 s per request would be 13 s; the budget is shared: {elapsed:?}"
+    );
+    assert!(log_entries(&log)[0].fallback);
 }
 
 fn run(bin: &str, args: &[&str], stdin: &str) -> Output {
@@ -208,8 +277,9 @@ fn memory_hook_injects_a_match_and_logs_it_without_the_prompt() {
     assert!(!fs::read_to_string(&log).unwrap().contains("alpha problem"));
 }
 
-/// A memory hook over a server that answers after 4 s, with `extra` hook arguments.
-fn slow_server_run(extra: &[&str]) -> (Output, Vec<Entry>) {
+/// A memory hook whose prompt starts with `word` (`slowpoke`: the server answers
+/// after 4 s; `stalled`: after 9 s), with `extra` hook arguments.
+fn slow_server_run(word: &str, extra: &[&str]) -> (Output, Vec<Entry>) {
     let tmp = tempfile::tempdir().unwrap();
     write_memories(&tmp.path().join("mem"));
     let (mem, cache, log) = (
@@ -229,14 +299,14 @@ fn slow_server_run(extra: &[&str]) -> (Output, Vec<Entry>) {
     let out = run(
         MEMORY_BIN,
         &hook,
-        &payload("slowpoke how do I fix the alpha problem"),
+        &payload(&format!("{word} how do I fix the alpha problem")),
     );
     (out, log_entries(&log))
 }
 
 #[test]
 fn a_blocking_hook_waits_for_a_server_that_is_slow_but_alive() {
-    let (out, entries) = slow_server_run(&[]);
+    let (out, entries) = slow_server_run("slowpoke", &[]);
     assert!(
         out.status.success(),
         "a slow server must not block: {out:?}"
@@ -247,10 +317,20 @@ fn a_blocking_hook_waits_for_a_server_that_is_slow_but_alive() {
 }
 
 #[test]
-fn a_hook_that_can_fall_back_gives_up_on_a_slow_server_sooner() {
-    let (out, entries) = slow_server_run(&["--on-unavailable", "keyword"]);
+fn a_hook_that_can_fall_back_still_waits_for_a_server_that_answers_within_8_s() {
+    let (out, entries) = slow_server_run("slowpoke", &["--on-unavailable", "keyword"]);
     assert!(out.status.success(), "{out:?}");
-    assert!(entries[0].fallback, "it falls back after 3 s: {entries:?}");
+    assert!(
+        !entries[0].fallback,
+        "a 4 s stall is waited out: {entries:?}"
+    );
+}
+
+#[test]
+fn a_hook_that_can_fall_back_gives_up_on_a_server_silent_for_over_8_s() {
+    let (out, entries) = slow_server_run("stalled", &["--on-unavailable", "keyword"]);
+    assert!(out.status.success(), "{out:?}");
+    assert!(entries[0].fallback, "it falls back after 8 s: {entries:?}");
 }
 
 #[test]
@@ -804,6 +884,7 @@ fn log_summary_reads_the_log_and_its_rotated_files() {
             prompt_id: None,
             outcome: retrieval_eval::recall_log::Outcome::Success,
             cause: None,
+            pressure: None,
         })
     };
     fs::write(&log, line(1)).unwrap();

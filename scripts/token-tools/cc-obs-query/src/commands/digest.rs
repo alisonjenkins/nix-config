@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use clap::ValueEnum;
 use serde_json::{json, Map, Value};
 
-use super::top::{rank, By, Category, Ranked};
+use super::top::{rank, By, Category, Ranked, DEFAULT_MIN_REQUESTS};
 use super::{health, own_cost_of, query_report, question_cli, Ctx, COST, TOKENS};
 use crate::backend::Backend;
-use crate::bounds::{figure, num};
+use crate::bounds::{count, figure, num};
 use crate::error::Error;
 use crate::pack::{load_decisions, regrown, Decision, Pack, Question};
 use crate::window::{iso, parse_iso, Window};
@@ -43,7 +43,7 @@ const QUESTION_KEYS: [&str; 6] = [
     "unavailable",
     "suppressed",
 ];
-const ROW_KEYS: [&str; 8] = [
+const ROW_KEYS: [&str; 13] = [
     "key",
     "value",
     "share",
@@ -52,6 +52,11 @@ const ROW_KEYS: [&str; 8] = [
     "regrowth_of",
     "pattern",
     "sessions",
+    "est_usd",
+    "main",
+    "sub",
+    "action",
+    "label",
 ];
 const DECISION_KEYS: [&str; 5] = ["id", "status", "before", "after", "verdict"];
 
@@ -68,6 +73,20 @@ pub struct Validated {
     pub evidence_checked: usize,
 }
 
+/// One gap line per store that is not ready, shaped so `--write` accepts it back:
+/// control characters flattened and the whole line capped at MAX_GAP_CHARS.
+fn store_gap(store: &str, reason: &str) -> String {
+    let mut line = format!("{store} not ready: ");
+    let room = MAX_GAP_CHARS.saturating_sub(line.chars().count());
+    line.extend(
+        reason
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(room),
+    );
+    line
+}
+
 fn normalise(value: f64, unit: &str, window: Window) -> f64 {
     if unit.ends_with("/week") && window.secs > 0 {
         value * WEEK_SECS / window.secs as f64
@@ -78,6 +97,8 @@ fn normalise(value: f64, unit: &str, window: Window) -> f64 {
 
 fn verdict(before: f64, after: Option<f64>) -> &'static str {
     match after {
+        // zero before and after: nothing was reduced, so nothing is proved
+        Some(a) if before <= 0.0 && a <= 0.0 => "inconclusive",
         Some(a) if a <= before * EFFECTIVE_BELOW => "effective",
         Some(a) if a >= before => "ineffective",
         _ => "inconclusive",
@@ -97,6 +118,13 @@ fn answer(
     decisions: &[Decision],
 ) -> Result<Answer, Error> {
     let cli = question_cli(question)?;
+    if cli.limit == 0 {
+        return Err(Error::QueryCommand {
+            id: question.id.clone(),
+            command: question.query.command.clone(),
+            reason: "--limit 0 would show no rows; use 1 or more".to_owned(),
+        });
+    }
     let report = query_report(ctx, &cli.command)?;
     let mut gaps: Vec<String> = report
         .fields
@@ -136,7 +164,11 @@ fn answer(
             matches!((share, question.threshold.min_share), (Some(s), Some(m)) if s < m);
         let below_calls =
             matches!((calls, question.threshold.min_calls), (Some(c), Some(m)) if c < m);
-        if below_share || below_calls {
+        let outside_value = row
+            .get("value")
+            .and_then(Value::as_f64)
+            .is_some_and(|v| !question.threshold.admits(v));
+        if below_share || below_calls || outside_value {
             continue;
         }
         let key = row
@@ -184,9 +216,14 @@ fn answer(
     })
 }
 
-fn total(gaps: &mut Vec<String>, name: &str, result: Result<Option<f64>, Error>) -> Value {
+fn total(
+    gaps: &mut Vec<String>,
+    name: &str,
+    shape: fn(f64) -> Value,
+    result: Result<Option<f64>, Error>,
+) -> Value {
     let why = match result {
-        Ok(Some(v)) => return num(v),
+        Ok(Some(v)) => return shape(v),
         Ok(None) => "no samples in the window".to_owned(),
         Err(e) => e.to_string(),
     };
@@ -197,6 +234,7 @@ fn total(gaps: &mut Vec<String>, name: &str, result: Result<Option<f64>, Error>)
 fn prior_decisions(
     decisions: &[Decision],
     current: &BTreeMap<(String, String), f64>,
+    unavailable: &BTreeSet<String>,
     window: Window,
 ) -> Vec<Value> {
     decisions
@@ -207,11 +245,16 @@ fn prior_decisions(
             let now = current
                 .get(&(metric.question.clone(), metric.key.clone()))
                 .map(|v| normalise(*v, &metric.unit, window));
+            let why = if unavailable.contains(&metric.question) {
+                "the question's data is unavailable this period"
+            } else {
+                "metric absent from this period"
+            };
             Some(json!({
                 "id": d.id,
                 "status": "acted",
                 "before": num(metric.baseline),
-                "after": figure(now, "metric absent from this period"),
+                "after": figure(now, why),
                 "verdict": d.outcome.clone().unwrap_or_else(|| verdict(metric.baseline, now).to_owned()),
             }))
         })
@@ -257,28 +300,35 @@ pub fn baseline(backend: &Backend, opts: &Opts) -> Result<Value, Error> {
             .parent()
             .map_or_else(|| PathBuf::from("decisions"), |p| p.join("decisions"))
     });
-    let decisions = load_decisions(&decisions_dir)?;
+    let loaded = load_decisions(&decisions_dir)?;
+    let decisions = loaded.records;
     let ctx = Ctx::new(backend, opts.window, opts.include_review);
-    let mut gaps: Vec<String> = Vec::new();
+    let mut gaps: Vec<String> = loaded.notes;
     let sessions = ctx.scalar(&format!(
         "count(sum by (session_id)(increase({}[{}])) > 0)",
         ctx.selector(TOKENS, &[]),
         ctx.window.prom()
     ));
     let totals = json!({
-        "tokens": total(&mut gaps, "totals.tokens", ctx.increase_sum(TOKENS)),
-        "est_cost_usd": total(&mut gaps, "totals.est_cost_usd", ctx.increase_sum(COST)),
-        "sessions": total(&mut gaps, "totals.sessions", sessions),
+        "tokens": total(&mut gaps, "totals.tokens", count, ctx.increase_sum(TOKENS)),
+        "est_cost_usd": total(&mut gaps, "totals.est_cost_usd", num, ctx.increase_sum(COST)),
+        "sessions": total(&mut gaps, "totals.sessions", count, sessions),
     });
     let state = health::state(&ctx);
-    if !state.stores_ok() {
-        gaps.push("a store is not ready; see `cc-obs-query health`".to_owned());
+    for (store, reason) in &state.stores {
+        if let Some(reason) = reason {
+            gaps.push(store_gap(store.name(), reason));
+        }
     }
     let mut questions = Vec::new();
     let mut current: BTreeMap<(String, String), f64> = BTreeMap::new();
+    let mut unavailable: BTreeSet<String> = BTreeSet::new();
     for question in &pack.questions {
         match answer(&ctx, &pack, question, &decisions) {
             Ok(done) => {
+                if done.entry.get("unavailable").is_some() {
+                    unavailable.insert(question.id.clone());
+                }
                 gaps.extend(done.gaps);
                 current.extend(
                     done.current
@@ -288,6 +338,7 @@ pub fn baseline(backend: &Backend, opts: &Opts) -> Result<Value, Error> {
                 questions.push(done.entry);
             }
             Err(e) => {
+                unavailable.insert(question.id.clone());
                 gaps.push(format!("{}: {e}", question.id));
                 questions.push(json!({
                     "id": question.id,
@@ -315,7 +366,7 @@ pub fn baseline(backend: &Backend, opts: &Opts) -> Result<Value, Error> {
         },
         "totals": totals,
         "questions": questions,
-        "prior_decisions": prior_decisions(&decisions, &current, opts.window),
+        "prior_decisions": prior_decisions(&decisions, &current, &unavailable, opts.window),
         "own_cost": own_cost_of(backend, opts.window),
     });
     fit(&mut digest, opts.max_bytes)?;
@@ -354,6 +405,17 @@ fn check_schema(digest: &Value, problems: &mut Vec<String>) {
             .is_some();
         if !ok {
             problems.push(format!("{path} must be an ISO 8601 UTC timestamp"));
+        }
+    }
+    let at = |path: &str| {
+        digest
+            .pointer(path)
+            .and_then(Value::as_str)
+            .and_then(parse_iso)
+    };
+    if let (Some(start), Some(end)) = (at("/period/start"), at("/period/end")) {
+        if end <= start {
+            problems.push("period.end must be after period.start".to_owned());
         }
     }
     if require(digest, "stack.stores_ok", problems).is_some_and(|v| !v.is_boolean()) {
@@ -406,7 +468,9 @@ fn is_identifier(text: &str, max_chars: usize) -> bool {
 }
 
 fn check_text(path: &str, value: Option<&Value>, max_chars: usize, problems: &mut Vec<String>) {
-    let Some(text) = value.and_then(Value::as_str) else {
+    let Some(value) = value else { return };
+    let Some(text) = value.as_str() else {
+        problems.push(format!("{path}: must be a string"));
         return;
     };
     if text.chars().count() > max_chars || text.chars().any(char::is_control) {
@@ -417,10 +481,12 @@ fn check_text(path: &str, value: Option<&Value>, max_chars: usize, problems: &mu
 }
 
 fn check_identifier(path: &str, value: Option<&Value>, problems: &mut Vec<String>) {
-    if value
-        .and_then(Value::as_str)
-        .is_some_and(|text| !is_identifier(text, MAX_IDENTIFIER_CHARS))
-    {
+    let Some(value) = value else { return };
+    let Some(text) = value.as_str() else {
+        problems.push(format!("{path}: must be a string"));
+        return;
+    };
+    if !is_identifier(text, MAX_IDENTIFIER_CHARS) {
         problems.push(format!(
             "{path}: must be an identifier of at most {MAX_IDENTIFIER_CHARS} characters from [A-Za-z0-9_.:/@+>-], not prose"
         ));
@@ -459,9 +525,6 @@ fn check_figure(path: &str, value: Option<&Value>, problems: &mut Vec<String>) {
                 problems.push(format!("{path}.value: must be a number or null"));
             }
             let why = map.and_then(|m| m.get("unavailable"));
-            if why.is_some_and(|w| !w.is_string()) {
-                problems.push(format!("{path}.unavailable: must be a string"));
-            }
             check_text(
                 &format!("{path}.unavailable"),
                 why,
@@ -549,6 +612,9 @@ fn check_content(digest: &Value, problems: &mut Vec<String>) {
             for field in ["pattern", "regrowth_of"] {
                 check_identifier(&format!("{row_path}.{field}"), row_map.get(field), problems);
             }
+            if row_map.get("evidence").is_some_and(|e| !e.is_string()) {
+                problems.push(format!("{row_path}.evidence: must be a string"));
+            }
             for field in ["value", "share", "calls"] {
                 check_figure(&format!("{row_path}.{field}"), row_map.get(field), problems);
             }
@@ -635,6 +701,35 @@ fn evidence_refs(digest: &Value) -> Vec<String> {
         .collect()
 }
 
+/// The rankings a baseline row can come from; evidence is valid if any lists it.
+/// Tokens comes first and is the one that must be reachable.
+fn evidence_rankings(category: Category) -> &'static [By] {
+    match category {
+        Category::Session => &[
+            By::Tokens,
+            By::Cost,
+            By::CacheHit,
+            By::Compactions,
+            By::Requests,
+            By::ContextGrowth,
+        ],
+        Category::Memory => &[By::Tokens, By::HitRate],
+        _ => &[By::Tokens, By::Cost],
+    }
+}
+
+fn ranked_names(ctx: &Ctx, category: Category, by: By) -> Result<BTreeSet<String>, String> {
+    match rank(ctx, category, by, DEFAULT_MIN_REQUESTS) {
+        // the bare key stays valid for an agent that ran on one model
+        Ok(Ranked::Rows(rows)) => Ok(rows
+            .into_iter()
+            .flat_map(|r| [r.evidence_name(), r.key])
+            .collect()),
+        Ok(Ranked::Unavailable(_)) => Ok(BTreeSet::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 fn check_evidence(
     backend: &Backend,
     digest: &Value,
@@ -657,7 +752,7 @@ fn check_evidence(
         _ => opts.window,
     };
     let ctx = Ctx::new(backend, window, opts.include_review);
-    let mut known: BTreeMap<String, Result<BTreeSet<String>, String>> = BTreeMap::new();
+    let mut known: BTreeMap<(String, usize), Result<BTreeSet<String>, String>> = BTreeMap::new();
     for reference in &refs {
         let Some((kind, value)) = reference.split_once(':') else {
             problems.push(format!("evidence {reference:?} is not <kind>:<value>"));
@@ -667,19 +762,30 @@ fn check_evidence(
             problems.push(format!("evidence {reference:?} has an unknown kind"));
             continue;
         };
-        let keys = known.entry(kind.to_owned()).or_insert_with(|| {
-            match rank(&ctx, category, By::Tokens) {
-                Ok(Ranked::Rows(rows)) => Ok(rows.into_iter().map(|r| r.key).collect()),
-                Ok(Ranked::Unavailable(_)) => Ok(BTreeSet::new()),
-                Err(e) => Err(e.to_string()),
+        let mut found = false;
+        let mut primary_error = None;
+        for (index, by) in evidence_rankings(category).iter().enumerate() {
+            let keys = known
+                .entry((kind.to_owned(), index))
+                .or_insert_with(|| ranked_names(&ctx, category, *by));
+            match keys {
+                Ok(set) => found = set.contains(value),
+                // only the token ranking must be reachable; the others are extra sources
+                Err(why) if index == 0 => primary_error = Some(why.clone()),
+                Err(_) => {}
             }
-        });
-        match keys {
-            Ok(set) if set.contains(value) => {}
-            Ok(_) => problems.push(format!(
+            if found {
+                break;
+            }
+        }
+        if found {
+            continue;
+        }
+        match primary_error {
+            None => problems.push(format!(
                 "evidence {reference:?} does not exist in the stores for the period"
             )),
-            Err(why) => problems.push(format!(
+            Some(why) => problems.push(format!(
                 "evidence {reference:?} could not be checked: {why}"
             )),
         }
@@ -697,10 +803,12 @@ pub fn validate(backend: &Backend, file: &Path, opts: &Opts) -> Result<Validated
         source,
     })?;
     let mut problems = Vec::new();
-    if text.len() > opts.max_bytes {
+    let compact_len = serde_json::to_string(&digest)
+        .map_err(|source| Error::Render { source })?
+        .len();
+    if compact_len > opts.max_bytes {
         problems.push(format!(
-            "the digest is {} bytes, over the {} byte limit",
-            text.len(),
+            "the digest is {compact_len} bytes compact, over the {} byte limit",
             opts.max_bytes
         ));
     }
@@ -714,4 +822,48 @@ pub fn validate(backend: &Backend, file: &Path, opts: &Opts) -> Result<Validated
         digest,
         evidence_checked,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn store_gap_is_one_line_within_the_free_text_cap() {
+        let reason = format!(
+            "readiness check: the backend answered HTTP 503: Some services are not Ready:\n{}",
+            "x".repeat(400)
+        );
+        let gap = store_gap("tempo", &reason);
+        assert!(gap.starts_with("tempo not ready: readiness check"), "{gap}");
+        assert_eq!(gap.chars().count(), MAX_GAP_CHARS);
+        assert!(!gap.chars().any(char::is_control), "{gap}");
+        assert_eq!(
+            store_gap("loki", "HTTP 404: no fixture"),
+            "loki not ready: HTTP 404: no fixture"
+        );
+    }
+
+    #[test]
+    fn verdict_zero_baseline_is_inconclusive() {
+        assert_eq!(verdict(0.0, Some(0.0)), "inconclusive");
+        assert_eq!(verdict(0.0, Some(5.0)), "ineffective");
+        assert_eq!(verdict(100.0, Some(80.0)), "effective");
+        assert_eq!(verdict(100.0, None), "inconclusive");
+    }
+
+    #[test]
+    fn week_unit_is_normalised_to_the_window() {
+        let day = Window {
+            secs: 86_400,
+            end: None,
+        };
+        let month = Window {
+            secs: 30 * 86_400,
+            end: None,
+        };
+        assert!((normalise(10.0, "tokens/week", day) - 70.0).abs() < 1e-9);
+        assert!((normalise(30.0, "tokens/week", month) - 7.0).abs() < 1e-9);
+        assert!((normalise(10.0, "tokens", day) - 10.0).abs() < 1e-9);
+    }
 }

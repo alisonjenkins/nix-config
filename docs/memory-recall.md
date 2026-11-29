@@ -18,7 +18,7 @@ files.
 EmbeddingGemma 2 server, finds the closest memories by cosine similarity, and puts
 them in front of the model:
 
-```
+```text
 prompt ──▶ memory-recall hook ──▶ llama-server --embeddings (EmbeddingGemma 2, CPU)
               │                         │ prompt vector
               │ cached memory vectors ◀─┘
@@ -33,9 +33,11 @@ hold its guard rails can make a bad mistake (deleting a production server, say),
 when the hook cannot retrieve them it blocks the prompt: it exits 2 with a message
 saying what failed, which Claude Code shows instead of answering, and logs a
 failure. First it retries for 1.5 s, which rides out a server that is starting or
-has just crashed. `--on-unavailable` (module option `onUnavailable`) changes the policy:
+has just crashed, and each request waits up to 8 s for an answer. `--on-unavailable` (module option `onUnavailable`) changes the policy:
 `keyword` injects the keyword (BM25) matches instead, as snippets for memories and
-sections for skills, and logs the prompt as a keyword fallback; `allow` lets the
+one-line pointers for skills, and logs the prompt as a keyword fallback. BM25 scores
+are scaled so the best match is 1.0 and matches under half of it are dropped, so the
+score says how a match ranks against the others, not how well it fits; `allow` lets the
 prompt through with nothing. The default is `block`, which means Claude Code stops
 answering until the server is back. A prompt with nothing to retrieve passes
 untouched: no `prompt` in the payload, under 12 characters, nothing above the floor,
@@ -103,7 +105,10 @@ an edit inside one at the next login or `systemctl --user start memory-recall-in
 
 **The trial.** Both hooks append one line per prompt to `logFile`
 (`~/.local/state/memory-recall/recall.jsonl`): time, best score, matches, how many
-in full, tokens added; never the prompt. After a few weeks of use:
+in full, tokens added; never the prompt. Each line also carries a `pressure` object
+read when the hook finished (Linux only): `load1` and the `some avg10` of
+`/proc/pressure/{cpu,memory,io}` as `cpu_some_avg10`, `mem_some_avg10` and
+`io_some_avg10`, to tell a stalled embedder from a busy machine. After a few weeks of use:
 
 ```bash
 memory-recall log-summary ~/.local/state/memory-recall/recall.jsonl

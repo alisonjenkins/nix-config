@@ -8,30 +8,38 @@
     camera-resume = import ../modules/camera-resume.nix;
     hetzner = import ../modules/hetzner;
     initrd-ssh = import ../modules/initrd-ssh.nix;
+    home-lan-hosts = import ../modules/home-lan-hosts.nix;
+    k8s-dns-vip = import ../modules/k8s-dns-vip.nix;
     btfs-streaming = import ../modules/btfs-streaming;
     desktop = import ../modules/desktop;
     docker = import ../modules/docker;
     emulation = import ../modules/emulation;
     github-actions-runner = import ../modules/github-actions-runner/nixos.nix;
+    kernel-tuning = import ../modules/kernel-tuning;
     libvirtd = import ../modules/libvirtd;
     locale = import ../modules/locale;
     mosh = import ../modules/mosh;
     luks-controller-unlock = import ../modules/luks-controller-unlock.nix;
     luksPCR15 = import ../modules/luksPCR15;
+    netboot-node = import ../modules/netboot-node;
+    netboot-server = import ../modules/netboot-server;
     niks3-cache-push = import ../modules/niks3-cache-push;
     nohang = import ../modules/nohang;
     llama-cpp = import ../modules/llama-cpp;
+    llama-swap = import ../modules/llama-swap/nixos.nix;
     opentrack = import ../modules/opentrack;
-    plymouth = import ../modules/plymouth;
     podman = import ../modules/podman;
     power-management = import ../modules/power-management;
     rocm = import ../modules/rocm;
     servers = import ../modules/servers;
     sunshine = import ../modules/sunshine;
     tts = import ../modules/tts;
+    tpm-resume-rebind = import ../modules/tpm-resume-rebind.nix;
     uresourced = import ../modules/uresourced;
     virtual-cameras = import ../modules/virtual-cameras;
     vr = import ../modules/vr;
+    wifi-regdom-from-timezone = import ../modules/wifi-regdom-from-timezone.nix;
+    wifi-sleep-reload = import ../modules/wifi-sleep-reload.nix;
 
     # Network/VPN modules
     amnezia-vpn-gateway = import ../modules/amnezia-vpn-gateway;
@@ -65,5 +73,6 @@
     # Server modules
     k8s-master = import ../modules/k8s-master;
     storage-server = import ../modules/storage-server;
+    disk-evacuation = import ../modules/disk-evacuation;
   };
 }

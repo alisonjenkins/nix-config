@@ -5,8 +5,9 @@ list:
     @just --list
 
 # Fast sanity check: reusable outputs only (modules, overlays, devShells,
-# packages), no host evaluation. Same script PR check CI runs. Plain `nix
-# flake check` also evaluates every nixosConfigurations.*.toplevel across
+# packages), no host evaluation. Same script PR check CI runs, scoped to
+# what differs from origin/main (`PR_CHECK_FULL=1 just check` runs all of
+# it). Plain `nix flake check` also evaluates every nixosConfigurations.*.toplevel across
 # every host (there's no flag to skip that) plus builds every `checks`
 # entry -- both genuinely slow here, which is why this exists and why CI
 # doesn't use `nix flake check` either. Run this for routine iteration;
@@ -14,14 +15,30 @@ list:
 check:
     .github/scripts/pr-check-x86_64-linux.sh
 
+# Check every flake input and GitHub Action has a trust tier (docs/update-policy.md)
+update-policy-check:
+    nix run .#update-policy -- check
+
+# Show which flake inputs are due an update under the update policy (dry run, needs network)
+update-policy-bump:
+    nix run .#update-policy -- bump
+
+# Mutation-test pkgs/update-policy; every mutant should be caught
+update-policy-mutants:
+    cd pkgs/update-policy && nix shell nixpkgs#cargo-mutants nixpkgs#cargo nixpkgs#rustc --command cargo mutants --no-shuffle --timeout 60
+
+# Check the skill-authoring guidance sources for stale or overdue entries (network)
+skill-currency:
+    nix shell nixpkgs#jq nixpkgs#curl --command home/skills/skill-authoring/scripts/check-currency.sh
+
 # Build the config this system and switch on next boot
 boot:
     #!/usr/bin/env bash
-    if command -v nh &>/dev/null; then
+    if [ "$(uname)" == "Darwin" ]; then
+        darwin-rebuild boot --option sandbox false --flake .
+    elif command -v nh &>/dev/null; then
         rm -f ~/.gtkrc-2.0
         nh os boot .;
-    elif [ "$(uname)" == "Darwin" ]; then
-        darwin-rebuild boot --option sandbox false --flake .
     else
         rm -f ~/.gtkrc-2.0
         sudo nixos-rebuild boot --flake ".#$HOST"
@@ -30,11 +47,11 @@ boot:
 # Build the config for this system and activate it but only temporarily
 test *extraargs:
     #!/usr/bin/env bash
-    if command -v nh &>/dev/null; then
+    if [ "$(uname)" == "Darwin" ]; then
+        sudo darwin-rebuild test --option sandbox false {{extraargs}} --flake .
+    elif command -v nh &>/dev/null; then
         rm -f ~/.gtkrc-2.0
         nh os test . -- {{extraargs}} ;
-    elif [ "$(uname)" == "Darwin" ]; then
-        sudo darwin-rebuild test --option sandbox false {{extraargs}} --flake .
     else
         rm -f ~/.gtkrc-2.0
         sudo nixos-rebuild test {{extraargs}} --flake ".#$HOST"
@@ -58,11 +75,15 @@ build hostname="" *extraargs:
         TARGET_HOST="$(hostname)"
     fi
 
-    if command -v nh &>/dev/null; then
+    if [ "$(uname)" == "Darwin" ]; then
+        if command -v nh &>/dev/null; then
+            nh darwin build --hostname "$TARGET_HOST" . -- --option sandbox false {{extraargs}}
+        else
+            darwin-rebuild build --option sandbox false --flake ".#$TARGET_HOST" {{extraargs}}
+        fi
+    elif command -v nh &>/dev/null; then
         rm -f ~/.gtkrc-2.0
         nh os build --hostname "$TARGET_HOST" . -- {{extraargs}} ;
-    elif [ "$(uname)" == "Darwin" ]; then
-        darwin-rebuild build --option sandbox false --flake ".#$TARGET_HOST" {{extraargs}}
     else
         rm -f ~/.gtkrc-2.0
         sudo nixos-rebuild build --flake ".#$TARGET_HOST" {{extraargs}}
@@ -73,7 +94,7 @@ build hostname="" *extraargs:
 # nixos-install on the remote to write bootloader + /etc.
 # Use when the target machine's CPU is too slow to build (e.g. Steam Deck).
 # Defaults match installing ali-steam-deck from a fast machine on the LAN.
-install-remote hostname="ali-steam-deck" target="root@192.168.1.67":
+install-remote hostname="ali-steam-deck" target="root@192.168.1.65":
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -103,6 +124,85 @@ install-remote hostname="ali-steam-deck" target="root@192.168.1.67":
     ssh "${SSH_OPTS[@]}" "{{target}}" \
       "nixos-install --root /mnt --no-root-passwd --no-channel-copy --system $storepath"
 
+# Unlock the homelab's LUKS hosts over initrd SSH, in boot order: the
+# hypervisor first (its VMs start only once it is up), then storage (the
+# others mount its NFS), then download. A host already up on port 22 is
+# skipped, so this is safe to re-run. See docs/homelab-luks-unlock.md.
+unlock-homelab *hosts="home-kvm-hypervisor-1 home-storage-server-1 download-server-1":
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    SSH_OPTS=(
+      -o IdentitiesOnly=yes
+      -o IdentityFile="$HOME/.ssh/id_personal.pub"
+      -o IdentityAgent="$HOME/.1password/agent.sock"
+      -o StrictHostKeyChecking=accept-new
+    )
+    # How long to wait for a host to reach its unlock prompt, then to boot.
+    wait_seconds=600
+
+    port_open() { timeout 2 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+
+    wait_port() {
+      local ip=$1 port=$2 waited=0
+      until port_open "$ip" "$port"; do
+        if (( waited >= wait_seconds )); then
+          echo "    $ip:$port still closed after ${wait_seconds}s" >&2
+          return 1
+        fi
+        sleep 5
+        waited=$((waited + 5))
+      done
+    }
+
+    for host in {{hosts}}; do
+      ip=$(nix eval --raw ".#lib.homeLan.hosts.$host.ip")
+      port=$(nix eval ".#nixosConfigurations.$host.config.modules.initrd-ssh.port")
+      echo "==> $host ($ip)"
+      if port_open "$ip" 22; then
+        echo "    already up, skipping"
+        continue
+      fi
+      echo "    waiting for the unlock prompt on port $port"
+      wait_port "$ip" "$port"
+      ssh -t "${SSH_OPTS[@]}" -p "$port" "root@$ip" systemd-tty-ask-password-agent
+      echo "    waiting for boot to reach sshd on port 22"
+      wait_port "$ip" 22
+    done
+
+# Wipe and install a host over SSH with nixos-anywhere (kexec + disko).
+# DESTROYS every disk the host's disko config names. Ships the host key
+# from ~/.local/share/nixos-anywhere/<hostname> (its age key decrypts the
+# host's sops secrets) and the LUKS passphrase to /tmp/secret.key, where
+# disko's passwordFile reads it. keyfile="" prompts for the passphrase.
+install-anywhere hostname target keyfile="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    extra="$HOME/.local/share/nixos-anywhere/{{hostname}}"
+    if [ ! -f "$extra/etc/ssh/ssh_host_ed25519_key" ]; then
+      echo "missing $extra/etc/ssh/ssh_host_ed25519_key" >&2
+      exit 1
+    fi
+
+    keyfile="{{keyfile}}"
+    if [ -z "$keyfile" ]; then
+      keyfile=$(mktemp)
+      trap 'rm -f "$keyfile"' EXIT
+      read -rsp "LUKS passphrase for {{hostname}}: " p1; echo
+      read -rsp "Repeat: " p2; echo
+      [ "$p1" = "$p2" ] || { echo "passphrases differ" >&2; exit 1; }
+      printf '%s' "$p1" > "$keyfile"
+      unset p1 p2
+    fi
+
+    nix run --inputs-from . nixpkgs#nixos-anywhere -- \
+      --flake ".#{{hostname}}" \
+      --target-host "{{target}}" \
+      --build-on local \
+      --extra-files "$extra" \
+      --disk-encryption-keys /tmp/secret.key "$keyfile"
+
 # Build the config for this system and activate it
 switch *extraargs:
     #!/usr/bin/env bash
@@ -116,11 +216,19 @@ switch *extraargs:
         trap reset_power_profile EXIT
     fi
 
-    if command -v nh &>/dev/null; then
+    if [ "$(uname)" == "Darwin" ]; then
+        if command -v nh &>/dev/null; then
+            nh darwin switch . -- --option sandbox false {{extraargs}}
+        else
+            sudo darwin-rebuild switch --option sandbox false --flake . {{extraargs}}
+        fi
+    elif [ ! -e /etc/NIXOS ]; then
+        # Standalone home-manager (Steam Frame, Steam Deck, Arch): the config
+        # is homeConfigurations.<user>; displaced dotfiles get a backup suffix.
+        home-manager switch --flake ".#$(id -un)" -b "hm-backup-$(date +%Y%m%d-%H%M%S)" {{extraargs}}
+    elif command -v nh &>/dev/null; then
         rm -f ~/.gtkrc-2.0
         nh os switch . -- {{extraargs}} ;
-    elif [ "$(uname)" == "Darwin" ]; then
-        sudo darwin-rebuild switch --option sandbox false --flake . {{extraargs}}
     else
         rm -f ~/.gtkrc-2.0
         sudo nixos-rebuild switch --flake ".#$HOST" {{extraargs}}

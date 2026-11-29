@@ -160,9 +160,11 @@ pub enum OnUnavailable {
 /// several seconds to page back in, and giving up then blocks the prompt.
 const BLOCKING_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
 
-/// Longest a hook that can fall back (keyword matches, or nothing) waits: it has
-/// a way out, so a stalled server should not also cost the prompt seconds.
-const FALLBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
+/// Longest a hook that can fall back (keyword matches, or nothing) waits. From
+/// 2026-10-08 to 2026-10-16, 425 recall events found the server up but silent for
+/// over 3 s; the stalls were short (median 3.1 s, p90 4.1 s, p99 21.6 s), and 8 s
+/// would have absorbed 266 of 282 episodes (94%). Waiting beats a noisy fallback.
+const FALLBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
 
 /// How long a hook waits for the embedding server, by what it does on failure.
 pub fn hook_timeout(on_unavailable: OnUnavailable) -> std::time::Duration {
@@ -217,16 +219,25 @@ pub fn keyword_fallback(chunks: &[Chunk], query: &str, top: usize) -> Vec<(Strin
     if crate::retriever::Retriever::index(&mut bm25, chunks).is_err() {
         return Vec::new();
     }
-    bm25.score_all(query)
-        .map(|scored| {
-            scored
-                .into_iter()
-                .filter(|(_, score)| *score > 0.0)
-                .take(top)
-                .collect()
-        })
-        .unwrap_or_default()
+    let Ok(scored) = bm25.score_all(query) else {
+        return Vec::new();
+    };
+    let best = scored.iter().map(|(_, score)| *score).fold(0.0, f64::max);
+    if best <= 0.0 {
+        return Vec::new();
+    }
+    scored
+        .into_iter()
+        .map(|(id, score)| (id, score / best))
+        .filter(|(_, score)| *score >= KEYWORD_RELATIVE_FLOOR)
+        .take(top)
+        .collect()
 }
+
+/// BM25 scores are unbounded and only comparable within one query, so the
+/// fallback scales them to the best match (1.0) and drops anything under half
+/// of it: a long prompt otherwise drags in every section sharing a common word.
+const KEYWORD_RELATIVE_FLOOR: f64 = 0.5;
 
 /// Skill sections to inject; empty when there are none. A hit's `id` is
 /// `<skill>/<file>#<heading>` and its `body` the section text, cut at `max_chars`.
@@ -280,6 +291,17 @@ pub fn render_section_tiers(
         }
     }
     out
+}
+
+/// Sections found by keyword when the embedding server is down. BM25 says a
+/// section shares words with the prompt, not that it applies, and the best hit is
+/// always scaled to 1.0, so none earns its full text: each is a one-line pointer.
+pub fn render_keyword_sections(skills_root: &Path, hits: &[Hit]) -> String {
+    render_section_tiers(skills_root, hits, 0, f64::INFINITY).replacen(
+        "(semantic match, best first)",
+        "(keyword match, best first)",
+        1,
+    )
 }
 
 fn cut_line(line: &str, max_chars: usize) -> String {
@@ -623,6 +645,21 @@ mod tests {
     }
 
     #[test]
+    fn hook_timeout_is_8_s_for_every_policy_and_inside_the_hook_timeout() {
+        // The hook timeout in home/modules/memory-recall/default.nix.
+        let hook_timeout_limit = std::time::Duration::from_secs(12);
+        for policy in [
+            OnUnavailable::Block,
+            OnUnavailable::Keyword,
+            OnUnavailable::Allow,
+        ] {
+            let wait = hook_timeout(policy);
+            assert_eq!(wait, std::time::Duration::from_secs(8), "{policy:?}");
+            assert!(wait < hook_timeout_limit, "{policy:?}");
+        }
+    }
+
+    #[test]
     fn retry_until_returns_the_first_success_after_some_failures() {
         let mut calls = 0;
         let result: Result<u32, &str> = retry_until(
@@ -675,6 +712,28 @@ mod tests {
         assert_eq!(keyword_fallback(&chunks, "gearbox", 1).len(), 1);
     }
 
+    #[test]
+    fn keyword_fallback_scores_are_on_the_cosine_scale_and_drop_weak_matches() {
+        let strong = "gearbox gearbox gearbox gearbox oil";
+        let weak = "oil";
+        let chunks =
+            [("a.md", strong), ("b.md", weak), ("c.md", "tomato")].map(|(id, text)| Chunk {
+                id: id.to_owned(),
+                title: id.to_owned(),
+                text: text.to_owned(),
+            });
+        let hits = keyword_fallback(&chunks, "gearbox oil gearbox", 5);
+        assert!(
+            hits.iter().all(|(_, score)| (0.0..=1.0).contains(score)),
+            "scores above 1 are not cosines: {hits:?}"
+        );
+        assert_eq!(hits.first().map(|(id, _)| id.as_str()), Some("a.md"));
+        assert!(
+            hits.iter().all(|(id, _)| id != "b.md"),
+            "a match far below the best one is noise: {hits:?}"
+        );
+    }
+
     fn section(id: &str, score: f64, text: &str) -> Hit {
         Hit {
             id: id.to_owned(),
@@ -718,6 +777,27 @@ mod tests {
         );
         assert!(!text.contains("second line stays out"));
         assert!(text.find("a.md").unwrap() < text.find("b.md").unwrap());
+    }
+
+    #[test]
+    fn keyword_sections_are_pointers_under_a_keyword_header() {
+        let hits = [
+            section("p/a.md#Top", 1.0, "first line here\nsecond line stays out"),
+            section("p/b.md#Next", 0.6, "other\nmore text"),
+        ];
+        let text = render_keyword_sections(Path::new("/s"), &hits);
+        assert!(text.contains("(keyword match, best first)"), "{text}");
+        assert!(!text.contains("semantic match"), "{text}");
+        assert!(
+            text.contains("- /s/p/a.md#Top (1.00): first line here\n"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("## "),
+            "a keyword hit must not expand: {text}"
+        );
+        assert!(!text.contains("second line stays out"));
+        assert!(render_keyword_sections(Path::new("/s"), &[]).is_empty());
     }
 
     #[test]

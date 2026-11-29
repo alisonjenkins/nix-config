@@ -18,6 +18,10 @@
   # this via extraSpecialArgs, personal machines get the empty-string default.
   _module.args.azureDevopsRsaKey = lib.mkDefault "";
 
+  # Machines without the 1Password SSH agent (the Steam Frame) set this false
+  # via extraSpecialArgs; see home/programs/ssh.
+  _module.args.sshUse1Password = lib.mkDefault true;
+
   _module.args.enableDifftastic = lib.mkDefault true;
 
   # Work machines set workIdentity = true and point workIdentitySecretsFile at
@@ -30,6 +34,10 @@
 
   _module.args.workIdentity = lib.mkDefault false;
   _module.args.workIdentitySecretsFile = lib.mkDefault null;
+
+  # Work machines render sift's work_1password alias from the work sops file;
+  # set this false while that file lacks secretspec_work_1password_uri.
+  _module.args.enableWorkSiftProvider = lib.mkDefault true;
 
   # Total idle seconds before swayidle powers the displays off (DPMS) via niri.
   # Default 30 min for all niri hosts; a host can override via extraSpecialArgs,

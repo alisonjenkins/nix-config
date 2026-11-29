@@ -18,7 +18,9 @@ use cc_obs_ledger::config::{
 };
 use cc_obs_ledger::error::LedgerError;
 use cc_obs_ledger::notice::{notice_line, review_state_dir, stack_line, stack_state_dir};
-use cc_obs_ledger::otlp::{session_payloads, turn_payloads, Payload, Resource};
+use cc_obs_ledger::otlp::{
+    session_payloads, transcript_missing_payloads, turn_payloads, Payload, Resource,
+};
 use cc_obs_ledger::ship::{ship_spool, write_spool};
 use cc_obs_ledger::transcript::{
     complete_lines, parse, parse_from, read_unread, Position, ToolHasher,
@@ -47,6 +49,8 @@ enum Command {
     Census,
     /// Stop: send context size, cache hit ratio and tool-call records for the new turns.
     Turn,
+    /// SubagentStop: send the same records as `turn` for the sub-agent's own transcript, tagged with its agent id.
+    Subagent,
     /// SessionEnd: send the fixed-context split and the session summary.
     End,
     /// SessionStart: print a line if the observability stack is over its disk budget, and one if a token review waits to be promoted or dismissed.
@@ -60,6 +64,9 @@ struct Hook {
     session_id: Option<String>,
     transcript_path: Option<String>,
     cwd: Option<String>,
+    agent_id: Option<String>,
+    agent_transcript_path: Option<String>,
+    agent_type: Option<String>,
 }
 
 /// Where the last Stop stopped reading. `turn` and `seq` carry the session-wide
@@ -71,6 +78,10 @@ struct Cursor {
     turn: u64,
     #[serde(default)]
     seq: u64,
+    #[serde(default)]
+    last_main_ms: Option<u64>,
+    #[serde(default)]
+    last_sub_ms: Option<u64>,
 }
 
 fn main() -> ExitCode {
@@ -79,6 +90,7 @@ fn main() -> ExitCode {
     let result = match cli.command {
         Command::Census => census_cmd(&state),
         Command::Turn => turn_cmd(&state),
+        Command::Subagent => subagent_cmd(&state),
         Command::End => end_cmd(&state),
         Command::Notice => notice_cmd(),
         Command::Ship => ship_cmd(&state),
@@ -100,6 +112,7 @@ fn name(command: &Command) -> &'static str {
     match command {
         Command::Census => "census",
         Command::Turn => "turn",
+        Command::Subagent => "subagent",
         Command::End => "end",
         Command::Notice => "notice",
         Command::Ship => "ship",
@@ -123,8 +136,11 @@ fn session_file(hook: &Hook) -> Result<String, LedgerError> {
         .ok_or(LedgerError::MissingField {
             field: "session_id",
         })?;
-    Ok(id
-        .chars()
+    Ok(safe_name(id))
+}
+
+fn safe_name(id: &str) -> String {
+    id.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
                 c
@@ -132,7 +148,7 @@ fn session_file(hook: &Hook) -> Result<String, LedgerError> {
                 '_'
             }
         })
-        .collect())
+        .collect()
 }
 
 fn write_file(path: &Path, text: &str) -> Result<(), LedgerError> {
@@ -145,21 +161,29 @@ fn write_file(path: &Path, text: &str) -> Result<(), LedgerError> {
 fn census_cmd(state: &Path) -> Result<(), LedgerError> {
     let hook = read_hook()?;
     let session = session_file(&hook)?;
+    // SessionStart fires again on resume and after /compact with the same session
+    // id; the first measurement is the one the fixed-context total belongs to.
+    let path = state.join("census").join(format!("{session}.json"));
+    if path.exists() {
+        return Ok(());
+    }
     let cwd = hook
         .cwd
         .map(PathBuf::from)
         .or_else(|| env::current_dir().ok())
         .unwrap_or_default();
     let home = home_dir();
+    let transcript = hook.transcript_path.map(PathBuf::from);
     let census = census::run(&CensusInput {
         cwd: &cwd,
         home: &home,
+        transcript_path: transcript.as_deref(),
     });
     let text = serde_json::to_string(&census).map_err(|source| LedgerError::ParseFile {
         path: PathBuf::from("census"),
         source,
     })?;
-    write_file(&state.join("census").join(format!("{session}.json")), &text)
+    write_file(&path, &text)
 }
 
 fn resource() -> Resource {
@@ -234,6 +258,92 @@ fn turn_cmd(state: &Path) -> Result<(), LedgerError> {
     turn_run(state, &session, &transcript, MAX_UNREAD_BYTES, &spawn_ship)
 }
 
+/// SubagentStop: the sub-agent's own transcript, read from its own cursor. The
+/// session-end pass reads only the main transcript, so it never repeats this.
+fn subagent_cmd(state: &Path) -> Result<(), LedgerError> {
+    let hook = read_hook()?;
+    let session = session_file(&hook)?;
+    let agent_id = hook
+        .agent_id
+        .as_deref()
+        .filter(|id| !id.is_empty())
+        .ok_or(LedgerError::MissingField { field: "agent_id" })?
+        .to_owned();
+    let candidates = transcript_candidates(&hook, &agent_id);
+    if candidates.is_empty() {
+        return Err(LedgerError::MissingField {
+            field: "agent_transcript_path",
+        });
+    }
+    let Some(transcript) = first_existing(&candidates)? else {
+        // Claude Code runs some agents that never write a transcript; count them
+        // so the missing cost shows up instead of vanishing.
+        let agent_type = hook.agent_type.as_deref().filter(|kind| !kind.is_empty());
+        log_line(
+            state,
+            &format!(
+                "subagent: no transcript for {session}/{agent_id} (agent_type {}, agent_transcript_path {}), tried {} paths",
+                agent_type.unwrap_or("unknown"),
+                if hook.agent_transcript_path.as_deref().is_some_and(|path| !path.is_empty()) { "supplied" } else { "absent" },
+                candidates.len()
+            ),
+        );
+        return spool_and_ship(
+            state,
+            &transcript_missing_payloads(&resource(), agent_type),
+            &spawn_ship,
+        );
+    };
+    let cursor_file = state
+        .join("cursors")
+        .join(format!("{session}.agent-{}.json", safe_name(&agent_id)));
+    ingest(
+        state,
+        &cursor_file,
+        &format!("{session}/{agent_id}"),
+        &transcript,
+        MAX_UNREAD_BYTES,
+        Some(&agent_id),
+        &spawn_ship,
+    )
+}
+
+/// The first candidate that exists. Only "not found" means absent; any other error
+/// (permissions, I/O) is a failure to report, not a missing transcript to count.
+fn first_existing(candidates: &[PathBuf]) -> Result<Option<PathBuf>, LedgerError> {
+    for path in candidates {
+        match fs::metadata(path) {
+            Ok(_) => return Ok(Some(path.clone())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(read_error(path)(error)),
+        }
+    }
+    Ok(None)
+}
+
+/// Where a sub-agent transcript can be: the path the hook names, then the
+/// id-named file under the main transcript's session directory. Empty strings
+/// count as absent, and the id is reduced to safe characters so it cannot
+/// leave the `subagents` directory.
+fn transcript_candidates(hook: &Hook, agent_id: &str) -> Vec<PathBuf> {
+    let named = hook
+        .agent_transcript_path
+        .as_deref()
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from);
+    let derived = hook
+        .transcript_path
+        .as_deref()
+        .filter(|path| !path.is_empty())
+        .map(|main| {
+            PathBuf::from(main)
+                .with_extension("")
+                .join("subagents")
+                .join(format!("agent-{}.jsonl", safe_name(agent_id)))
+        });
+    named.into_iter().chain(derived).collect()
+}
+
 fn turn_run(
     state: &Path,
     session: &str,
@@ -241,8 +351,30 @@ fn turn_run(
     limit: u64,
     spawn: &dyn Fn() -> Result<(), LedgerError>,
 ) -> Result<(), LedgerError> {
-    let cursor_file = cursor_path(state, session);
-    let cursor: Cursor = fs::read_to_string(&cursor_file)
+    ingest(
+        state,
+        &cursor_path(state, session),
+        session,
+        transcript,
+        limit,
+        None,
+        spawn,
+    )
+}
+
+/// Parses what `transcript` gained since the cursor in `cursor_file`, sends it, and
+/// moves the cursor. `agent_id` tags the records of a sub-agent transcript.
+fn ingest(
+    state: &Path,
+    cursor_file: &Path,
+    label: &str,
+    transcript: &Path,
+    limit: u64,
+    agent_id: Option<&str>,
+    spawn: &dyn Fn() -> Result<(), LedgerError>,
+) -> Result<(), LedgerError> {
+    let session = label;
+    let cursor: Cursor = fs::read_to_string(cursor_file)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
@@ -258,6 +390,8 @@ fn turn_run(
             Position {
                 turn: cursor.turn,
                 seq: cursor.seq,
+                last_main_ms: cursor.last_main_ms,
+                last_sub_ms: cursor.last_sub_ms,
             },
         )
     };
@@ -276,7 +410,10 @@ fn turn_run(
     let text = String::from_utf8_lossy(complete);
 
     let hasher = ToolHasher::new(load_or_create_key(state)?);
-    let parsed = parse_from(&text, &hasher, position);
+    let mut parsed = parse_from(&text, &hasher, position);
+    if let Some(agent_id) = agent_id {
+        parsed.set_agent_id(agent_id);
+    }
     spool_and_ship(state, &turn_payloads(&resource(), &parsed), spawn)?;
 
     let next = Cursor {
@@ -285,16 +422,22 @@ fn turn_run(
             .saturating_add(complete.len() as u64),
         turn: parsed.end.turn,
         seq: parsed.end.seq,
+        last_main_ms: parsed.end.last_main_ms,
+        last_sub_ms: parsed.end.last_sub_ms,
     };
     let text = serde_json::to_string(&next).map_err(|source| LedgerError::ParseFile {
-        path: cursor_file.clone(),
+        path: cursor_file.to_owned(),
         source,
     })?;
-    write_file(&cursor_file, &text)
+    write_file(cursor_file, &text)
 }
 
 fn end_cmd(state: &Path) -> Result<(), LedgerError> {
     let (session, transcript) = read_hook_transcript(read_hook()?)?;
+    // Emit what the last Stop missed and stamp the cursor at the transcript's end, so a
+    // resume of this session continues from here instead of re-emitting its history.
+    turn_run(state, &session, &transcript, MAX_UNREAD_BYTES, &spawn_ship)?;
+    prune_cursors(state, CURSOR_MAX_AGE);
     let mut file = fs::File::open(&transcript).map_err(read_error(&transcript))?;
     let unread = read_unread(&mut file, 0, MAX_UNREAD_BYTES).map_err(read_error(&transcript))?;
     if unread.skipped > 0 {
@@ -320,10 +463,29 @@ fn end_cmd(state: &Path) -> Result<(), LedgerError> {
         &spawn_ship,
     )?;
 
-    // The session is over: its cursor and census are no longer needed.
-    let _ = fs::remove_file(cursor_path(state, &session));
+    // The census is only read here; the cursor stays so a resume does not start over.
     let _ = fs::remove_file(census_file);
     Ok(())
+}
+
+/// Claude Code deletes transcripts after 30 days by default, so a cursor idle that long
+/// belongs to a session that can no longer be resumed.
+const CURSOR_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
+
+fn prune_cursors(state: &Path, max_age: Duration) {
+    let Ok(entries) = fs::read_dir(state.join("cursors")) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let idle = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok());
+        if idle.is_some_and(|idle| idle > max_age) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn notice_cmd() -> Result<(), LedgerError> {
@@ -429,7 +591,8 @@ mod tests {
             Cursor {
                 offset: all.len() as u64,
                 turn: 2,
-                seq: 3
+                seq: 3,
+                ..Cursor::default()
             }
         );
         assert_eq!(spooled_seqs(state.path()), ["0", "1", "2"]);
@@ -444,7 +607,8 @@ mod tests {
             Cursor {
                 offset: 42,
                 turn: 0,
-                seq: 0
+                seq: 0,
+                ..Cursor::default()
             }
         );
     }

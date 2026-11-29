@@ -9,23 +9,11 @@ let
 
     config = {
       allowUnfree = true;
-
-      # context7-mcp (pkgs.master.context7-mcp, wired into the claude-code +
-      # opencode home configs) builds with pnpm 10.29.2, which nixpkgs marked
-      # insecure (CVE-2026-48995 et al). pnpm is a build-time-only tool for
-      # assembling node_modules — never in the system runtime closure or PATH —
-      # so the CVEs don't affect the running system. Mirrors the same permit in
-      # modules/base for NixOS hosts.
-      #
-      # REMOVE once nixpkgs ships a non-flagged pnpm. Re-check after flake
-      # updates: `nix-store -q --requisites <toplevel.drv> | grep pnpm`.
-      permittedInsecurePackages = [ "pnpm-10.29.2" ];
     };
 
     overlays = [
         self.overlays.additions
         self.overlays.modifications
-        self.overlays.lqx-pin-packages
         self.overlays.master-packages
         self.overlays.unstable-packages
         self.overlays.tmux-sessionizer
@@ -69,7 +57,7 @@ in {
             (pkgs.azure-cli.withExtensions (with azure-cli-extensions; [ azure-devops ]))
             (pkgs.python3.withPackages (ps: with ps; [ boto3 pyyaml requests ]))
             alacritty
-            unstable.aws-sam-cli
+            aws-sam-cli
             aws-vault
             awscli2
             bacon
@@ -140,6 +128,7 @@ in {
             mitmproxy2swagger
             mustache-go
             neovide
+            nh
             nix-fast-build
             nodejs
             nushell
@@ -249,7 +238,7 @@ in {
             "amethyst"
             "apache-directory-studio"
             "audacity"
-            "discord"
+            "claude"
             "firefox"
             "freeplane"
             "ghostty"
@@ -427,7 +416,23 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${username} = { config, ... }: {
-          imports = [ self.homeModules.home-macos self.homeModules.memory-recall ];
+          imports = [ self.homeModules.home-macos self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.rootly ];
+
+          modules.rootly.enable = true;
+
+          # Local Loki, Tempo, Prometheus and Grafana for Claude Code token spend.
+          # Design: specs/007-local-observability-stack.
+          modules.observabilityStack.enable = true;
+
+          # Skills only, so no work memories are indexed; keyword fallback keeps
+          # prompts flowing when llama-server is down, where `block` would stop them.
+          modules.memoryRecall = {
+            enable = true;
+            memory.enable = false;
+            skills.enable = true;
+            skills.shortListing.enable = true;
+            onUnavailable = "keyword";
+          };
 
           programs.nix-pull-build = {
             enable = true;
@@ -482,6 +487,19 @@ in {
           azureDevopsRsaKey = "~/.ssh/id_work_rsa.pub";
           workIdentity = true;
           workIdentitySecretsFile = self + "/secrets/ali-work-laptop-macos/work-identity.enc.yaml";
+          # Internal work MCP server: work-only, so only this host gets the
+          # flag. Default provider (onepassword) fetches the PAT from the
+          # work 1Password account at invocation time, from refs decrypted
+          # out of workMcpSecretsFile (kept out of this public repo as
+          # plaintext — see home/programs/claude-code/default.nix) — see
+          # that file for the launcher and how to switch to Keychain instead
+          # (workMcpProvider = "keychain").
+          workMcp = true;
+          workMcpSecretsFile = self + "/secrets/ali-work-laptop-macos/work-mcp.enc.yaml";
+          # The work 1Password account is broken, so work-identity.enc.yaml has
+          # no secretspec_work_1password_uri and the sops manifest fails to
+          # build. Re-enable once the key is added.
+          enableWorkSiftProvider = false;
         };
       })
     ];

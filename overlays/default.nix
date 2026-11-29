@@ -123,9 +123,13 @@ in
       ovrCompatSearchPaths = "${prev.opencomposite}/lib/opencomposite";
     };
 
-    # Pin claude-code to nixpkgs-master — nixos-unstable often lags behind
-    # and yanked versions (e.g. 2.1.88) cause build failures.
-    inherit (final.master) claude-code;
+    # claude-code from nixpkgs-master — nixos-unstable often lags behind
+    # and yanked versions (e.g. 2.1.88) cause build failures. The manifest
+    # is vendored from Anthropic's release bucket to run ahead of master
+    # (see pins/registry.json, id claude-code-manifest).
+    claude-code = final.master.claude-code.override {
+      manifest = builtins.fromJSON (builtins.readFile (self + "/pkgs/claude-code/manifest.zst.json"));
+    };
 
     # Only apply pipewireFix to the Jovian fork (1.6.4-jupiter1.5).
     # Upstream nixpkgs pipewire is at 1.4.9 in nixos-25.11, where:
@@ -251,7 +255,24 @@ in
           ];
         });
       })
+      # python-lsp-server's test_set_flake8_using_init_opts hits a
+      # TimeoutError on Darwin (the run took 756s), failing the whole
+      # system build. Pulled in via nixvim.
+      (python-final: python-prev: {
+        python-lsp-server = python-prev.python-lsp-server.overridePythonAttrs (old: {
+          disabledTests = (old.disabledTests or []) ++ [
+            "test_set_flake8_using_init_opts"
+          ];
+        });
+      })
     ];
+
+    # Nx's background daemon never answers inside the Darwin build sandbox,
+    # so `nx build:ts` dies with "The daemon timed out while processing
+    # REQUEST_PROJECT_GRAPH".
+    element-desktop = prev.element-desktop.overrideAttrs (old: {
+      env = (old.env or { }) // { NX_DAEMON = "false"; };
+    });
 
     # obs-do 0.1.13 only exposes toggle-stream, so a which-key "start
     # streaming" binding has no way to avoid toggling the wrong direction
@@ -285,6 +306,9 @@ in
         '';
       })
       else prev.fish;
+
+    # Electron 43 renders Obsidian blank (webFrame API removed); 44 works.
+    obsidian = prev.obsidian.override { electron = final.electron_44-bin; };
   };
 
   # When applied, the stable nixpkgs set (declared in the flake inputs) will
@@ -300,11 +324,6 @@ in
     stable = import inputs.nixpkgs_stable {
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
-      # heroic-unwrapped (stable.heroic-unwrapped, enabled in modules/desktop)
-      # pins electron_39, which upstream marked EOL/insecure. Heroic uses
-      # electron_39 across channels, so a channel bump doesn't help. Permit it
-      # until heroic upstream moves to a supported electron.
-      config.permittedInsecurePackages = [ "electron-39.8.10" ];
       overlays = [ openldapOverlay ];
     };
   };
@@ -346,24 +365,6 @@ in
             disabledTests = (old.disabledTests or []) ++ [
               "test_toml_invalid_file_name"
             ];
-          });
-
-          # nixos-unstable and master both lag the upstream Copilot CLI release
-          # by a few versions. Drop this once nixpkgs reaches 1.0.93.
-          github-copilot-cli = mprev.github-copilot-cli.overrideAttrs (finalAttrs: _old: {
-            version = "1.0.93";
-            src = mprev.fetchurl {
-              url = "https://github.com/github/copilot-cli/releases/download/v${finalAttrs.version}/github-copilot-${finalAttrs.version}-${
-                if mprev.stdenv.hostPlatform.isDarwin then "darwin" else "linux"
-              }-${if mprev.stdenv.hostPlatform.isAarch64 then "arm64" else "x64"}.tgz";
-              hash =
-                {
-                  "aarch64-darwin" = "sha256-06ZMT5OH7+7p3pb6ha70NiyjPBPviQh5MhnONNmCczU=";
-                  "x86_64-linux" = "sha256-QiSWHUG83MJ6RWkKjQwBLLj7u65TUVySPqBPuX59+80=";
-                  "aarch64-linux" = "sha256-K6Nv3DlQndS6WZsQ2ayedGs0eCPGWG8aYFm2jCJF4wE=";
-                }
-                .${mprev.stdenv.hostPlatform.system};
-            };
           });
 
           umu-launcher = mprev.umu-launcher.overrideAttrs (old: {
@@ -487,6 +488,12 @@ in
         })
       ];
     };
+
+    # Ghidra and the JDK for REA, held where Ghidra's decompiler still works;
+    # see nixpkgs_rea_pin in flake.nix.
+    rea-toolchain = import inputs.nixpkgs_rea_pin {
+      system = final.stdenv.hostPlatform.system;
+    };
   };
 
   # When applied, the master nixpkgs set (declared in the flake inputs) will
@@ -526,30 +533,6 @@ in
             })
           ];
 
-          # nixpkgs master trails the upstream Claude Code release by a version
-          # or two, and 2.1.293 is the first to know claude-haiku-5-5. The
-          # package is manifest-driven, so swap the manifest instead of
-          # patching src. Drop this once nixpkgs reaches 2.1.293.
-          claude-code = mprev.claude-code.override {
-            manifest = {
-              version = "2.1.293";
-              platforms = {
-                "darwin-arm64" = {
-                  binary = "claude.zst";
-                  checksum = "28388647d76919972795439c4ac43654985a36b9bd18a8a541a9e7c78286ffec";
-                };
-                "linux-arm64" = {
-                  binary = "claude.zst";
-                  checksum = "031f4c6c3489065ffc4942e06b920b6fa52fb03830bb375fae6919c11537d725";
-                };
-                "linux-x64" = {
-                  binary = "claude.zst";
-                  checksum = "25786da347c30641dc6c50733d090d77cb540f105a61af7e9895b56e39fe16a5";
-                };
-              };
-            };
-          };
-
           mcp-nixos = mprev.mcp-nixos.overridePythonAttrs (old: {
             disabledTests = (old.disabledTests or []) ++ [
               # Flaky: picks a random text file from /nix/store and asserts
@@ -570,14 +553,16 @@ in
         })
       ];
     };
-  };
 
-  lqx-pin-packages = final: _prev: {
-    lqx_pin = import inputs.nixpkgs_lqx_pin {
-      system = final.stdenv.hostPlatform.system;
-      config.allowUnfree = true;
-      overlays = [ openldapOverlay ];
-    };
+    # mcp-nixos 3.x needs fastmcp-slim, which nixpkgs_master marks broken
+    # (2026-10-23: not built by Hydra, not in any cache, and evaluating it
+    # fails the whole host). Use master's when it evaluates, otherwise the
+    # channel's older mcp-nixos so one broken package cannot block a lock bump.
+    mcp-nixos-preferred =
+      let
+        latest = final.master.mcp-nixos;
+      in
+      if (builtins.tryEval latest.drvPath).success then latest else final.mcp-nixos;
   };
 
   # python-lsp-server 1.14.0 declares `jedi<0.20.0` in pyproject.toml, but
@@ -623,31 +608,27 @@ in
     };
   };
 
-  # Pull linux-firmware from kernel.org main HEAD (post-20260410) so we
-  # get the May 7, 2026 AMD firmware batch — specifically GC 12.0.1
-  # (gfx1201, our RX 9070 XT), PSP 14.0.3, SMU 14.0.3 kicker, SDMA 6.1.3,
-  # VCN 5.0.0. Old GC 12.0.1 firmware ships without pipe-reset support
-  # ("The CPFW hasn't support pipe reset yet" in dmesg when amdgpu tries
-  # to recover a hung gfx ring), forcing the kernel into a MODE1 SoC
-  # reset that wipes VRAM. The May 7 firmware bundle is the candidate
-  # upstream fix.
-  #
-  # Also keeps the original reason for overriding from stable: stable's
-  # linux-firmware fetchpatch strips binary blobs from the amdxdna NPU
-  # firmware patch, producing 0-byte files.
-  #
-  # Revert to `final.unstable.linux-firmware` (or drop the overlay
-  # entirely once nixpkgs catches up) when the next tagged release
-  # (>20260410) lands containing the May 7 amdgpu updates.
+  # Take linux-firmware from unstable rather than the stable channel: stable's
+  # Security fixes taken early from another channel, one package at a time:
+  # scripts/cve_fix.py adds an entry to cve-fixes.json when the daily CVE scan
+  # alerts on a package that nixos-unstable has fixed and taking it rebuilds
+  # little, and opens a PR (never auto-merged). Each entry has a
+  # cve-fix-<name> entry in pins/registry.json whose probe says when
+  # nixos-26.05 has caught up and the entry can go. Applied last in
+  # modules/base, so it wins over the overlays before it.
+  cve-fixes = final: _prev:
+    builtins.mapAttrs
+      (name: fix:
+        assert builtins.elem fix.from [ "unstable" "master" ];
+        final.${fix.from}.${name})
+      (builtins.fromJSON (builtins.readFile ./cve-fixes.json)).fixes;
+
+  # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
+  # producing 0-byte files. This overlay used to pin a kernel.org snapshot
+  # (20260514) for the AMD GC 12.0.1 (gfx1201, RX 9070 XT) firmware before a
+  # tagged release had it; unstable's release (20260916) has since passed it.
   linux-firmware = final: _prev: {
-    linux-firmware = final.unstable.linux-firmware.overrideAttrs (_old: {
-      version = "20260514-unstable-5b2bc2e";
-      src = final.fetchgit {
-        url = "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git";
-        rev = "5b2bc2e7d14c56e14c59a3d6e7b5b0641dc45c88";
-        hash = "sha256-96pu+G5o2X5RWkpFo7FTo4/j+1hpzm/DWG+4q0IsApU=";
-      };
-    });
+    inherit (final.unstable) linux-firmware;
   };
 
   tmux-sessionizer = final: _prev: {
@@ -718,6 +699,76 @@ in
       '';
     });
   };
+
+  # Solaar 1.1.20 has the X2 Superstrike feature (0x1B0C) but not the PRO X3
+  # Superstrike's HID++ 2.0-only dongle (046d:c54f), so it reports "No
+  # supported device found". Upstream PR pwr-Solaar/Solaar#3352 (open) adds it;
+  # drop this once a release contains it. Applied by modules/desktop only.
+  solaar-pro-x3-superstrike = _final: prev: {
+    solaar = prev.solaar.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        "${patchesDir}/solaar-pro-x3-superstrike.patch"
+      ];
+      # The patch reads a new Device property that the suite's fake devices
+      # lack (the PR changes no tests), so three report-rate tests fail:
+      # test_get_polling_rate[responses0-1ms] and [responses1-500us], and
+      # test_simple_template[test46].
+      disabledTests = (old.disabledTests or [ ]) ++ [
+        "test_get_polling_rate"
+        "test46"
+      ];
+    });
+  };
+
+  # sccache 0.15 applies SCCACHE_BASEDIRS to C/C++ only: the Rust hash key
+  # still holds the cwd and CARGO_MANIFEST_DIR, so one crate built in two
+  # worktrees never shares a cache entry. Upstream PR mozilla/sccache#2678
+  # (open, head 3845d98) strips basedirs there too; drop this once a release
+  # contains it. Applied by modules/desktop with rustBuildCache only.
+  sccache-rust-basedirs = _final: prev: {
+    sccache = prev.sccache.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        "${patchesDir}/sccache-rust-basedirs.patch"
+      ];
+    });
+  };
+
+  # nix-cachyos-kernel turns RUST off for the LTO kernels when the pahole in
+  # scope is older than 1.33 (nixpkgs has 1.32; upstream 9d100180, before
+  # that it turned DEBUG_INFO_BTF off instead, nix-cachyos-kernel#115). Keep
+  # both on for the LTO zen4 kernel: Rust .ko files need CachyOS's two
+  # dwarf_loader patches to get BTF, so the patched pahole goes first on the
+  # kernel build PATH. Our structuredExtraConfig is merged last with `//`,
+  # so it replaces upstream's mkForce'd values. Applied by modules/base with
+  # enableCachyOSKernel; drop it once upstream ships pahole >= 1.33.
+  cachyos-lto-btf = _final: prev:
+    let
+      # 1.31 (26.05) rejects the patches, which are written against 1.32, so
+      # take pahole 1.32's source from unstable and build it with this stdenv.
+      pahole = prev.pahole.overrideAttrs (old: {
+        inherit (prev.unstable.pahole) version src;
+        patches = (old.patches or [ ]) ++ [
+          "${patchesDir}/pahole/0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch"
+          "${patchesDir}/pahole/0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch"
+        ];
+      });
+    in
+    {
+      cachyosKernels = prev.cachyosKernels // {
+        linuxPackages-cachyos-latest-lto-zen4 =
+          prev.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4.extend
+            (_: kernelPrev: {
+              kernel = (kernelPrev.kernel.override {
+                structuredExtraConfig = {
+                  DEBUG_INFO_BTF = prev.lib.kernel.yes;
+                  RUST = prev.lib.kernel.yes;
+                };
+              }).overrideAttrs (old: {
+                nativeBuildInputs = [ pahole ] ++ (old.nativeBuildInputs or [ ]);
+              });
+            });
+      };
+    };
 
   snapper = final: _prev: {
     snapper = _prev.snapper.overrideAttrs (oldAttrs: {

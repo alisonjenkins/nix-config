@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   lib,
   primarySSHKey,
   # Azure DevOps only supports RSA keys (not ed25519); set per work machine, empty on personal machines
@@ -8,6 +9,10 @@
   # shipping them in this public repo. See home/home-common.nix.
   workIdentity ? false,
   workIdentitySecretsFile ? null,
+  # false on machines without the 1Password SSH agent (the Steam Frame): no
+  # IdentityAgent, and every host stanza names primarySSHKey (a private key
+  # on disk) instead of the 1Password-held id_personal.pub.
+  sshUse1Password ? true,
   pkgs,
   ...
 }: {
@@ -37,7 +42,11 @@
 
     ".ssh/config".text =
       let
-        use1password = true;
+        inherit (inputs.self.lib.homeLan) hosts;
+        use1password = sshUse1Password;
+        # With 1Password the public key selects the agent identity; without
+        # it the host's own key file is named directly.
+        personalKey = if use1password then "~/.ssh/id_personal.pub" else primarySSHKey;
         identity_sock_path =
           if pkgs.stdenv.isLinux then
             "~/.1password/agent.sock"
@@ -64,55 +73,60 @@
               # key here selects the matching agent identity, which is why
               # every per-host stanza below repeats the same line.
               IdentityFile ${primarySSHKey}''
-          else ""
+          else ''
+            Host *
+              AddKeysToAgent yes
+              IdentitiesOnly yes
+              IdentityFile ${primarySSHKey}''
           )
           }
 
-        Host 192.168.1.187
+        Host ${hosts.ali-desktop.ip}
           User root
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
           Port 2222
 
         Host ali-desktop.lan
           user ali
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.ali-desktop.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ts-desktop ali-desktop 100.127.142.30
           HostName ali-desktop.tail476348.ts.net
           User ali
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
-        Host ali-steam-deck ali-steam-deck.lan 192.168.1.67
-          HostName 192.168.1.67
+        Host ali-steam-deck ali-steam-deck.lan ${hosts.ali-steam-deck.ip}
+          HostName ${hosts.ali-steam-deck.ip}
           User ali
           IdentityFile ${primarySSHKey}
           IdentitiesOnly yes
 
-        Host download-server-1
-          HostName download-server-1.lan
+        Host download-server-1 ds1
+          HostName ${hosts.download-server-1.ip}
           IdentitiesOnly yes
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           User ali
 
         Host download-server-1.lan
-          HostName download-server-1.lan
+          HostName ${hosts.download-server-1.ip}
           User ali
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ts-ds1
           user ali
           HostName download-server-1.tail476348.ts.net
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ds1-setup
-          HostName download-server-1.lan
+          HostName ${hosts.download-server-1.ip}
           User nixos
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host gitlab.com
@@ -122,80 +136,106 @@
 
         Host home-kvm-hypervisor-1.lan home-kvm-hypervisor-1 hkh1
           user ali
-          HostName 192.168.1.66
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-kvm-hypervisor-1.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ts-hkh1
           user ali
           HostName home-kvm-hypervisor-1.tail476348.ts.net
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host hkh1-setup
           user nixos
-          HostName home-kvm-hypervisor-1.lan
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-kvm-hypervisor-1.ip}
+          IdentityFile ${personalKey}
+          IdentitiesOnly yes
+
+        Host pikvm pikvm.lan
+          User root
+          HostName ${hosts.pikvm.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host home-k8s-master-1.lan
           user ali
-          HostName home-k8s-master-1.lan
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-k8s-master-1.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
-        Host hk8m1
+        Host hk8m1 home-k8s-master-1
           user ali
-          HostName home-k8s-master-1.lan
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-k8s-master-1.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ts-hk8m1
           user ali
           HostName home-k8s-master-1.tail476348.ts.net
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host hk8m1-setup
           user nixos
-          HostName home-k8s-master-1.lan
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-k8s-master-1.ip}
+          IdentityFile ${personalKey}
+          IdentitiesOnly yes
+
+        Host home-k8s-server-1.lan home-k8s-server-1 hk8s1
+          user ali
+          HostName ${hosts.home-k8s-server-1.ip}
+          IdentityFile ${personalKey}
+          IdentitiesOnly yes
+
+        Host hk8s1-setup
+          user nixos
+          HostName ${hosts.home-k8s-server-1.ip}
+          IdentityFile ${personalKey}
+          IdentitiesOnly yes
+
+        # LUKS unlock in the initrd (modules/initrd-ssh.nix).
+        Host hk8s1-unlock
+          User root
+          HostName ${hosts.home-k8s-server-1.ip}
+          Port 2222
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host home-storage-server-1.lan
           user ali
-          HostName 192.168.1.97
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-storage-server-1.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
-        Host hss1
+        Host hss1 home-storage-server-1
           user ali
-          HostName 192.168.1.97
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-storage-server-1.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ts-hss1
           user ali
           HostName home-storage-server-1.tail476348.ts.net
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host hss1-setup
           user nixos
-          HostName 192.168.1.97
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.home-storage-server-1.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ali-work-laptop.lan
           user ali
-          HostName ali-work-laptop.lan
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.ali-work-laptop.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host ali-worklaptop-setup
           user nixos
-          HostName ali-work-laptop.lan
-          IdentityFile ~/.ssh/id_personal.pub
+          HostName ${hosts.ali-work-laptop.ip}
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host github.com
@@ -213,12 +253,12 @@
         Host pgithub.com
           Hostname github.com
           User alisonjenkins
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         Host codeberg.org
           User git
-          IdentityFile ~/.ssh/id_personal.pub
+          IdentityFile ${personalKey}
           IdentitiesOnly yes
 
         ${if azureDevopsRsaKey != "" then ''

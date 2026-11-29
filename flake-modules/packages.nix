@@ -17,6 +17,10 @@ in
 {
   perSystem = { system, ... }: {
     packages = {
+      # The home LAN address map (lib/home-lan.nix) as JSON, for Terraform
+      # and the CoreDNS zone. Plain data, so no overlays are needed.
+      home-lan-json = inputs.nixpkgs.legacyPackages.${system}.writeText "home-lan.json"
+        (builtins.toJSON self.lib.homeLan);
       positional-audio-bench = (pkgsFor system).positional-audio-bench;
       # Renovate bumps these packages' lockfiles, but cannot update the Nix
       # hash of their dependencies, so a bump can break the build while still
@@ -24,10 +28,14 @@ in
       cavemem = (pkgsFor system).cavemem;
       rea = (pkgsFor system).rea;
       sift = (pkgsFor system).sift;
+      update-policy = (pkgsFor system).update-policy;
       memory-recall = (pkgsFor system).memory-recall;
       token-tools = (pkgsFor system).token-tools;
+      rootly-cli = (pkgsFor system).rootly-cli;
       vr-foveation-bench = (pkgsFor system).vr-foveation-bench;
-      containerd-prepopulate = (pkgsFor system).callPackage (self + "/pkgs/containerd-prepopulate") { };
+      # Disabled while unused (see enablePrepopulatedContainerdStore in
+      # ami-images.nix and hetzner-images.nix); uncomment to build it again.
+      # containerd-prepopulate = (pkgsFor system).callPackage (self + "/pkgs/containerd-prepopulate") { };
     } //
       # camoufox-browser is a from-source patched-Firefox build (heavy); only
       # exposed/buildable on x86_64-linux, where CI compiles + caches it.
@@ -44,6 +52,10 @@ in
     # agent opens a binary. Runs REA's own doctor, then a real decompile, on
     # exactly the Ghidra and JDK that programs.rea ships.
     checks = lib.optionalAttrs (system == "x86_64-linux") {
+      # The package builds with doCheck, so building it runs the workspace's
+      # cargo tests; this makes `nix flake check` run them too.
+      token-tools = (pkgsFor system).token-tools;
+
       rea-ghidra =
         let
           pkgs = pkgsFor system;

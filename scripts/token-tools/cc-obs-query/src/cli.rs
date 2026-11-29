@@ -11,7 +11,7 @@ use crate::bounds::{
     render, Bounds, Format, Report, DEFAULT_LIMIT, DEFAULT_MAX_BYTES, DIGEST_MAX_BYTES,
 };
 use crate::commands::digest::{self, Opts};
-use crate::commands::top::{By, Category};
+use crate::commands::top::{By, Category, DEFAULT_MIN_REQUESTS};
 use crate::commands::{compare, run_query, unused, Ctx};
 use crate::error::Error;
 use crate::pack::Pack;
@@ -55,6 +55,17 @@ pub enum Command {
         by: By,
         #[arg(long, default_value = DEFAULT_SINCE)]
         since: String,
+        /// `--by cache-hit` only: leave out sessions with fewer API requests than this (ledger request counter)
+        #[arg(long, default_value_t = DEFAULT_MIN_REQUESTS)]
+        min_requests: u64,
+        /// `top mcp` only: list servers connected at session start that no tool call
+        /// used (same as `--by idle`)
+        #[arg(long)]
+        idle: bool,
+        /// `top skill` only: list installed skills with no activation in the window,
+        /// by listing cost (same as `--by unactivated`)
+        #[arg(long)]
+        unactivated: bool,
     },
     /// Calls, result size, share of tokens and repeat rate of one tool
     Tool {
@@ -76,6 +87,17 @@ pub enum Command {
         #[arg(long, default_value = DEFAULT_SINCE)]
         since: String,
         #[arg(long, default_value_t = 2)]
+        min_count: u64,
+        /// Analyse only the calls of this tool, e.g. `Read` to isolate rereads
+        #[arg(long)]
+        tool: Option<String>,
+    },
+    /// Rank candidates for scripts or tools that would replace repetitive Bash work
+    Automate {
+        #[arg(long, default_value = DEFAULT_SINCE)]
+        since: String,
+        /// Occurrences across all sessions needed to suggest a script or tool (floor 2)
+        #[arg(long, default_value_t = 3)]
         min_count: u64,
     },
     /// Injected tokens per prompt, matches used, failures
@@ -131,6 +153,7 @@ impl Command {
             Command::Tool { .. } => "tool",
             Command::Session { .. } => "session",
             Command::Repeats { .. } => "repeats",
+            Command::Automate { .. } => "automate",
             Command::Recall { .. } => "recall",
             Command::Health => "health",
             Command::Compare { .. } => "compare",
@@ -145,6 +168,7 @@ impl Command {
             | Command::Tool { since, .. }
             | Command::Session { since, .. }
             | Command::Repeats { since, .. }
+            | Command::Automate { since, .. }
             | Command::Recall { since }
             | Command::Digest { since, .. } => since,
             Command::Health | Command::Compare { .. } | Command::UnusedSignals { .. } => {

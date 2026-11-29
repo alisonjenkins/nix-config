@@ -1,18 +1,11 @@
 { pkgs, lib, config, inputs, ... } @ args:
 let
-  anthropicSkills = pkgs.fetchFromGitHub {
-    owner = "anthropics";
-    repo = "skills";
-    rev = "1ed29a03dc852d30fa6ef2ca53a67dc2c2c2c563";
-    hash = "sha256-9FGubcwHcGBJcKl02aJ+YsTMiwDOdgU/FHALjARG51c=";
-  };
-
   mandates = import ../shared-mandates.nix;
   inherit (mandates) gitStrategy workStyle;
 
   # Read via `args ... or` for the same reason as hasFable below.
   cheapDelegate = args.cheapDelegate or "local";
-  modelRouting = assert lib.assertOneOf "cheapDelegate" cheapDelegate [ "copilot" "local" ];
+  modelRouting = assert lib.assertOneOf "cheapDelegate" cheapDelegate [ "copilot" "gemini" "local" ];
     mandates.mkModelRouting cheapDelegate;
 
   # Fable is unavailable on the work account. A `model: fable` agent there does
@@ -27,6 +20,36 @@ let
   # contexts that may not declare the arg at all.
   hasFable = args.hasFable or true;
   topTierModel = if hasFable then "fable" else "opus";
+
+  # Work MCP server (work only): read via `args ... or` for the same reason as
+  # hasFable above. It's a remote HTTP-only MCP server, so something has to
+  # hold its bearer token. A Claude Code `http`-type entry would make Claude
+  # Code itself hold it, sitting statically in ~/.claude.json — reachable by
+  # any process running as this user. Instead `workMcpLauncher` below (a
+  # stdio `mcp-remote` bridge) fetches the PAT (and the server's URL — kept
+  # out of the Nix store the same way, since it names the internal service)
+  # at invocation time from whichever store `workMcpProvider` names, so
+  # neither value ever lives in a file Claude Code or anything else reads
+  # from disk, and never in the Nix store (world-readable, and this repo's
+  # CI pushes it to a binary cache). `workMcpProvider` is a one-line swap
+  # between stores: "onepassword" (default — the work 1Password account) or
+  # "keychain" (macOS Keychain).
+  #
+  # The onepassword provider's item/vault/field names would themselves leak
+  # the internal service's name into this public repo, so they never appear
+  # here as literal strings: `workMcpSecretsFile` names a sops-encrypted file
+  # (see home/programs/ssh/default.nix for the same pattern with work SSH
+  # keys) holding the actual `op://` refs, decrypted at activation into
+  # `~/.local/state/work-mcp/`. The launcher reads them from there at
+  # invocation time, so the refs live only in encrypted git history and the
+  # user's own disk, never in a Nix string.
+  workMcp = args.workMcp or false;
+  workMcpProvider = args.workMcpProvider or "onepassword";
+  workMcpSecretsFile = args.workMcpSecretsFile or null;
+  workMcpKeychainService = args.workMcpKeychainService or "work-mcp";
+  workMcpKeychainUrlService = args.workMcpKeychainUrlService or "work-mcp-url";
+  workMcpTokenRefPath = "${config.home.homeDirectory}/.local/state/work-mcp/token_ref";
+  workMcpUrlRefPath = "${config.home.homeDirectory}/.local/state/work-mcp/url_ref";
 
   # Consultant agents: read-only advisors the session escalates to when it hits
   # a countable trigger (third failed attempt, hard-to-reverse decision, …).
@@ -108,35 +131,6 @@ let
     exec ${claudeStatusbarPkg}/bin/cs
   '';
 
-  # token-savior stats viewers. Both read ~/.local/share/token-savior/*.json,
-  # populated by the MCP nav tools (search_codebase/get_function_source/…), not
-  # the bash-compaction hooks. Profile-independent, zero per-session token cost.
-  tsStatsDashboard = pkgs.writeShellApplication {
-    name = "token-savior-stats";
-    text = ''
-      exec ${pkgs.token-savior}/bin/token-savior-dashboard "$@"
-    '';
-  };
-
-  # Prints the get_usage_stats ASCII view (sparkline + savings table) without
-  # advertising the tool over MCP. Registers $PWD as a project root so
-  # _collect_history() reads that project's cumulative stats file.
-  tsStatsScript = pkgs.writeText "ts-stats.py" ''
-    import os
-    from token_savior import server_state as s
-    from token_savior.server_handlers import stats
-    s._slot_mgr.register_roots([os.environ.get("WORKSPACE_ROOTS", os.getcwd())])
-    for block in stats._hm_get_usage_stats({"daily": True}):
-        print(block.text)
-  '';
-  tsStatsCli = pkgs.writeShellApplication {
-    name = "ts-stats";
-    text = ''
-      exec env TOKEN_SAVIOR_PROFILE=optimized WORKSPACE_ROOTS="''${WORKSPACE_ROOTS:-$PWD}" \
-        ${pkgs.token-savior.pythonEnv}/bin/python3 ${tsStatsScript} "$@"
-    '';
-  };
-
   # Cross-platform sound for the Notification hook (fires when Claude waits
   # for user input). Bypasses the tmux/ghostty bell-propagation chain.
   notifyBell = pkgs.writeShellScript "claude-notify-bell" (
@@ -163,33 +157,10 @@ let
   '';
 
   # Merge skill directories from three sources: the curated anthropics/skills
-  # subset below, the runtime-agnostic families in home/skills/, and the
-  # skill-shipping packages (caveman, claude-statusbar, spec-kit).
-  #
-  # Curated subset of anthropics/skills rather than the whole repo: every skill's
-  # name+description loads into every agent/subagent, so the unused ones
-  # (algorithmic-art, brand-guidelines, canvas-design, theme-factory) are dropped
-  # to trim the subagent baseline.
-  anthropicSkillNames = [
-    # Document / office
-    "docx" "pdf" "pptx" "xlsx"
-    # Dev / web
-    "frontend-design" "web-artifacts-builder" "webapp-testing" "mcp-builder"
-    # Authoring / meta
-    "doc-coauthoring" "internal-comms" "skill-creator"
-    # Misc kept
-    "slack-gif-creator"
-  ];
-  # Each anthropic entry is a single skill *directory*, so it has to keep its own
-  # name: symlinkJoin merges directory contents, which would flatten every skill
-  # into the root (one winning SKILL.md, colliding scripts/ and reference/ dirs).
-  # linkFarm names each one, and the join below then merges those named dirs.
-  anthropicSkillsFarm = pkgs.linkFarm "anthropic-skills" (
-    map (n: {
-      name = n;
-      path = "${anthropicSkills}/skills/${n}";
-    }) anthropicSkillNames
-  );
+  # subset (anthropic-skills.nix, shared with the cloud-kit package), the
+  # runtime-agnostic families in home/skills/, and the skill-shipping packages
+  # (caveman, claude-statusbar, spec-kit).
+  anthropicSkillsFarm = pkgs.callPackage ./anthropic-skills.nix { };
   # Locally-authored skills live at home/skills/, not under this module: they
   # carry agentskills.io spec frontmatter only and are linked into opencode too,
   # so no single agent runtime owns them. flake.lib.skills auto-discovers that
@@ -215,6 +186,10 @@ let
     else
       fullSkills;
 
+  # modules.rootly, read by path because this module is imported where it may not be.
+  rootly = lib.attrByPath [ "modules" "rootly" ] { enable = false; skills = null; } config;
+  printing3d = lib.attrByPath [ "modules" "printing3d" ] { enable = false; skills = null; } config;
+
   # The remaining paths are *parents* of many skills, so merging contents is right.
   fullSkills = pkgs.symlinkJoin {
     name = "claude-code-skills";
@@ -224,7 +199,9 @@ let
       "${cavemanPkg}/skills"
       "${claudeStatusbarPkg}/share/claude-statusbar/skills"
       speckitInitSkill
-    ] ++ lib.optional config.programs.rea.enable "${pkgs.rea}/share/rea/skills";
+    ] ++ lib.optional config.programs.rea.enable config.programs.rea.skills
+      ++ lib.optional rootly.enable rootly.skills
+      ++ lib.optional printing3d.enable printing3d.skills;
   };
 
   lspmuxPkg = inputs.ali-neovim.packages.${pkgs.stdenv.hostPlatform.system}.lspmux;
@@ -262,9 +239,8 @@ let
   # context (the dominant subagent-baseline cost). The model reaches them lazily
   # through the gateway_* meta-tools (gateway_search_tools / gateway_invoke).
   #
-  # We do NOT route nixos / cavemem / token-savior through the gateway: nixos is
-  # used constantly in this repo, and token-savior must stay first-class so the
-  # Pre/PostToolUse hooks' mcp__.* matchers keep firing.
+  # We do NOT route nixos / cavemem through the gateway: nixos is used
+  # constantly in this repo.
   #
   # mcp-gateway's per-backend `command` is a single shlex-split string with NO
   # `args` list and NO shell — so github + obscura (which need launch-time setup:
@@ -273,6 +249,43 @@ let
   githubMcpLauncher = pkgs.writeShellScript "github-mcp-launcher" ''
     export GITHUB_PERSONAL_ACCESS_TOKEN="$(${pkgs.gh}/bin/gh auth token)"
     exec ${pkgs.master.github-mcp-server}/bin/github-mcp-server stdio
+  '';
+
+  # Fetches the work MCP PAT and server URL at invocation time from whichever
+  # store `workMcpProvider` names, then bridges this stdio MCP connection to
+  # that remote HTTP endpoint via `mcp-remote` (npx), injecting the token as
+  # a header on that one subprocess only. Swapping provider is a one-line
+  # change (`workMcpProvider`) — both branches just set `token`/`url`.
+  workMcpLauncher = pkgs.writeShellScript "work-mcp-launcher" ''
+    set -euo pipefail
+    case "${workMcpProvider}" in
+      onepassword)
+        token=$(${pkgs._1password-cli}/bin/op read "$(cat "${workMcpTokenRefPath}")")
+        url=$(${pkgs._1password-cli}/bin/op read "$(cat "${workMcpUrlRefPath}")")
+        ;;
+      keychain)
+        token=$(/usr/bin/security find-generic-password \
+          -a "$USER" -s "${workMcpKeychainService}" -w)
+        url=$(/usr/bin/security find-generic-password \
+          -a "$USER" -s "${workMcpKeychainUrlService}" -w)
+        ;;
+      *)
+        echo "workMcpLauncher: unknown workMcpProvider '${workMcpProvider}'" >&2
+        exit 1
+        ;;
+    esac
+    # Pass the token via env, not argv: an argv value is visible to any local
+    # user via `ps aux` / `/proc/<pid>/cmdline`. The single-quoted arg below
+    # is the literal string `''${WORK_MCP_TOKEN}` (bash leaves it unexpanded
+    # inside single quotes) — mcp-remote expands `''${VAR}` in header values
+    # itself, from its own env, so the token never appears as a process
+    # argument anywhere. The URL is a plain argv value (not a secret in the
+    # same sense) but is still fetched at runtime rather than hardcoded here,
+    # since the Nix store is world-readable and this repo's CI pushes it to
+    # a binary cache — the internal hostname shouldn't sit in either.
+    exec env WORK_MCP_TOKEN="$token" ${pkgs.nodejs}/bin/npx -y mcp-remote \
+      "$url" \
+      --header 'Authorization:Bearer ''${WORK_MCP_TOKEN}'
   '';
 
   obscuraMcpLauncher = pkgs.writeShellScript "obscura-mcp-launcher" ''
@@ -286,6 +299,18 @@ let
   # YAML config for the gateway. `command` strings are shlex-split (spaces =
   # arg separators), so absolute store paths + plain trailing args are fine;
   # anything needing env/setup goes through a launcher script above.
+  # REA (~170 tools) sits here when enabled so its tool names stay out of every
+  # session's context; its skill says how to load it.
+  gatewayBackends = [ "github" "k8s" "terraform" "obscura" "context7" ]
+    ++ lib.optional config.programs.rea.enable "rea";
+
+  # Pre-indented to sit under `backends:` in the YAML below.
+  reaGatewayBackend = lib.optionalString config.programs.rea.enable (lib.concatStringsSep "\n" [
+    "  rea:"
+    "    description: \"Reverse engineering: decompile and inspect binaries, packages, firmware and web apps\""
+    "    command: \"${config.programs.rea.mcpLauncher}\""
+  ]);
+
   mcpGatewayConfig = pkgs.writeText "mcp-gateway.yaml" ''
     meta_mcp:
       enabled: true
@@ -296,7 +321,7 @@ let
       # client still sees only the ~15 gateway_* meta-tools (the token win). This
       # is no worse than the old setup, where each of these ran as a direct
       # per-session MCP server anyway (just with all their tool names in context).
-      warm_start: ["github", "k8s", "terraform", "obscura", "context7"]
+      warm_start: ${builtins.toJSON gatewayBackends}
     backends:
       github:
         description: "GitHub API: issues, pull requests, code search, releases, commits"
@@ -313,6 +338,7 @@ let
       context7:
         description: "Up-to-date library / framework / SDK documentation lookup"
         command: "${pkgs.master.context7-mcp}/bin/context7-mcp"
+    ${reaGatewayBackend}
   '';
 
   # Datadog-scoped Claude: layers the pup-claude plugin (Datadog `pup` CLI + 49
@@ -343,6 +369,15 @@ let
   # so subcommands run clean. `@REAL@` is substituted with the absolute store
   # path of `.claude-real` at build time (below).
   claudeDispatcher = pkgs.writeShellScript "claude-dispatcher" ''
+    ${lib.optionalString pkgs.stdenv.isDarwin ''
+      # nixpkgs' launcher does `--set-default CLAUDE_CODE_CERT_STORE system`,
+      # which on the work Mac makes every session fail with
+      # UNABLE_TO_GET_ISSUER_CERT_LOCALLY. It only sets the variable when
+      # unset, so an empty value keeps Claude Code on its own default store.
+      # Set here rather than via home.sessionVariables: shells that inherit
+      # __HM_SESS_VARS_SOURCED (tmux panes) never re-source those.
+      export CLAUDE_CODE_CERT_STORE="''${CLAUDE_CODE_CERT_STORE-}"
+    ''}
     inject=()
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -369,14 +404,14 @@ let
   # entrypoint is preserved as bin/.claude-real.
   claudeWrapped = pkgs.symlinkJoin {
     name = "claude-code";
-    paths = [ pkgs.master.claude-code ];
+    paths = [ pkgs.claude-code ];
     postBuild = ''
       mv $out/bin/claude $out/bin/.claude-real
       install -m755 ${claudeDispatcher} $out/bin/claude
       substituteInPlace $out/bin/claude --replace '@REAL@' "$out/bin/.claude-real"
       chmod 555 $out/bin/claude
     '';
-    inherit (pkgs.master.claude-code) meta;
+    inherit (pkgs.claude-code) meta;
   };
 
   # Map friendly name → binary path from neovim flake's exports.
@@ -391,7 +426,7 @@ let
     terraform  = "${lspWrappers.tfls}/bin/tfls";
     yaml       = "${lspWrappers.yaml-language-server}/bin/yaml-language-server";
     json       = "${lspWrappers.vscode-json-language-server}/bin/vscode-json-language-server";
-    lua        = "${lspWrappers.lua-language-server}/bin/lua-language-server";
+    lua        = "${lspWrappers.emmylua-ls}/bin/emmylua-ls";
     toml       = "${lspWrappers.taplo-lsp}/bin/taplo-lsp";
     markdown   = "${lspWrappers.marksman}/bin/marksman";
     docker     = "${lspWrappers.docker-langserver}/bin/docker-langserver";
@@ -399,6 +434,22 @@ let
 in
 {
   imports = [ inputs.claude-monitor.homeManagerModules.default ];
+
+  # Decrypts the onepassword provider's `op://` refs out of sops at
+  # activation time — see workMcpSecretsFile above for why they can't be Nix
+  # strings in this public repo.
+  sops.secrets = lib.mkIf (workMcp && workMcpProvider == "onepassword") {
+    "op_token_ref" = {
+      sopsFile = workMcpSecretsFile;
+      mode = "0600";
+      path = workMcpTokenRefPath;
+    };
+    "op_url_ref" = {
+      sopsFile = workMcpSecretsFile;
+      mode = "0600";
+      path = workMcpUrlRefPath;
+    };
+  };
 
   # Live dashboard of every Claude Code session in tmux (working / needs
   # permission / your turn). The module appends its `claude-monitor hook`
@@ -421,13 +472,9 @@ in
     browsers = [ "zen" ];
   };
 
-  # token-savior stats viewers on PATH. Not the whole pkgs.token-savior — that
-  # would also drop the broken token-savior-bench, the server bin, and the
-  # stats-less `ts` onto PATH.
-  #
   # spec-kit (`specify`) serves both agents: Claude Code via the /speckit-init
   # skill above, and GitHub Copilot CLI via `specify init --integration copilot`.
-  home.packages = [ tsStatsDashboard tsStatsCli claudeDd claudeStatusbarPkg pkgs.spec-kit ];
+  home.packages = [ claudeDd claudeStatusbarPkg pkgs.spec-kit ];
 
   programs.claude-code = {
     enable = true;
@@ -454,16 +501,13 @@ in
         DISABLE_AUTOUPDATER = "1";
         DISABLE_ERROR_REPORTING = "1";
         DISABLE_BUG_COMMAND = "1";
-
-        # Token Savior bash-compaction toggles — read by its PreToolUse rewriter
-        # and PostToolUse tool-capture hooks (both default OFF without these).
-        TS_BASH_COMPACT = "1";
-        TS_BASH_REWRITE = "1";
-        # Drop _hints/_suggestion blocks from MCP tool results (~30-50 tok/call).
-        TS_NO_HINTS = "1";
+        CLAUDE_CODE_SUBAGENT_MODEL = "haiku";
       };
 
       alwaysThinkingEnabled = true;
+
+      # Tokens, capped at the model's window: pulls compaction forward on 1M-window models.
+      autoCompactWindow = 200000;
 
       # Sonnet always, including plan mode: it is the fastest model that
       # isn't Haiku, and Haiku can't run auto mode. Everything Sonnet cannot
@@ -475,8 +519,9 @@ in
       # Note this key is now nix-managed, so the activation script at the foot
       # of this file replaces it on every rebuild: a `/model` chosen mid-session
       # lasts for that session and is reset to sonnet on the next switch.
-      # `CLAUDE_CODE_SUBAGENT_MODEL` is deliberately NOT set — it overrides
-      # every subagent's model and would defeat the per-agent `model:` below.
+      # Main loop only. Sub-agents that name no model fall through to
+      # CLAUDE_CODE_SUBAGENT_MODEL (env above); per-agent `model:` still wins since
+      # Claude Code 2.1.251. Never set CLAUDE_CODE_SUBAGENT_MODEL_FORCE: it would override them.
       model = "sonnet";
 
       # Skill listing visibility. The listing budget is 1% of the model's
@@ -496,8 +541,14 @@ in
       #   documents -> docx, pdf, pptx, xlsx, doc-coauthoring, internal-comms
       #   web-ui    -> frontend-design, web-artifacts-builder, webapp-testing
       #   skill-authoring -> skill-creator
-      # Leaves without a natural parent (mcp-builder, slack-gif-creator) keep
-      # their descriptions and stay top-level.
+      #   token-efficiency -> mcp-builder
+      #   delegation -> local-llm-setup, cavecrew
+      #   review    -> security
+      #   documents -> slack-gif-creator
+      # "user-invocable-only" removes a skill from the model's listing but keeps
+      # it in the / menu: for skills only the user ever starts. Skill-doctor on
+      # 2026-10-27 showed the model had invoked none of these on either machine
+      # (ADR 0055).
       skillOverrides = {
         docx = "name-only";
         pdf = "name-only";
@@ -509,6 +560,49 @@ in
         web-artifacts-builder = "name-only";
         webapp-testing = "name-only";
         skill-creator = "name-only";
+        # Never model-invoked; routed from the families above, the name still shows.
+        mcp-builder = "name-only";
+        slack-gif-creator = "name-only";
+        local-llm-setup = "name-only";
+        security = "name-only";
+        cavecrew = "name-only";
+        # Slash commands the user types; claude-statusbar stays listed as the
+        # router for the statusbar-* commands.
+        caveman = "user-invocable-only";
+        caveman-commit = "user-invocable-only";
+        caveman-compress = "user-invocable-only";
+        caveman-help = "user-invocable-only";
+        caveman-review = "user-invocable-only";
+        caveman-stats = "user-invocable-only";
+        statusbar = "user-invocable-only";
+        statusbar-doctor = "user-invocable-only";
+        statusbar-preview = "user-invocable-only";
+        statusbar-reset = "user-invocable-only";
+        statusbar-style = "user-invocable-only";
+        statusbar-theme = "user-invocable-only";
+        speckit-init = "user-invocable-only";
+        nix-pull-build = "user-invocable-only";
+        process-todo = "user-invocable-only";
+        docs-audit = "user-invocable-only";
+        ci-audit = "user-invocable-only";
+        # Skills synced from claude.ai (~/.claude/skills/synced). The docs only
+        # offer syncClaudeAiSkills = false for the whole set; a prefixed key
+        # here is undocumented but verified on 2.1.308 to take the skill out of
+        # the listing. Together they were 3,160 tokens a turn on the desktop,
+        # the single largest item, with chrome-browser the only one the model
+        # had ever run. Four duplicate the local farm (docx, pdf, pptx, xlsx).
+        "anthropic-skills:built-in-browser" = "user-invocable-only";
+        "anthropic-skills:computer-use" = "user-invocable-only";
+        "anthropic-skills:deep-research" = "user-invocable-only";
+        "anthropic-skills:docs" = "user-invocable-only";
+        "anthropic-skills:docx" = "user-invocable-only";
+        "anthropic-skills:google-workspace" = "user-invocable-only";
+        "anthropic-skills:import-memory" = "user-invocable-only";
+        "anthropic-skills:morning" = "user-invocable-only";
+        "anthropic-skills:pdf" = "user-invocable-only";
+        "anthropic-skills:pptx" = "user-invocable-only";
+        "anthropic-skills:skill-creator" = "user-invocable-only";
+        "anthropic-skills:xlsx" = "user-invocable-only";
       };
 
       # Terminal UI renderer: "fullscreen" = flicker-free alt-screen renderer
@@ -532,7 +626,6 @@ in
           "WebSearch(*)"
           "mcp__nixos__*"
           "mcp__cavemem__*"
-          "mcp__token-savior__*"
           # MCP gateway: auto-allow only the read-only discovery meta-tools.
           # gateway_invoke is deliberately NOT allowed so that actual downstream
           # calls (incl. k8s / terraform mutations, github writes) prompt — the
@@ -552,6 +645,15 @@ in
           "Bash(nix-prefetch-url:*)"
           "Bash(nix-collect-garbage:*)"
           "Bash(just:*)"
+          # Gemini delegation. Auto mode's classifier refuses to start agy under
+          # write-shell (an agent that runs commands), so delegated build and
+          # test work never ran. agy's own allow/deny rules from
+          # home/modules/antigravity-cli are the guardrail: no push, PR writes,
+          # cluster, secrets or deploy.
+          "Bash(bash ${config.home.homeDirectory}/.claude/skills/delegation/scripts/delegate-to-gemini.sh:*)"
+          "Bash(bash ~/.claude/skills/delegation/scripts/delegate-to-gemini.sh:*)"
+          "Bash(DELEGATE_MODEL=gemini-4-argon-medium bash ~/.claude/skills/delegation/scripts/delegate-to-gemini.sh:*)"
+          "Bash(DELEGATE_MODEL=gemini-4-argon-high bash ~/.claude/skills/delegation/scripts/delegate-to-gemini.sh:*)"
           "Bash(grep:*)"
           "Bash(find:*)"
           "Bash(ls:*)"
@@ -587,23 +689,6 @@ in
       };
 
       hooks = {
-        # Token Savior bash rewriter — rewrites known commands (git status/diff/log,
-        # tsc, pytest, npm/yarn/pnpm test, cargo test, gh run watch, gh pr list,
-        # docker ps) to compact variants; everything else passes through. Gated
-        # internally by TS_BASH_REWRITE (set in settings.env above).
-        PreToolUse = [
-          {
-            matcher = "Bash";
-            hooks = [
-              {
-                type = "command";
-                command = "${pkgs.token-savior.pythonEnv}/bin/python3 ${pkgs.token-savior}/share/token-savior/hooks/bash_rewriter_hook.py";
-                timeout = 10;
-              }
-            ];
-          }
-        ];
-
         PermissionRequest = [
           {
             matcher = "Bash";
@@ -726,26 +811,7 @@ in
         ] ++ cavememHook "user-prompt-submit";
 
         # Cavemem: captures tool results for memory
-        # Token Savior: captures large tool outputs into its compaction sandbox,
-        # replacing them with expandable references (gated by TS_BASH_COMPACT).
-        PostToolUse = cavememHook "post-tool-use" ++ [
-          {
-            # Capture large built-in + MCP tool outputs. `mcp__.*` matches every
-            # MCP tool regardless of plugin namespacing (this module ships its
-            # servers as the `claude-code-home-manager` inline plugin, so live
-            # names are `mcp__plugin_claude-code-home-manager_<srv>__<tool>` —
-            # bare `mcp__token-savior__*` never matched). The hook no-ops under
-            # TS_CAPTURE_THRESHOLD_BYTES (4096), so small outputs pass through.
-            matcher = "Bash|WebFetch|Read|Grep|mcp__.*";
-            hooks = [
-              {
-                type = "command";
-                command = "${pkgs.token-savior.pythonEnv}/bin/python3 ${pkgs.token-savior}/share/token-savior/hooks/tool_capture_hook.py";
-                timeout = 10;
-              }
-            ];
-          }
-        ];
+        PostToolUse = cavememHook "post-tool-use";
 
         # Audible bell on task completion — Stop fires immediately at end of
         # turn, unlike Notification which only fires after ~60s idle.
@@ -784,6 +850,7 @@ in
     # be appended to the git-touching agents.
     agents = {
       aws-iam-debugger = ./agents/aws-iam-debugger.md;
+      haiku-worker = ./agents/haiku-worker.md;
       git-commit-generator = builtins.readFile ./agents/git-commit-generator.md + "\n" + gitStrategy;
       pr-creator = builtins.readFile ./agents/pr-creator.md + "\n" + gitStrategy;
       # Escalation ladder. modelRouting is context-only and never reaches an
@@ -813,7 +880,7 @@ in
       # NixOS/Home Manager options and package search — kept direct (first-class;
       # used constantly in this repo).
       nixos = {
-        command = "${pkgs.master.mcp-nixos}/bin/mcp-nixos";
+        command = "${pkgs.mcp-nixos-preferred}/bin/mcp-nixos";
       };
 
       # Cavemem: persistent cross-session memory (search, timeline, get_observations)
@@ -823,21 +890,11 @@ in
         command = "${cavememPkg}/bin/cavemem";
         args = [ "mcp" ];
       };
-    } // {
-      # Token Savior: structural code navigation + tool-output compaction.
-      # Named "token-savior" so the PostToolUse capture matcher's
-      # mcp__token-savior__* tool names resolve. Wrapped in bash so
-      # WORKSPACE_ROOTS picks up the session's project dir at launch (mirrors
-      # the obscura wrapper). "optimized" = 15-tool, ~1.5K-token manifest.
-      token-savior = {
-        command = "bash";
-        args = [
-          "-c"
-          ''
-            exec env WORKSPACE_ROOTS="$PWD" TOKEN_SAVIOR_CLIENT=claude-code TOKEN_SAVIOR_PROFILE=optimized \
-              ${pkgs.token-savior}/bin/token-savior
-          ''
-        ];
+    } // lib.optionalAttrs workMcp {
+      # See workMcpLauncher above: no secret lives in this store path,
+      # only logic that fetches one at invocation time.
+      workMcp = {
+        command = "${workMcpLauncher}";
       };
     };
 
@@ -896,4 +953,5 @@ in
     run install -m 0644 "$claudeSettingsNew" "$claudeSettingsTarget"
     rm -f "$claudeSettingsOld" "$claudeSettingsNew"
   '';
+
 }

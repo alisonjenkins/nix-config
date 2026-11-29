@@ -37,11 +37,12 @@ in {
       self.nixosModules.virtual-cameras
       self.nixosModules.locale
       self.nixosModules.niks3-cache-push
-      self.nixosModules.llama-cpp
+      self.nixosModules.llama-swap
       self.nixosModules.mosh
       self.nixosModules.sunshine
-      self.nixosModules.plymouth
       self.nixosModules.podman
+      self.nixosModules.wifi-regdom-from-timezone
+      self.nixosModules.tpm-resume-rebind
       self.nixosModules.ali-work-laptop-hardware
       self.nixosModules.ali-work-laptop-disko-config
 
@@ -60,7 +61,20 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux ];
+          imports = [ self.homeModules.home-linux self.homeModules.local-llm-client self.homeModules.rootly ];
+
+          modules.rootly.enable = true;
+
+          # The delegation skill's scripts bypass their own profile queue and
+          # talk to llama-swap (modules.llama-swap), which queues and swaps
+          # models itself. model is the default; small, fast and dense can be
+          # requested per call.
+          modules.localLlmClient = {
+            enable = true;
+            url = "http://127.0.0.1:8080";
+            model = "fast";
+            context = 65536;
+          };
 
           # Sync mic mute LED with PipeWire state by also toggling the ALSA
           # Capture Switch, which drives the audio-micmute LED trigger.
@@ -91,7 +105,10 @@ in {
         modules.desktop-1password.enable = true;
         modules.desktop-aws-tools.enable = true;
         modules.desktop-base.enable = true;
-        modules.desktop-greetd-regreet.enable = true;
+        modules.desktop-greetd-regreet = {
+          enable = true;
+          video.enable = true;
+        };
         modules.desktop-kde-connect.enable = true;
         modules.desktop-kubernetes.enable = true;
         modules.desktop-kwallet.enable = true;
@@ -103,7 +120,6 @@ in {
           username = "ali";
         };
         modules.hardware-touchpad.enable = true;
-        modules.plymouth.enable = true;
         modules.nohang = {
           enable = true;
           enableDesktopNotifications = true;
@@ -132,47 +148,57 @@ in {
         };
 
         services.automatic-timezoned.enable = true;
+        services.tpm-resume-rebind.enable = true;
+        modules.wifiRegdomFromTimezone.enable = true;
         modules.locale.enable = true;
         modules.mosh.enable = true;
         modules.sunshine.enable = true;
-        modules.llama-cpp = {
+        # One OpenAI endpoint on :8080 that queues requests and loads models on
+        # demand (llama-swap spawns a llama-server per model). Unified memory:
+        # ~118 GiB of GTT is usable, so the three models stay co-resident (the
+        # resident group). Replaces the always-on 27B (modules.llama-cpp) and
+        # the delegation skill's own profile manager on this host; delegation
+        # talks to it through modules.localLlmClient (home config above).
+        # Qwen3-Coder-Next 80B-A3B was dropped as the heavy slot: its only
+        # independent result was 5/10 against 7-9/10 for four other models,
+        # and the Q4_K_XL is a 46 GiB download. Larger candidates are being
+        # benchmarked on this machine before one is added.
+        modules.llama-swap = let
+          q8Cache = [ "--flash-attn" "on" "--cache-type-k" "q8_0" "--cache-type-v" "q8_0" ];
+          coding = [ "--temp" "0.6" "--top-p" "0.95" "--top-k" "20" "--min-p" "0" ];
+        in {
           enable = true;
-          package = pkgs.llama-cpp-rocm;
-          environment = {
-            HSA_OVERRIDE_GFX_VERSION = "11.5.1";
-            HCC_AMDGPU_TARGET = "gfx1151";
-            HSA_ENABLE_SDMA = "0";
-          };
-          allowedIPs = [
-            # Tailscale IPs
-            # "100.x.x.x"   # ali-desktop
-            # "100.x.x.x"   # ali-framework-laptop
-            # LAN IPs
-            # "192.168.x.x"
-          ];
-          instances = {
-            # Single smart model — Qwen3.6-27B Dense, UD-Q5_K_XL ~18.7 GiB
-            # All 27B params active every token. Supersedes Qwen3-32B (see
-            # pkgs/llama-models for why) as of 2026-09-22.
-            # Speculative decoding via Qwen3-0.6B draft is NOT wired below
-            # (this instance passes no --model-draft flag; the modules/llama-cpp
-            # module has no option for one either — that flag is only used by
-            # modules/llama-swap/darwin.nix's config, a different module)
-            # despite the aspiration in earlier comments here — and
-            # qwen3-0-6b-q8-0's tokenizer was picked to
-            # match Qwen3-32B, not confirmed compatible with Qwen3.6's
-            # tokenizer, so don't wire it without re-checking that first.
-            # Flash attention + q4_0 KV cache for speed
-            default = {
-              enable = true;
-              model = pkgs.llama-models.qwen3-6-27b-ud-q5-k-xl.modelFile;
-              port = 8080;
-              extraFlags = [
-                "--gpu-layers" "999" "--ctx-size" "131072"
-                "--flash-attn" "on"
-                "--cache-type-k" "q4_0" "--cache-type-v" "q4_0"
-                "--jinja" "--reasoning-format" "deepseek" "--reasoning" "off"
+          # Members stay loaded together; models outside a group share one
+          # swap-exclusive slot and would evict each other.
+          groups.resident = { };
+          models = {
+            # Qwen3.5-9B Q6_K, MTP speculative decoding (127 tok/s on
+            # ali-desktop): small edits and lookups.
+            small = {
+              modelFile = pkgs.llama-models.qwen3-5-9b-mtp-q6-k.modelFile;
+              contextSize = 32768;
+              extraArgs = [ "--spec-type" "draft-mtp" "--spec-draft-n-max" "2" ] ++ coding ++ q8Cache;
+              group = "resident";
+            };
+            # Qwen3.6-35B-A3B UD-Q4_K_XL (~21 GiB), the Q4 of ali-desktop's
+            # IQ3_S `fast`: new files, edits and review fixes from a spec.
+            fast = {
+              modelFile = pkgs.llama-models.qwen3-6-35b-a3b-ud-q4-k-xl.modelFile;
+              contextSize = 65536;
+              extraArgs = coding ++ q8Cache;
+              group = "resident";
+            };
+            # Qwen3.6-27B dense UD-Q5_K_XL (~18.7 GiB), the previous
+            # always-on model; the alias keeps opencode's "qwen3-32b" id working.
+            dense = {
+              modelFile = pkgs.llama-models.qwen3-6-27b-ud-q5-k-xl.modelFile;
+              contextSize = 131072;
+              extraArgs = [
+                "--flash-attn" "on" "--cache-type-k" "q4_0" "--cache-type-v" "q4_0"
+                "--reasoning-format" "deepseek" "--reasoning" "off"
               ];
+              aliases = [ "qwen3-32b" ];
+              group = "resident";
             };
           };
         };
@@ -182,6 +208,7 @@ in {
 
         modules.desktop = {
           enable = true;
+          antigravityCli.enable = false;
 
           power = {
             hibernateDelaySec = "1h";  # Hibernate after 1 hour of suspend
@@ -216,10 +243,6 @@ in {
         boot = {
           kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
 
-          # Blacklist amd_pmf to prevent TEE errors after hibernate resume
-          # The driver causes system instability with constant "TEE enact cmd failed" errors
-          blacklistedKernelModules = [ "amd_pmf" ];
-
           extraModprobeConfig = ''
             options snd-hda-intel index=1,0
           '';
@@ -228,11 +251,14 @@ in {
             "amd_iommu=off"
             "amdgpu.runpm=0"  # Disable GPU runtime power management to prevent SMU race after suspend
 
-            # Strix Halo unified memory: expose ~115GB to GPU via GTT/TTM
-            # instead of relying on BIOS UMA carve-out (keep BIOS at Auto/512MB)
-            "amdgpu.gttsize=117760"
-            "ttm.page_pool_size=25600000"
-            "ttm.pages_limit=25600000"
+            # Strix Halo unified memory: expose 109GiB to GPU via TTM instead
+            # of relying on BIOS UMA carve-out (keep BIOS at Auto/512MB).
+            # MemTotal is 125.06GiB, so this leaves the OS ~16GiB.
+            # Pages are 4KiB: 109GiB = 109 * 262144.
+            "ttm.pages_limit=28573696"
+            # Half the limit: a full-size pool keeps freed GPU pages parked
+            # instead of returning them to the OS.
+            "ttm.page_pool_size=14286848"
           ];
 
         };
@@ -270,7 +296,12 @@ in {
 
         networking = {
           hostName = "ali-work-laptop";
-          networkmanager.enable = true;
+          networkmanager = {
+            enable = true;
+            # mt76 does power-save transitions in software; reports of latency
+            # spikes and deauth loops on mt7921/mt7925. Unproven on this card.
+            wifi.powersave = false;
+          };
         };
 
         nixpkgs = {
@@ -299,9 +330,6 @@ in {
         };
 
         security.rtkit.enable = true;
-
-        # Reduce ZRAM for faster hibernation (less data to serialize)
-        zramSwap.memoryPercent = lib.mkForce 50;
 
         services = {
           pulseaudio = {

@@ -12,10 +12,11 @@ use retrieval_eval::embed::{Embedder, EmbedderSpec};
 use retrieval_eval::queries;
 use retrieval_eval::recall::{
     blocked_message, cap_context, hook_output, ids_from_hook_input, keyword_fallback,
-    prompt_from_hook_input, render_section_tiers, retry_until, select, Blocked, Hit, OnUnavailable,
+    prompt_from_hook_input, render_keyword_sections, render_section_tiers, retry_until, select,
+    Blocked, Hit, OnUnavailable,
 };
 use retrieval_eval::recall_log::{
-    append_rotating, cause_of, now_iso8601, Entry, Outcome, DEFAULT_ROTATION,
+    append_rotating, cause_of, now_iso8601, sample_pressure, Entry, Outcome, DEFAULT_ROTATION,
 };
 use retrieval_eval::telemetry::{spawn_ship, Targets};
 use retrieval_eval::vector_cache::VectorCache;
@@ -162,7 +163,7 @@ fn semantic_scores(
     query: &str,
     timeout: Duration,
 ) -> Result<Vec<(String, f64)>> {
-    let mut embedder = Embedder::with_timeout(cli.embedder.clone(), timeout);
+    let mut embedder = Embedder::with_budget(cli.embedder.clone(), timeout);
     let identity = embedder
         .cache_identity()
         .context("ask the server for its model")?;
@@ -219,6 +220,7 @@ fn recall(
                 prompt_id: None,
                 outcome: Outcome::Empty,
                 cause: None,
+                pressure: sample_pressure(),
             },
         });
     }
@@ -246,7 +248,8 @@ fn recall(
                         "skills",
                         &now_iso8601(),
                         cause_of(&format!("{error:#}")),
-                    ),
+                    )
+                    .with_pressure(),
                 });
             }
             OnUnavailable::Keyword => {
@@ -268,14 +271,18 @@ fn recall(
             })
         })
         .collect();
-    // Keyword scores are not cosines, so every keyword match is shown in full.
     let full_score = if fallback {
-        f64::NEG_INFINITY
+        f64::INFINITY
     } else {
         selection.full_score
     };
+    let sections = if fallback {
+        render_keyword_sections(&cli.skills_root, &hits)
+    } else {
+        render_section_tiers(&cli.skills_root, &hits, selection.section_chars, full_score)
+    };
     let context = cap_context(
-        render_section_tiers(&cli.skills_root, &hits, selection.section_chars, full_score),
+        sections,
         selection.max_tokens.saturating_mul(BYTES_PER_TOKEN),
     );
     let entry = Entry {
@@ -293,6 +300,7 @@ fn recall(
         prompt_id: None,
         outcome: Outcome::of_matches(hits.len()),
         cause: None,
+        pressure: sample_pressure(),
     };
     Ok(Recalled { context, entry })
 }
@@ -392,7 +400,8 @@ fn run(cli: &Cli) -> Result<()> {
                 Ok(recalled) => recalled,
                 Err(error) => {
                     let mut failure =
-                        Entry::failure("skills", &now_iso8601(), cause_of(&format!("{error:#}")));
+                        Entry::failure("skills", &now_iso8601(), cause_of(&format!("{error:#}")))
+                            .with_pressure();
                     failure.duration_ms = Some(started.elapsed().as_secs_f64() * 1000.0);
                     failure.session_id = session_id.clone();
                     failure.prompt_id = prompt_id.clone();

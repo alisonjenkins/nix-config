@@ -36,6 +36,9 @@ something is wrong.
 | [0016](0016-performance-power-profile-during-vr.md) | Hold the performance power profile for a VR session's lifetime, event-driven | Accepted, causation unconfirmed |
 | [0025](0025-steam-link-vr-stream-lifecycle.md) | Start a Steam Link VR stream on desktop capture, end it when SteamVR exits | Accepted, pending live test |
 | [0028](0028-draw-cursor-into-vr-stream-capture.md) | Draw the cursor into the capture during a Steam Link VR stream | Accepted, pending live test |
+| [0053](0053-tag-game-audio-streams-for-obs.md) | Tag game audio streams for OBS instead of routing them through a sink | Accepted, pending live test |
+| [0054](0054-link-desktop-streams-to-an-obs-sink-by-title.md) | Link desktop streams to an OBS sink by title, not by app | Accepted, pending live test in OBS |
+| [0067](0067-steam-frame-vr-stream-size-restart-and-idle.md) | Size VR streams for a headset's virtual screen, resume them after a restart, hold off idle while streaming | Accepted, pending live test |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)
@@ -63,6 +66,12 @@ current tuning and how to triage a GPU hang.
 | [0023](0023-gpu-undervolt-margin.md) | Undervolt the RX 9070 XT to -40mV, not to the edge | Accepted, pending soak |
 | [0024](0024-amdgpu-kernel-parameters.md) | Override amdgpu kernel parameters only with a measured reason | Accepted |
 
+## ali-desktop camera
+
+| # | Decision | Status |
+|---|---|---|
+| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Accepted |
+
 ## Hetzner cluster
 
 Start with [`docs/hetzner-inplace-patching-design.md`](../hetzner-inplace-patching-design.md)
@@ -71,15 +80,43 @@ for the live-maintenance runbook.
 
 | # | Decision | Status |
 |---|---|---|
-| [0021](0021-patch-hetzner-master-in-place.md) | Patch the Hetzner master in place, and keep calls on a separate edge node | Proposed |
+| [0021](0021-patch-hetzner-master-in-place.md) | Patch the Hetzner master in place, and keep calls on a separate edge node | Proposed, superseded in part by 0060 |
 | [0022](0022-encrypt-hetzner-volumes.md) | Encrypt every Hetzner data volume, behind a restore-tested backup | Proposed |
 | [0026](0026-hetzner-worker-node-networking.md) | Keep Hetzner worker nodes usable: dial kubelets by name, heal a stuck Cilium host datapath | Accepted |
+| [0060](0060-upgrade-the-hetzner-master-in-place-with-systemd-boot.md) | Upgrade the Hetzner master in place with systemd-boot, and defer the edge node | Accepted |
+
+## Homelab
+
+| # | Decision | Status |
+|---|---|---|
+| [0063](0063-unlock-homelab-luks-over-initrd-ssh-with-static-addresses.md) | Unlock homelab LUKS over initrd SSH, with static addresses and an on-host key | Accepted, pending live test |
 
 ## CI
 
 | # | Decision | Status |
 |---|---|---|
-| [0029](0029-parallel-pr-check.md) | Run the PR check's sections in parallel, one eval per output set | Accepted |
+| [0044](0044-parallel-pr-check.md) | Run the PR check's sections in parallel, one eval per output set | Accepted |
+| [0051](0051-register-time-box-and-probe-every-pin.md) | Register, time-box and probe every pin | Accepted |
+
+## Build environment
+
+| # | Decision | Status |
+|---|---|---|
+| [0043](0043-rust-build-cache.md) | Share Rust compilation through sccache and sweep stale target directories | Accepted |
+
+## Memory tuning
+
+| # | Decision | Status |
+|---|---|---|
+| [0056](0056-tune-vm-sysctls-for-zram-in-base.md) | Tune swap sysctls for zram in base, per host where disk swap exists | Accepted |
+
+## Kernel options
+
+| # | Decision | Status |
+|---|---|---|
+| [0057](0057-manage-kernel-options-through-kernel-tuning-profiles.md) | Manage kernel options through composable `modules.kernelTuning` profiles | Accepted |
+| [0058](0058-set-swap-and-zswap-policy-by-swap-device.md) | Set swappiness and zswap by swap device type | Accepted |
+| [0059](0059-tune-network-sysctls-by-machine-type.md) | Tune network sysctls by machine type, from sourced claims only | Proposed |
 
 ## VR foveated rendering
 
@@ -104,6 +141,21 @@ works, how to enable it, and the benchmark results.
 | [0033](0033-route-more-work-to-cheap-delegates.md) | Route more work to cheap delegates; Haiku 5.5 first on Copilot | Accepted |
 | [0038](0038-shorten-the-skill-listing-at-install-and-cap-injected-tokens.md) | Shorten the skill listing at install, and cap injected tokens | Proposed; built, off by default |
 | [0039](0039-do-not-add-more-retrieval-machinery-to-the-memory-hook.md) | Do not add more retrieval machinery to the memory hook | Accepted; research closed |
+| [0055](0055-hide-user-typed-and-unused-skills-from-the-listing.md) | Hide user-typed and unused skills from the model's listing | Accepted |
+
+## Skills
+
+Decisions about the skills collection under `home/skills/` as a whole.
+Per-skill decisions live in [`docs/skills/`](../skills/README.md). A skill
+cites a record here as "(decision NNNN)"; read it before changing the
+rule. ADRs about the skill machinery (listing, retrieval, delegation) are
+under Claude Code context.
+
+| # | Decision | Status |
+|---|---|---|
+| [0064](0064-keep-skill-adrs-at-two-levels.md) | Keep skill ADRs at two levels, outside the skill files | Accepted |
+| [0065](0065-skill-behaviour-evals-with-claude-plugin-eval.md) | Skill behaviour evals with `claude plugin eval`, one plugin per skill | Accepted, live baseline pending |
+| [0066](0066-incremental-mutation-testing-for-skill-scripts.md) | Incremental mutation testing for skill scripts, keyed on script and test hashes | Accepted |
 
 ## Token efficiency and observability
 
@@ -113,7 +165,11 @@ Design: [`specs/007-local-observability-stack/`](../../specs/007-local-observabi
 |---|---|---|
 | [0034](0034-observability-pod-via-podman-kube-play.md) | Run the observability stack as one pod with `podman kube play` | Accepted, pending the macOS spike |
 | [0035](0035-disk-budget-reported-not-enforced.md) | Report the observability stack's disk budget instead of enforcing it | Accepted |
-| [0037](0037-two-tier-unattended-token-review.md) | Review token use weekly in two tiers, unattended | Accepted, not yet built (T056, T059) |
+| [0037](0037-two-tier-unattended-token-review.md) | Review token use weekly in two tiers, unattended | Accepted; built, first real review pending (T061) |
+| [0046](0046-trace-delegated-agy-calls-from-the-wrapper.md) | Trace delegated agy calls from the wrapper, as children of Claude's tool span | Accepted |
+| [0047](0047-load-shared-skills-in-agy-through-a-declared-skills-json.md) | Load the shared skills in agy through a declared skills.json | Accepted |
+| [0048](0048-route-agy-work-to-flash-through-a-pinned-subagent.md) | Route agy's work to Flash through a pinned subagent, and enforce it with an orchestrator | Accepted |
+| [0052](0052-readiness-counts-from-the-first-probe.md) | Treat a store's first readiness answer as a probe artefact, not an outage | Accepted |
 
 ## AI control centre
 
@@ -124,6 +180,13 @@ Design: [`specs/008-ai-control-centre/`](../../specs/008-ai-control-centre/).
 | [0040](0040-control-centre-store-liveness-event-feed.md) | Keep control-centre state in SQLite, judge liveness by process identity, and drive it from events | Proposed |
 | [0041](0041-control-centre-code-home-cortexiphan-coupling.md) | Build the control centre in claude-monitor and couple loosely to cortexiphan | Proposed |
 | [0042](0042-run-the-control-centre-web-view-as-a-user-service-everywhere.md) | Run the control-centre web view as a user service on every machine | Proposed |
+| [0045](0045-keep-an-extra-fast-keyslot-on-the-home-luks-volumes.md) | Keep an extra fast keyslot on the home LUKS volumes | Accepted |
+
+## Project management
+
+| # | Decision | Status |
+|---|---|---|
+| [0049](0049-select-the-pm-backend-on-every-call.md) | Select the pm backend on every call | Accepted |
 
 ## Template
 

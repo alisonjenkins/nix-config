@@ -10,8 +10,11 @@ retire:
   - claude_code.tool_result.duration_ms
   - claude_code.api_request
   - claude_code.api_error
-  - claude_code.cost.usage
+  - claude_code.hook_execution.additional_context_chars
   - cc_obs_ledger.session
+  # Emitted by the ledger, but no question reads them yet (README "Not yet answerable").
+  - cc_obs_ledger_cache_creation_tokens
+  - cc_obs_ledger_seconds_since_prev_request
 questions:
   - id: tool-result-size
     title: Which tools return the most tokens per use?
@@ -21,44 +24,70 @@ questions:
     threshold: { min_share: 0.03, min_calls: 20 }
   - id: repeat-calls
     title: Which tool calls are repeated or near-identical within a session?
-    signals: [cc_obs_ledger.tool_call]
+    signals: [cc_obs_ledger.tool_call, cc_obs_ledger_subagent_transcript_missing_total]
     query: { command: "cc-obs-query repeats" }
     decision_kind: build-tool | configure | dismiss
     threshold: { min_calls: 5 }
+  - id: script-candidates
+    # Row value is est_usd x saveable_share in USD; see README "script-candidates". Bash call
+    # identity needs the ledger's command_shape attribute; without it the command falls back
+    # to input_prefix_hash groups and says so in a gap note.
+    title: Which repeated Bash commands or sequences would a script or tool replace?
+    signals: [cc_obs_ledger.tool_call, cc_obs_ledger_subagent_transcript_missing_total]
+    query: { command: "cc-obs-query automate" }
+    decision_kind: build-tool | dismiss
+    threshold: { min_calls: 3, min_value: 0.01 }
   - id: skills-loaded-unused
+    # Until the ledger emits cc_obs_ledger_skill_listed_tokens the digest reports this question
+    # as unavailable.
     title: Which skills cost tokens without being activated?
-    signals: [claude_code.skill_activated, claude_code.token.usage]
-    query: { command: "cc-obs-query top skill --by tokens" }
+    signals: [claude_code.skill_activated, claude_code.token.usage, cc_obs_ledger_skill_listed_tokens]
+    query: { command: "cc-obs-query top skill --unactivated" }
     decision_kind: configure | dismiss
     threshold: { min_share: 0.02 }
   - id: mcp-idle-servers
-    title: Which MCP servers account for the most tokens? (idle servers cannot be listed; no connected-server signal)
-    signals: [claude_code.token.usage, cc_obs_ledger_fixed_context_tokens]
+    # `top mcp` groups ledger tool_call logs by the mcp__<server>__ tool-name prefix (claude-code
+    # tool_result logs name every MCP call `mcp_tool`). Switch the query
+    # to `top mcp --idle` and the title to "connected but never called" once the ledger emits
+    # cc_obs_ledger_mcp_server_connected (README "Not yet answerable").
+    title: Which MCP servers return the most tokens in tool results?
+    signals: [claude_code.tool_result.tool_result_size_bytes, cc_obs_ledger_mcp_server_connected, cc_obs_ledger_subagent_transcript_missing_total]
     query: { command: "cc-obs-query top mcp --by tokens" }
     decision_kind: configure | dismiss
     threshold: { min_share: 0.02 }
   - id: fixed-context-share
+    # `--by share` divides the average fixed context by the average request context; the
+    # `total` row is the overall share, the other rows are its components.
     title: How much of each request is fixed context?
     signals: [cc_obs_ledger_fixed_context_tokens, cc_obs_ledger_context_tokens]
-    query: { command: "cc-obs-query top fixed --by tokens" }
+    query: { command: "cc-obs-query top fixed --by share" }
     decision_kind: configure | dismiss
-    threshold: { min_share: 0.05 }
+    threshold: { min_value: 0.05 }
+  - id: reread-same-file
+    title: Which sessions read the same file input three or more times?
+    signals: [cc_obs_ledger.tool_call, cc_obs_ledger_subagent_transcript_missing_total]
+    query: { command: "cc-obs-query repeats --tool Read" }
+    decision_kind: build-tool | configure | dismiss
+    threshold: { min_calls: 3 }
   - id: cache-hit-low-sessions
     title: Which sessions have a low prompt-cache hit ratio?
-    signals: [cc_obs_ledger_cache_hit_ratio, claude_code.token.usage]
+    signals: [cc_obs_ledger_cache_hit_ratio, claude_code.token.usage, cc_obs_ledger_subagent_transcript_missing_total]
     query: { command: "cc-obs-query top session --by cache-hit" }
     decision_kind: configure | dismiss
   - id: subagent-overhead
-    title: What do sub-agents cost relative to their value?
+    title: Which sub-agent types use the most tokens?
     signals: [claude_code.subagent_completed.total_tokens, claude_code.token.usage]
     query: { command: "cc-obs-query top subagent --by tokens" }
     decision_kind: configure | dismiss
     threshold: { min_share: 0.03 }
   - id: memory-injected-ignored
-    title: Which memory services get the fewest recall matches used per request?
-    signals: [recall_tokens_injected_total, recall_hits_total, recall_requests_total, claude_code.hook_execution.additional_context_chars]
+    # The ledger counts a hit once per request that has a match, so the ratio is requests with
+    # a match, not matches the model used.
+    title: Which recall services return a match on the fewest requests?
+    signals: [recall_hits_total, recall_requests_total]
     query: { command: "cc-obs-query top memory --by hit-rate" }
     decision_kind: build-tool | configure | dismiss
+    threshold: { max_value: 0.5 }
   - id: compaction-frequency
     title: Which sessions grow large enough to compact, and how often?
     signals: [claude_code.compaction.pre_tokens, claude_code.compaction.post_tokens, cc_obs_ledger_context_tokens]
@@ -69,3 +98,39 @@ questions:
     signals: [recall_requests_total, recall_latency_seconds]
     query: { command: "cc-obs-query recall" }
     decision_kind: build-tool | configure | dismiss
+  - id: agent-run-length
+    title: Which sessions and sub-agents made the most API requests?
+    signals: [cc_obs_ledger_requests_total, cc_obs_ledger_subagent_transcript_missing_total]
+    query: { command: "cc-obs-query top session --by requests" }
+    decision_kind: build-tool | configure | dismiss
+    threshold: { min_value: 100 }
+  - id: agent-context-growth
+    title: Which sessions and sub-agents grew their context the most between the first and the largest turn?
+    signals: [cc_obs_ledger_context_tokens, cc_obs_ledger_subagent_transcript_missing_total]
+    query: { command: "cc-obs-query top session --by context-growth" }
+    decision_kind: build-tool | configure | dismiss
+    threshold: { min_value: 200000 }
+  - id: costly-sessions
+    title: Which sessions cost the most?
+    signals: [claude_code.cost.usage]
+    query: { command: "cc-obs-query top session --by cost" }
+    decision_kind: configure | dismiss
+    threshold: { min_share: 0.05 }
+  - id: model-spend
+    title: Which models account for the most spend?
+    signals: [claude_code.cost.usage]
+    query: { command: "cc-obs-query top model --by cost" }
+    decision_kind: configure | dismiss
+    threshold: { min_share: 0.05 }
+  - id: delegation-tier-fit
+    title: Which sub-agent types spend the most, and on which model?
+    signals: [claude_code.cost.usage]
+    query: { command: "cc-obs-query top subagent --by cost" }
+    decision_kind: configure | dismiss
+    threshold: { min_share: 0.03 }
+  - id: memory-injection-cost
+    title: Which memory services inject the most tokens?
+    signals: [recall_tokens_injected_total]
+    query: { command: "cc-obs-query top memory --by tokens" }
+    decision_kind: build-tool | configure | dismiss
+    threshold: { min_share: 0.05 }

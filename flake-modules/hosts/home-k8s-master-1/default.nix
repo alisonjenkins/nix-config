@@ -15,6 +15,9 @@ in {
       # Custom modules via flake outputs
       self.nixosModules.locale
       self.nixosModules.base
+      self.nixosModules.home-lan-hosts
+      self.nixosModules.k8s-dns-vip
+      self.nixosModules.netboot-server
       self.nixosModules.nohang
       self.nixosModules.home-k8s-master-1-hardware
       self.nixosModules.home-k8s-master-1-disko-config
@@ -34,9 +37,24 @@ in {
           enable = true;
           extraProtectedProcesses = [ "k3s" "containerd" ];
         };
+        modules.homeLanHosts.enable = true;
+        # PXE server for the RAM-only garage nodes (proxyDHCP beside the UDM).
+        # Stays stopped until /var/lib/garage-netboot/k3s-token exists; see
+        # modules/netboot-server.
+        modules.netbootServer = {
+          enable = true;
+          nodeSystem = self.nixosConfigurations.garage-node-x86_64;
+        };
+        modules.k8sDnsVip = {
+          enable = true;
+          interface = "enp1s0";
+          priority = 100;
+        };
         modules.base = {
           enable = true;
         };
+        # Server profile; see ADR 0057.
+        modules.kernelTuning.profiles = [ "hardened-server" ];
         modules.locale.enable = true;
 
         # AMD GPU passed through from home-kvm-hypervisor-1 for VAAPI transcode.
@@ -122,7 +140,7 @@ in {
             package = pkgs.unstable.k3s_1_34;
             tokenFile = "/run/secrets/k8s-token";
 
-            extraFlags = toString [
+            extraFlags = toString ([
               "--cluster-cidr=10.42.0.0/16"
               "--cluster-init"
               "--disable-network-policy"
@@ -136,6 +154,15 @@ in {
               "--service-cidr=10.43.0.0/16"
               "--tls-san=home-k8s-master-1.tail476348.ts.net"
               "--tls-san=100.87.232.102"
+              # Agents join by this name (resolved from /etc/hosts). k3s
+              # already adds the bare hostname and the node IP.
+              "--tls-san=${outputs.lib.homeLan.hosts.home-k8s-master-1.fqdn}"
+            ] ++ map (ip: "--tls-san=${ip}") (lib.unique [
+              # Both the current and the planned address, so the cert is
+              # valid at either one while master-1 moves between them.
+              outputs.lib.homeLan.hosts.home-k8s-master-1.ip
+              outputs.lib.homeLan.hosts.home-k8s-master-1.plannedIp
+            ]) ++ [
               "--write-kubeconfig-mode \"0400\""
               # etcd fdatasync stalls (~1s+) make lease renewals miss the
               # default 10s deadline; k3s exits on a lost embedded-controller
@@ -152,7 +179,7 @@ in {
               "--kube-apiserver-arg=feature-gates=ImageVolume=true"
               "--kubelet-arg=feature-gates=ImageVolume=true"
               # "--disable-kube-proxy"
-            ];
+            ]);
 
             manifests =
               {
@@ -211,24 +238,31 @@ in {
             auto-optimise-store = lib.mkForce true;
 
             # This node also runs the k3s control plane (apiserver + etcd),
-            # jellyfin, and pharos itself. vcpu bumped 16 -> 44; measured
-            # steady-state cost of everything that ISN'T a nix build
-            # (k3s-server + containerd + cilium-agent + pharos + prometheus +
-            # promtail) is well under 2 cores in practice, so the old 50%
-            # reservation was far more conservative than the control plane
-            # actually needs -- but it still needs real burst room (jellyfin
-            # transcode spikes, etcd write bursts), so keep an absolute
-            # reserve rather than scaling the old ratio.
+            # jellyfin, and pharos itself, on 44 vCPU / ~149 GiB.
             #
-            # Optimising for per-item queue latency over raw concurrency: a
-            # PR's build finishing fast matters more than many PRs limping
-            # along in parallel, and Renovate automerge now means several
-            # PRs can land back-to-back. 2 concurrent builds x 16 cores each
-            # = 32 core budget, leaving 12 cores (~27%) for everything else.
-            # Was 2 x 4 = 8 under the old 16-vCPU ceiling.
-            max-jobs = 2;
-            cores = 16;
+            # NOTE: CI builds do not use these two values. The runner's nix
+            # client always sends its own max-jobs/cores to this daemon, so
+            # CI parallelism is set in .github/actions/setup-host-nix. These
+            # apply to local and deploy-rs builds; kept equal to the CI
+            # values so there is one number to reason about.
+            max-jobs = 6;
+            cores = 8;
           };
+        };
+
+        # Memory guard for builds. GHA runner pods build through this host
+        # daemon, outside their own cgroup, so the pod memory limit does not
+        # bound them. Every build process is a child of nix-daemon.service,
+        # so capping that unit keeps a burst of parallel Rust links from
+        # starving k3s/etcd: above MemoryHigh the kernel
+        # reclaims and throttles builds, at MemoryMax the OOM killer picks a
+        # build, not the control plane. Non-build workloads use ~45 GiB, so
+        # 96 GiB leaves headroom. CPUWeight lets k3s win when the node is
+        # saturated without capping builds when it is idle.
+        systemd.services.nix-daemon.serviceConfig = {
+          MemoryHigh = "80G";
+          MemoryMax = "96G";
+          CPUWeight = 50;
         };
 
         sops = {

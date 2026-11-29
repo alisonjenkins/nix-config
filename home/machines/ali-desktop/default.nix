@@ -1,6 +1,9 @@
 { config, lib, pkgs, inputs, ... }: {
   imports = [
+    ./audio-mode
     ./easyeffects
+    ./pipewire-camera-bridges
+    ../../programs/linux-only/obs-desktop-audio
     ../../programs/linux-only/steam-command-runner
     ../../programs/linux-only/sunshine-wrappers
     ../../programs/linux-only/steam-stream-mode
@@ -9,6 +12,46 @@
     # ./location-detection
     # ./audio-context
   ];
+
+  custom.noctalia.settings = {
+    # The 5120x1440 DP-2 monitor has no backlight; it dims over DDC/CI.
+    brightness.enable_ddcutil = true;
+
+    # Login box placed in the Settings menu for DP-2.
+    lockscreen_widgets = {
+      enabled = false;
+      schema_version = 2;
+      widget_order = [ "lockscreen-login-box@DP-2" ];
+      grid = {
+        cell_size = 16;
+        major_interval = 4;
+        visible = true;
+      };
+      widget."lockscreen-login-box@DP-2" = {
+        type = "login_box";
+        output = "DP-2";
+        box_height = 196.0;
+        box_width = 810.0;
+        cx = 2560.0;
+        cy = 1317.0;
+        placement_height = 1440.0;
+        placement_width = 5120.0;
+        rotation = 0.0;
+        settings = {
+          center_password_text = false;
+          layout = "regular";
+          show_caps_lock = true;
+          show_keyboard_layout = true;
+          show_login_button = true;
+          show_media = true;
+          show_password_reveal = true;
+          show_session_buttons = true;
+          show_unlock_hint = true;
+          show_weather = true;
+        };
+      };
+    };
+  };
 
   modules.vr.enableOpenSourceVR = true;
   modules.vr.steamvrSettings = {
@@ -41,6 +84,8 @@
   # (measured 2026-09-25, VRAM total / shared memory / generation):
   #   small,   32k q8_0: 8.5 GiB / 287 MiB / 71 tok/s (Qwen3.5-9B; Qwen3-8B
   #            before it took 9.8 GiB / 544 MiB / 81 tok/s)
+  #   small with MTP (draft length 2), 32k q8_0, measured 2026-10-18: 7.9 GiB
+  #            of its own (10.6 GiB total on a desktop idling at 2.7 GiB) / 127 tok/s
   #   quality,  8k f16: 15.9 GiB / 499 MiB / 34 tok/s; 16k q8_0: 16.0 GiB / 516 MiB / 34 tok/s
   #   quality, 24k q8_0 fits with 54 MiB spare; 32k spills to system RAM
   #   (shared 1.2 GiB) and drops to 23 tok/s.
@@ -59,22 +104,30 @@
   # else on the GPU.
   modules.delegateToLocal.profiles = let
     q8Cache = [ "--flash-attn" "on" "--cache-type-k" "q8_0" "--cache-type-v" "q8_0" ];
+    # The Qwen3.5 and 3.6 cards' coding and agent settings (vendor-reported);
+    # llama-server's defaults are temp 0.8, top-k 40, min-p 0.05. The 3.8 card
+    # asks for temp 1.0 instead, so `quality` builds its own.
+    sampling = temp: [ "--temp" temp "--top-p" "0.95" "--top-k" "20" "--min-p" "0" ];
+    codingSampling = sampling "0.6";
   in {
     fast = {
       model = pkgs.llama-models.qwen3-6-35b-a3b-ud-iq3-s.modelFile;
-      launchArgs = [ "--gpu-layers" "999" "--ctx-size" "32768" "--jinja" ] ++ q8Cache;
+      launchArgs = [ "--gpu-layers" "999" "--ctx-size" "32768" "--jinja" ] ++ codingSampling ++ q8Cache;
       vramMiB = 13900;
       description = "Qwen3.6-35B-A3B UD-IQ3_S (MoE), ~12.7 GiB, 127 tok/s: new files, edits and review fixes from a spec";
     };
     small = {
-      model = pkgs.llama-models.qwen3-5-9b-q6-k.modelFile;
-      launchArgs = [ "--gpu-layers" "999" "--ctx-size" "32768" "--jinja" ] ++ q8Cache;
-      vramMiB = 7600;
-      description = "Qwen3.5-9B Q6_K, ~6.9 GiB, 71 tok/s: small edits and lookups; fits beside a game";
+      model = pkgs.llama-models.qwen3-5-9b-mtp-q6-k.modelFile;
+      # Draft length 2 to 4 all gave 125 to 130 tok/s and 5 gave 114; 2 had
+      # the highest acceptance (83%) and the least wasted draft work.
+      launchArgs = [ "--gpu-layers" "999" "--ctx-size" "32768" "--jinja" "--spec-type" "draft-mtp" "--spec-draft-n-max" "2" ] ++ codingSampling ++ q8Cache;
+      # Measured 2026-10-18: 10,818 MiB loaded after a request less 2,775 idle.
+      vramMiB = 8100;
+      description = "Qwen3.5-9B Q6_K with MTP speculative decoding, ~7.2 GiB, 127 tok/s: small edits and lookups; fits beside a game";
     };
     quality = {
       model = pkgs.llama-models.qwen3-8-27b-ud-q3-k-xl.modelFile;
-      launchArgs = [ "--gpu-layers" "999" "--ctx-size" "16384" "--jinja" ] ++ q8Cache;
+      launchArgs = [ "--gpu-layers" "999" "--ctx-size" "16384" "--jinja" ] ++ sampling "1.0" ++ q8Cache;
       # Measured 2026-10-08 on build 11429: 12.71 GiB loaded less the idle
       # desktop, plus ~22 MiB after a request, rounded up. The Qwen3.6-27B
       # this replaced needed 15,000 and was refused on an ordinary desktop.
@@ -102,6 +155,14 @@
       "/media/steam-games-1/SteamLibrary"
     ];
   };
+  # Lands unstuff PRs labelled queue:ready through one batched CI run
+  # (decision git/0004). The checkout below is used only by the train.
+  modules.mergeTrain.repos.unstuff = {
+    repo = "alisonjenkins/unstuff";
+    worktree = "${config.home.homeDirectory}/git/merge-trains/unstuff";
+    sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
+  };
+
   modules.helldivers2Mods = {
     enable = true;
     # Helldivers 2 lives in the same secondary library as Beat Saber (see
@@ -168,6 +229,56 @@
         settings.server = "rtmp://stream.redwood-guild.com:1935/app";
       };
     };
+
+    # device_id is the raw node published by the obsbot-raw-camera service;
+    # OBS's PipeWire camera source cannot use the camera's MJPEG.
+    # "Webcam source BG" is the same camera with the Background Removal filter.
+    sceneCollections.Untitled.sources = let
+      webcam = {
+        id = "pipewire-camera-source";
+        settings.device_id = config.custom.obsbotRawCamera.nodeName;
+      };
+    in {
+      "Webcam source" = webcam;
+      "Webcam source BG" = webcam;
+    };
+
+    # The default "Desktop Audio" slot records the whole default sink; capture
+    # only streams that steamCommandRunner.innerEnv tags as obs-game.
+    sceneCollections.Untitled.audioSlots.DesktopAudioDevice1 = {
+      name = "Game Audio";
+      id = "pipewire-audio-capture-application";
+      settings.TargetName = "obs-game";
+    };
+
+    # Whole-desktop recording without voice chat. The audio is the sink
+    # custom.obsDesktopAudio fills, which is where the exclusions live.
+    sceneCollections.Untitled.scenes.Desktop = [
+      {
+        name = "Desktop screen";
+        id = "pipewire-screen-capture-source";
+      }
+      {
+        name = "Desktop audio";
+        id = "pulse_output_capture";
+        audio = true;
+        settings.device_id = "${config.custom.obsDesktopAudio.sink}.monitor";
+      }
+    ];
+  };
+
+  # Rules match properties read off live streams with pw-dump. Game Audio is
+  # a global OBS slot that records in every scene, so the game is excluded
+  # here or it would be mixed in twice. A browser tab shares its process's
+  # binary and app name, so Element Call is matched on the tab title instead.
+  custom.obsDesktopAudio = {
+    enable = true;
+    exclude = [
+      { "application.process.binary" = "Discord"; }
+      { "application.name" = "^ringrtc$"; }
+      { "node.name" = "^obs-game$"; }
+      { "media.name" = "^Element Call"; }
+    ];
   };
 
   # obs-gamecapture LD_PRELOADs obs-vkcapture's Vulkan/GL hook so OBS's Game
@@ -178,8 +289,14 @@
     preCommand = "obs-gamecapture gamemoderun";
     defaultProton = "DW-Proton Latest";
     shimDebug = true;
-    innerEnv.MANGOHUD = "1";
-    gamescopeArgs = "-w 2540 -h 1440 -W 2540 -H 1440 -b --rt --hdr-enabled --hdr-debug-force-support --force-grab-cursor -F fsr -r 120";
+    innerEnv = {
+      MANGOHUD = "1";
+      # Names the game's audio stream for OBS's app audio capture. libpulse
+      # applies the override to the context, so Proton's winepulse inherits it
+      # and node.name becomes obs-game (docs/adr/0053).
+      PULSE_PROP_OVERRIDE = "application.name=obs-game";
+    };
+    gamescopeArgs = "-w 2560 -h 1440 -W 2560 -H 1440 -b --rt --hdr-enabled --hdr-debug-force-support --force-grab-cursor -F fsr -r 120";
     # Almost every launch here goes through gamescope, so the module default
     # of skipping preCommand under gamescope would silently drop the
     # obs-gamecapture wrap for nearly all games.

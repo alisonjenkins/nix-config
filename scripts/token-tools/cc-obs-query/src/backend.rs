@@ -10,6 +10,10 @@ use serde_json::Value;
 use crate::error::Error;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+/// ureq's default read cap is 10 MiB; a 5000-entry Loki page of ~2 KiB log lines
+/// exceeds it, so the cap is raised and its size named when it still trips.
+const MAX_BODY_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_REJECTION_DETAIL_CHARS: usize = 500;
 /// A W3C trace id is 128 bits, 32 hex digits.
 const MAX_TRACE_ID_CHARS: usize = 32;
 
@@ -141,6 +145,19 @@ fn number(value: &Value) -> Option<f64> {
     }
 }
 
+/// The store's own `error` field when the body is its JSON error object, else the
+/// body text, cut so a proxy's HTML error page cannot flood the report.
+fn rejection_detail(body: &str) -> String {
+    let from_json = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").and_then(Value::as_str).map(str::to_owned));
+    let detail = from_json.unwrap_or_else(|| body.trim().to_owned());
+    if detail.is_empty() {
+        return "no detail".to_owned();
+    }
+    detail.chars().take(MAX_REJECTION_DETAIL_CHARS).collect()
+}
+
 fn pair(value: &Value) -> Option<(f64, f64)> {
     let items = value.as_array()?;
     Some((number(items.first()?)?, number(items.get(1)?)?))
@@ -150,6 +167,7 @@ impl Backend {
     pub fn new(endpoints: Endpoints) -> Self {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(REQUEST_TIMEOUT))
+            .http_status_as_error(false)
             .build()
             .into();
         Self { agent, endpoints }
@@ -176,7 +194,31 @@ impl Backend {
             request = request.query(*key, *value);
         }
         let mut response = request.call().map_err(http)?;
-        response.body_mut().read_to_string().map_err(http)
+        let status = response.status();
+        let text = response
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY_BYTES)
+            .read_to_string()
+            .map_err(|source| match source {
+                ureq::Error::BodyExceedsLimit(_) => Error::ResponseShape {
+                    operation,
+                    reason: format!(
+                        "the answer from {url} is larger than the {} MiB read cap; narrow the window or lower the page size",
+                        MAX_BODY_BYTES / (1024 * 1024)
+                    ),
+                },
+                other => http(other),
+            })?;
+        if status.is_success() {
+            Ok(text)
+        } else {
+            Err(Error::BackendRejected {
+                operation,
+                status: format!("HTTP {}", status.as_u16()),
+                detail: rejection_detail(&text),
+            })
+        }
     }
 
     fn get_json(
@@ -342,7 +384,9 @@ impl Backend {
         let mut gaps: Vec<String> = Vec::new();
         let mut start = start_ns;
         // Records already kept at timestamp `start`: Loki's start is inclusive, so
-        // the next page begins AT the last timestamp and repeats them.
+        // the next page begins AT the last timestamp and repeats them. Known limit:
+        // identical events (same ns, same fields) cut by a page boundary cannot be
+        // told from the repeats, so one is lost; the same-timestamp gap note covers it.
         let mut seen_at_start: BTreeSet<BTreeMap<String, String>> = BTreeSet::new();
         for _ in 0..fetch.max_pages {
             let page = self.loki_range(query, start, end_ns, fetch.page_size)?;
@@ -464,15 +508,15 @@ impl Backend {
         self.get_json("tempo trace fetch", &url, &[])
     }
 
-    /// True when the store's readiness endpoint answers 2xx.
-    pub fn ready(&self, store: Store) -> bool {
+    /// Ok when the store's readiness endpoint answers 2xx; the error says why it did not.
+    pub fn ready(&self, store: Store) -> Result<(), Error> {
         let (base, path) = match store {
             Store::Prometheus => (&self.endpoints.urls.prometheus, "/-/ready"),
             Store::Loki => (&self.endpoints.urls.loki, "/ready"),
             Store::Tempo => (&self.endpoints.urls.tempo, "/ready"),
         };
         self.get_text("readiness check", &join(base, path), &[])
-            .is_ok()
+            .map(|_| ())
     }
 }
 

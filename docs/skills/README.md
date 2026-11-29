@@ -1,0 +1,38 @@
+# Skill decision records
+
+Per-skill ADRs: why a rule in one skill under `home/skills/` is the way it
+is. Collection-wide decisions live in [`../adr/`](../adr/README.md), under
+Skills. The layout is set by
+[ADR 0064](../adr/0064-keep-skill-adrs-at-two-levels.md).
+
+Each skill numbers its own records from 0001 and uses the template in
+[`../adr/README.md`](../adr/README.md#template). A skill cites a record as
+"(decision <skill>/NNNN)". Supersede a record; never edit it to change
+history.
+
+## ci
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](ci/adr/0001-ci-skill-and-ci-audit-command.md) | A ci skill for pipeline design, and /ci-audit to apply it | Accepted |
+
+## git
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](git/adr/0001-merge-by-rebasing-locally-and-pushing.md) | Merge by rebasing locally and pushing, not with GitHub's rebase | Accepted |
+| [0002](git/adr/0002-land-stacks-by-pushing-each-base.md) | Land a stack by pushing the trunk, then each layer's base | Accepted |
+| [0003](git/adr/0003-fall-back-to-merge-commits.md) | Fall back to merge commits, never GitHub's rebase | Accepted |
+| [0004](git/adr/0004-batch-merges-with-a-merge-train.md) | Batch merges with a local merge train | Accepted |
+
+## nix
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](nix/adr/0001-detect-input-system-and-gate-tack.md) | A nix family skill whose inputs workflow detects flake.lock or tack before acting | Accepted |
+
+## testing
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](testing/adr/0001-mutants-cap-lints-keep-linker-out-of-rustflags.md) | Choose the linker with `linker`, not rustflags, when cargo-mutants caps lints | Accepted |
