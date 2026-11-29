@@ -163,6 +163,16 @@
     sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
   };
 
+  # Photon lands PRs labelled queue:ready the same way, replacing its own
+  # one-PR-at-a-time queue. requiredChecks stays empty: the check names hold
+  # spaces, which QUEUE_REQUIRED_CHECKS cannot carry, and photon's CI runs
+  # full ci on the train PR itself.
+  modules.mergeTrain.repos.photon = {
+    repo = "alisonjenkins/photon";
+    worktree = "${config.home.homeDirectory}/git/merge-trains/photon";
+    sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
+  };
+
   modules.helldivers2Mods = {
     enable = true;
     # Helldivers 2 lives in the same secondary library as Beat Saber (see

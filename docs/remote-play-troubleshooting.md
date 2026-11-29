@@ -137,7 +137,21 @@ nix-store -qR /run/current-system | grep extest
 tr '\0' '\n' < /proc/$(pgrep -x steam)/environ | grep -o '[^:]*extest[^:]*'
 ```
 
-The two store paths must match. Steam reads `LD_PRELOAD` once, at start.
+The store paths must match. Since 2026-11 there are two, an i686 and an
+x86_64 build ([0068](adr/0068-extest-for-64-bit-steam.md)). Being listed is
+not the same as being loaded. Check that the client process mapped it:
+
+```sh
+grep -c libextest /proc/$(pgrep -f 'steamrt64/steam ' | head -1)/maps
+grep -l 'extest fake device' /sys/class/input/*/name
+```
+
+A `0`, or no fake device while a client streams, means the loader skipped it.
+`journalctl --user | grep 'libextest.*wrong ELF class'` names which build was
+skipped. One such line per process is normal, because each process skips the
+build for the other ABI. Every process skipping it is the fault.
+
+Steam reads `LD_PRELOAD` once, at start.
 **After a switch, fully restart Steam** or it keeps the old build. On
 2026-09-23 a whole evening of testing ran against a stale extest because of
 this.
