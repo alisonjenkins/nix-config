@@ -80,3 +80,63 @@ comment = "Patched. nixpkgs 26.11 applies CVE-2026-37555.patch, but the derivati
 cve = ["CVE-2026-42027", "CVE-2026-42440", "CVE-2026-40682", "CVE-2026-82617", "CVE-2026-63317"]
 until = "2026-12-29"
 comment = "Build-only. Freeplane's Gradle dependency cache fetches opennlp-tools 2.5.4 for its AI plugin; the freeplane-no-opennlp overlay deletes the jar from the installed package and fails the build if it is gone upstream, so nothing ships it. Drop with that overlay."
+
+["maven-3.1.1.pom"]
+cve = ["CVE-2021-26291"]
+until = "2026-12-29"
+comment = "Build-only. A Maven POM fetched into freeplane's Gradle dependency cache; no Maven jar is in the installed package."
+
+["plexus-archiver-4.2.3.jar"]
+cve = ["CVE-2023-37460"]
+until = "2026-12-29"
+comment = "Build-only. Fetched into freeplane's Gradle dependency cache; not in the installed package."
+
+["plexus-archiver-4.2.3.pom"]
+cve = ["CVE-2023-37460"]
+until = "2026-12-29"
+comment = "Build-only. Fetched into freeplane's Gradle dependency cache; not in the installed package."
+
+["gson-2.3.1.pom"]
+cve = ["CVE-2022-25647"]
+until = "2026-12-29"
+comment = "Build-only. Only this POM is fetched into freeplane's Gradle dependency cache. The installed codeexplorer plugin ships gson 2.13.1, past the 2.8.9 fix."
+
+["commons-compress-1.21.pom"]
+cve = ["CVE-2024-25710"]
+until = "2026-12-29"
+comment = "Build-only. Only this POM is fetched into freeplane's Gradle dependency cache; no commons-compress jar is installed."
+
+["jackson-databind-2.19.0.jar"]
+cve = ["CVE-2026-54512", "CVE-2026-54513"]
+until = "2026-12-29"
+comment = "Build-only. Fetched into freeplane's Gradle dependency cache; the installed plugins ship 2.18.3 and 2.20.1, not 2.19.0."
+
+["jackson-databind-2.19.0.module"]
+cve = ["CVE-2026-54512", "CVE-2026-54513"]
+until = "2026-12-29"
+comment = "Build-only. Fetched into freeplane's Gradle dependency cache; the installed plugins ship 2.18.3 and 2.20.1, not 2.19.0."
+
+["jackson-databind-2.19.0.pom"]
+cve = ["CVE-2026-54512", "CVE-2026-54513"]
+until = "2026-12-29"
+comment = "Build-only. Fetched into freeplane's Gradle dependency cache; the installed plugins ship 2.18.3 and 2.20.1, not 2.19.0."
+
+["framework-8.0.11.jar"]
+cve = ["CVE-2021-43617", "CVE-2024-52301", "CVE-2025-27515"]
+until = "2026-12-29"
+comment = "False positive. This is the Knopflerfish OSGi framework (org.knopflerfish.kf6:framework) that freeplane runs on; all three CVEs are for PHP Laravel's framework (cpe laravel:framework)."
+
+["framework-8.0.11.pom"]
+cve = ["CVE-2021-43617", "CVE-2024-52301", "CVE-2025-27515"]
+until = "2026-12-29"
+comment = "False positive. This is the Knopflerfish OSGi framework (org.knopflerfish.kf6:framework) that freeplane runs on; all three CVEs are for PHP Laravel's framework (cpe laravel:framework)."
+
+["jline-2.14.6.jar"]
+cve = ["CVE-2026-56740", "CVE-2026-56741"]
+until = "2026-12-29"
+comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes."
+
+["jline-2.14.6.pom"]
+cve = ["CVE-2026-56740", "CVE-2026-56741"]
+until = "2026-12-29"
+comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes."
