@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, outputs, ... }:
+{ config, lib, pkgs, inputs, outputs, username, ... }:
 
 with lib;
 
@@ -1792,6 +1792,11 @@ in
         ];
       });
     };
+
+    # GameMode runs gpuclockctl/cpugovctl through pkexec. Its polkit rule only
+    # skips the password for the gamemode group; outside it every game start
+    # and end pops an "Authentication Required" dialog and the GPU tweak fails.
+    users.users.${username}.extraGroups = mkIf cfg.gaming.enable [ "gamemode" ];
 
     programs = {
       zsh.enable = true;
