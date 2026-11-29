@@ -2322,10 +2322,10 @@
       ]
     },
     "git/scripts/merge-train.sh": {
-      "hash": "fc353aff180d03d6e7afe11b0bde3a0e1f8f7ad4b5a1b42f26e4bc5c30cf25f1",
-      "killed": 72,
-      "mutants": 78,
-      "ran_at": "2026-11-28T17:40:18Z",
+      "hash": "afbb4a5633a495068d3663028327c68fc699b3c078d2849786f0d7b3b80e393d",
+      "killed": 73,
+      "mutants": 79,
+      "ran_at": "2026-11-28T23:46:10Z",
       "status": "tested",
       "survivors": [
         {
@@ -2336,35 +2336,35 @@
           "text": "worktree=\"${QUEUE_WORKTREE:-$(git rev-parse --show-toplevel 2>/dev/null || true)}\""
         },
         {
-          "line": 54,
+          "line": 62,
           "line_hash": "afc967ac41f9",
           "occurrence": 0,
           "op": "or-to-and",
           "text": "if [[ -z \"$worktree\" ]] || ! cd \"$worktree\" 2>/dev/null; then"
         },
         {
-          "line": 142,
+          "line": 150,
           "line_hash": "8726056e1c41",
           "occurrence": 0,
           "op": "or-to-and",
           "text": "remote_head=\"$(git rev-parse --verify -q \"refs/remotes/$remote/$branch\" 2>/dev/null || true)\""
         },
         {
-          "line": 255,
+          "line": 263,
           "line_hash": "19bed89f4a62",
           "occurrence": 0,
           "op": "or-to-and",
           "text": "git merge --abort 2>/dev/null || true"
         },
         {
-          "line": 385,
+          "line": 393,
           "line_hash": "f274722f1ab6",
           "occurrence": 0,
           "op": "n-to-z",
           "text": "if [[ -n \"$push_err\" ]]; then"
         },
         {
-          "line": 389,
+          "line": 397,
           "line_hash": "9242fbbd26f0",
           "occurrence": 0,
           "op": "or-to-and",

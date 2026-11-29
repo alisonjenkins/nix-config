@@ -51,6 +51,14 @@ die() {
 }
 
 # 1. Work-safety guards
+# The PR gates run these helpers and read only their exit status, so a
+# missing one would read as "this PR has fixups" for every PR. Stop instead.
+for helper in check-no-fixups.sh verify-signed.sh; do
+  if [[ ! -x "$script_dir/$helper" ]]; then
+    die "helper script missing or not executable: $script_dir/$helper (install merge-train.sh together with its scripts directory)"
+  fi
+done
+
 if [[ -z "$worktree" ]] || ! cd "$worktree" 2>/dev/null; then
   die "QUEUE_WORKTREE is not a valid directory: ${worktree:-<empty>}"
 fi
