@@ -778,7 +778,6 @@ in {
             # Wayland build: this host's default session is niri, and the plain
             # `freecad` attr is the X11/XWayland one.
             freecad-wayland
-            freeplane
             gcc
             geekbench
             handbrake
@@ -818,9 +817,9 @@ in {
             stable.ananicy-cpp
             stress
             sunshine
-            sweethome3d.application
-            sweethome3d.furniture-editor
-            sweethome3d.textures-editor
+            sweethome3d
+            sweethome3d-furniture-editor
+            sweethome3d-textures-editor
             sysbench
             tiny4linux
             unixtools.xxd
@@ -1262,11 +1261,10 @@ in {
         # };
 
         services = {
-          avahi = {
-            publish = {
-              enable = true;
-              userServices = true;
-            };
+          avahi.settings.publish = {
+            disable-publishing = false;
+            disable-user-service-publishing = false;
+            publish-addresses = true;
           };
 
           btrfs = {

@@ -41,7 +41,6 @@ in
       loader.timeout = lib.mkForce 0;
 
       initrd = {
-        systemd.enable = true;
         includeDefaultModules = false;
         kernelModules = [ "nvme" ]
           ++ lib.optionals (cfg.rootFsType == "btrfs") [ "btrfs" ];
@@ -213,7 +212,7 @@ in
     };
 
     # Cap journal size to reduce I/O from rotation
-    services.journald.extraConfig = "SystemMaxUse=50M";
+    services.journald.settings.Journal.SystemMaxUse = "50M";
 
     # Disable unnecessary services
     services.fwupd.enable = false;
