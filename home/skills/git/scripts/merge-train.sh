@@ -34,6 +34,8 @@ poll_interval="${QUEUE_POLL_INTERVAL:-30}"
 checks_register_timeout="${QUEUE_CHECKS_REGISTER_TIMEOUT:-600}"
 ci_timeout="${QUEUE_CI_TIMEOUT:-10800}"
 max_rebuilds="${QUEUE_MAX_REBUILDS:-3}"
+gh_retries="${QUEUE_GH_RETRIES:-4}"
+gh_retry_delay="${QUEUE_GH_RETRY_DELAY:-15}"
 
 readonly required_owner="alisonjenkins"
 readonly ready_label="queue:ready"
@@ -48,6 +50,32 @@ log() {
 die() {
   echo "error: $*" >&2
   exit 1
+}
+
+# GitHub answers 502/503/504 now and then. Under set -e one of those kills a
+# train that may have waited hours on CI, so retry gh calls that fail with a
+# server-side error. Any other failure (4xx, bad args) still stops the run.
+gh() {
+  local attempt=1 rc err_file
+  err_file="$(mktemp)"
+  while :; do
+    rc=0
+    command gh "$@" 2>"$err_file" || rc=$?
+    if ((rc == 0)); then
+      cat "$err_file" >&2
+      rm -f "$err_file"
+      return 0
+    fi
+    if ((attempt > gh_retries)) ||
+      ! grep -Eq 'HTTP 5[0-9][0-9]|status code: 5[0-9][0-9]|Gateway Timeout|Bad Gateway|Service Unavailable' "$err_file"; then
+      cat "$err_file" >&2
+      rm -f "$err_file"
+      return "$rc"
+    fi
+    log "gh $1 ${2:-}: transient GitHub error (attempt $attempt/$gh_retries); retrying in $((gh_retry_delay * attempt))s: $(head -c 200 "$err_file" | tr '\n' ' ')" >&2
+    sleep $((gh_retry_delay * attempt))
+    attempt=$((attempt + 1))
+  done
 }
 
 # 1. Work-safety guards
