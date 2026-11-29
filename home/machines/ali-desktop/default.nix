@@ -242,15 +242,9 @@
 
     # device_id is the raw node published by the obsbot-raw-camera service;
     # OBS's PipeWire camera source cannot use the camera's MJPEG.
-    # "Webcam source BG" is the same camera with the Background Removal filter.
-    sceneCollections.Untitled.sources = let
-      webcam = {
-        id = "pipewire-camera-source";
-        settings.device_id = config.custom.obsbotRawCamera.nodeName;
-      };
-    in {
-      "Webcam source" = webcam;
-      "Webcam source BG" = webcam;
+    sceneCollections.Untitled.sources."Webcam source" = {
+      id = "pipewire-camera-source";
+      settings.device_id = config.custom.obsbotRawCamera.nodeName;
     };
 
     # The default "Desktop Audio" slot records the whole default sink; capture
