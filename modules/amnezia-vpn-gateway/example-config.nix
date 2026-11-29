@@ -244,10 +244,10 @@
     services.ntp.enable = true;
 
     # System monitoring and logging
-    services.journald.extraConfig = ''
-      SystemMaxUse=1G
-      MaxRetentionSec=1month
-    '';
+    services.journald.settings.Journal = {
+      SystemMaxUse = "1G";
+      MaxRetentionSec = "1month";
+    };
   };
 
   # Development/testing setup with relaxed security

@@ -144,16 +144,16 @@
       }
     },
     {
-      "id": "keybase-gui-6.5.1-insecure",
+      "id": "keybase-gui-6.6.3-insecure",
       "class": "exception",
       "kind": "insecure-package",
-      "site": {"file": "modules/desktop-base/default.nix", "match": "keybase-gui-6.5.1"},
-      "pinned": "permittedInsecurePackages entry for keybase-gui-6.5.1",
+      "site": {"file": "lib/permitted-insecure-packages.nix", "match": "keybase-gui-6.6.3"},
+      "pinned": "permittedInsecurePackages entry for keybase-gui-6.6.3",
       "since": "2026-11-23",
-      "reviewed": "2026-11-23",
+      "reviewed": "2026-11-28",
       "review_by": "2027-02-21",
-      "reason": "The 2026-11-23 nixpkgs bump marks keybase-gui-6.5.1 insecure (knownVulnerabilities: \"EOL vendored Electron 39.2.7\"), so ali-desktop failed to evaluate via modules/desktop-base and home/autostart. Accepted risk: keep the Keybase GUI working until upstream ships a build on a supported Electron.",
-      "removal": "Delete the nixpkgs.config.permittedInsecurePackages line and its comments in modules/desktop-base/default.nix, delete this entry, then build ali-desktop. If keybase-gui is still insecure, drop keybase-gui from modules/desktop-base and home/programs/keybase and the keybase autostart entry in home/autostart instead.",
+      "reason": "The 2026-11-23 nixpkgs bump marks keybase-gui-6.5.1 insecure (knownVulnerabilities: \"EOL vendored Electron 39.2.7\"), so ali-desktop failed to evaluate via modules/desktop-base and home/autostart. Accepted risk: keep the Keybase GUI working until upstream ships a build on a supported Electron. 2026-11-28: the NixOS 26.11 bump moved it to 6.6.3 with the same EOL Electron, so the permit moved with it.",
+      "removal": "Delete the keybase-gui entry in lib/permitted-insecure-packages.nix, delete this entry, then build ali-desktop. If keybase-gui is still insecure, drop keybase-gui from modules/desktop-base and home/programs/keybase and the keybase autostart entry in home/autostart instead.",
       "probe": {
         "type": "command",
         "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.ali-desktop.pkgs.keybase-gui.meta.knownVulnerabilities)\" = '[]'"],
@@ -182,6 +182,27 @@
         "version": "21.0.14"
       },
       "review_note": "Probe asks for 21.0.14 rather than 21.0.13.1 because nixpkgs reports 21.0.x.1 respins as plain 21.0.x (21.0.12.1 shows as 21.0.12), so 21.0.13 cannot tell the fixed respin from the vulnerable 21.0.13+9. Drop earlier by hand if sources.json already points at jdk-21.0.13.1."
+    },
+    {
+      "id": "jovian-nixos",
+      "class": "lockstep",
+      "kind": "flake-input",
+      "site": { "input": "jovian-nixos" },
+      "pinned": "Jovian-NixOS 628c0e0d (development, 2026-11-28)",
+      "since": "2026-11-29",
+      "reviewed": "2026-11-29",
+      "review_by": "2027-01-31",
+      "reason": "Jovian-NixOS c627ed9 (2026-11-28) added an assertion that the system nixpkgs is at least 27.05 (\"Jovian NixOS requires NixOS unstable (version >= 27.05)\"), so every later commit fails to evaluate ali-steam-deck on NixOS 26.11. The rev held before (2026-10-27) still set services.scx, which 26.11 rejects. 628c0e0d is the last commit before the assertion and evaluates ali-steam-deck on 26.11.",
+      "removal": "Move ali-steam-deck to nixpkgs_unstable, or wait for Jovian to support a stable release again; then drop the rev from the jovian-nixos URL in flake.nix, run nix flake lock, and delete this entry.",
+      "upstream": "https://github.com/Jovian-Experiments/Jovian-NixOS/commit/c627ed9",
+      "probe": {
+        "type": "command",
+        "cmd": ["nix", "eval", "--raw", "--override-input", "jovian-nixos",
+                "github:Jovian-Experiments/Jovian-NixOS/development",
+                ".#nixosConfigurations.ali-steam-deck.config.system.build.toplevel.drvPath"],
+        "timeout": 1800,
+        "meaning": "removable"
+      }
     }
   ]
 }

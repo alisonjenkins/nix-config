@@ -137,6 +137,7 @@ in {
         # further down in this host config. Result: fully flake-pure (no
         # `--impure`), no files in the repo.
         hardware.asahi = {
+          enable = true;
           extractPeripheralFirmware = true;
           peripheralFirmwareDirectory = "/var/lib/asahi-firmware";
           # Experimental upstream and only tested on M2; mpv needs
@@ -164,7 +165,7 @@ in {
         # scx schedulers are x86-only (sched_ext + BPF helpers). The
         # desktop module enables scx by default; explicitly disable on
         # aarch64 so its package doesn't pull in.
-        services.scx.enable = lib.mkForce false;
+        services.scx-loader.enable = lib.mkForce false;
 
         modules.desktop = {
           enable = true;
