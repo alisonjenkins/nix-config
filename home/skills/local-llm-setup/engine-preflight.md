@@ -70,8 +70,10 @@ first on `PATH` for that run:
 LLAMA_BIN_DIR=/path/to/newer/bin scripts/bench-matrix.sh myprofile:new
 ```
 
-In this repo `pkgs/llama-cpp-upstream` is a pinned upstream commit layered on
-`pkgs.master.llama-cpp`. It is CPU/BLAS only unless the layer underneath has
+In this repo `pkgs/llama-cpp-upstream` is `pkgs.master.llama-cpp` with a few
+sandbox-hostile tests skipped. To try an upstream commit, override its `src`
+and `npmDepsHash` there; the source tree must match master's build recipe
+(`npmRoot`). It is CPU/BLAS only unless the layer underneath has
 Vulkan on:
 
 ```nix

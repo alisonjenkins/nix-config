@@ -75,7 +75,7 @@ Status: built, tested and benchmarked; on trial on `ali-desktop` (see "Enabling 
 |---|---|
 | Hooks and CLIs (`memory-recall`, `skill-recall`), harness (`retrieval-eval`), benchmarks (`recall-bench`, `recall-compare`, `recall-experiment`) | `scripts/retrieval-eval/`, packaged as `pkgs.memory-recall` |
 | Embedding model, `embeddinggemma-2-Q8_0.gguf` (296 MiB, hash pinned) | `pkgs.llama-models.embeddinggemma-2-q8-0` |
-| llama.cpp new enough for the `gemma-embedding2` architecture | `pkgs.llama-cpp-upstream` (nixpkgs unstable and release v0.6.0 fail with `unknown model architecture`) |
+| llama.cpp new enough for the `gemma-embedding2` architecture | `pkgs.llama-cpp-upstream`: nixpkgs master's llama.cpp (v1.1.0 or later) plus test skips. nixpkgs unstable (build 9190) and release v0.6.0 fail with `unknown model architecture` |
 | Server, reindex units and hook wiring | `modules.memoryRecall` |
 
 ## Enabling it
