@@ -462,15 +462,8 @@ def live_niri_socket():
         return None
 
     for entry in entries:
-        if not (entry.startswith("niri.") and entry.endswith(".sock")):
-            continue
-        # niri.<display>.<pid>.sock
-        parts = entry[:-len(".sock")].split(".")
-        if len(parts) < 3:
-            continue
-        try:
-            pid = int(parts[-1])
-        except ValueError:
+        pid = socket_pid(entry)
+        if pid is None:
             continue
         try:
             os.kill(pid, 0)
@@ -484,23 +477,58 @@ def live_niri_socket():
     return best[1] if best else None
 
 
+def socket_pid(path):
+    """The compositor pid in a niri socket name (niri.<display>.<pid>.sock)."""
+    name = os.path.basename(path or "")
+    if not (name.startswith("niri.") and name.endswith(".sock")):
+        return None
+    parts = name[:-len(".sock")].split(".")
+    if len(parts) < 3:
+        return None
+    try:
+        return int(parts[-1])
+    except ValueError:
+        return None
+
+
+def niri_socket():
+    """The socket a niri call should use: the inherited one while it exists."""
+    socket = os.environ.get("NIRI_SOCKET")
+    if socket and os.path.exists(socket):
+        return socket
+    return live_niri_socket() or socket
+
+
 def niri_env():
     """Environment for a niri call, with a socket known to be live."""
     env = dict(os.environ)
-    socket = env.get("NIRI_SOCKET")
-    if socket and os.path.exists(socket):
-        return env
-    live = live_niri_socket()
-    if live:
-        if socket != live:
-            log("stream-mode: niri socket moved to {}".format(live))
-        env["NIRI_SOCKET"] = live
+    socket = niri_socket()
+    if socket and socket != env.get("NIRI_SOCKET"):
+        log("stream-mode: niri socket moved to {}".format(socket))
+        env["NIRI_SOCKET"] = socket
     return env
+
+
+def niri():
+    """The niri binary to run `niri msg` with: the running compositor's own.
+
+    A `nixos-rebuild switch` replaces the niri on PATH without restarting the
+    compositor. The new CLI's IPC requests can fail to parse in the old
+    compositor ("error parsing request"), which silently stopped fullscreening
+    games until the next logout. /proc/<pid>/exe still runs after the store
+    path is garbage collected. Falls back to STREAM_MODE_NIRI.
+    """
+    pid = socket_pid(niri_socket())
+    if pid is not None:
+        exe = "/proc/{}/exe".format(pid)
+        if os.access(exe, os.X_OK):
+            return exe
+    return NIRI
 
 
 def niri_windows():
     raw = subprocess.run(
-        [NIRI, "msg", "--json", "windows"],
+        [niri(), "msg", "--json", "windows"],
         check=True, capture_output=True, text=True, env=niri_env(),
     ).stdout
     return json.loads(raw)
@@ -508,7 +536,7 @@ def niri_windows():
 
 def niri_outputs():
     raw = subprocess.run(
-        [NIRI, "msg", "--json", "outputs"],
+        [niri(), "msg", "--json", "outputs"],
         check=True, capture_output=True, text=True, env=niri_env(),
     ).stdout
     return json.loads(raw)
@@ -541,7 +569,7 @@ def set_output_mode(name, width, height, refresh):
     watchdog and segfaulted the client.
     """
     result = subprocess.run(
-        [NIRI, "msg", "output", name, "mode", "{}x{}@{}".format(width, height, refresh)],
+        [niri(), "msg", "output", name, "mode", "{}x{}@{}".format(width, height, refresh)],
         check=False, capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -562,7 +590,7 @@ def set_screencast_cursor(name, embed):
     the headset had no cursor. Needs the niri fork's `screencast-cursor`.
     """
     result = subprocess.run(
-        [NIRI, "msg", "output", name, "screencast-cursor", "on" if embed else "off"],
+        [niri(), "msg", "output", name, "screencast-cursor", "on" if embed else "off"],
         check=False, capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -583,7 +611,7 @@ def set_output_enabled(name, enabled):
     capture source keeps resolving.
     """
     result = subprocess.run(
-        [NIRI, "msg", "output", name, "on" if enabled else "off"],
+        [niri(), "msg", "output", name, "on" if enabled else "off"],
         check=False, capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -791,7 +819,7 @@ def clear_gamescope_atoms():
 
 def niri_workspaces():
     raw = subprocess.run(
-        [NIRI, "msg", "--json", "workspaces"],
+        [niri(), "msg", "--json", "workspaces"],
         check=True, capture_output=True, text=True, env=niri_env(),
     ).stdout
     return json.loads(raw)
@@ -815,7 +843,7 @@ def move_workspace_to_output(name, output):
     what is on screen.
     """
     result = subprocess.run(
-        [NIRI, "msg", "action", "move-workspace-to-monitor", output,
+        [niri(), "msg", "action", "move-workspace-to-monitor", output,
          "--reference", name],
         capture_output=True, text=True, env=niri_env(),
     )
@@ -973,7 +1001,7 @@ def taken_output_names():
 
 def move_window_to_output(window_id, output):
     subprocess.run(
-        [NIRI, "msg", "action", "move-window-to-monitor", output, "--id", str(window_id)],
+        [niri(), "msg", "action", "move-window-to-monitor", output, "--id", str(window_id)],
         check=True,
         env=niri_env(),
     )
@@ -982,7 +1010,7 @@ def move_window_to_output(window_id, output):
 def move_window_to_tiling(window_id):
     """Take a window out of the floating layer, so fullscreen covers the output."""
     result = subprocess.run(
-        [NIRI, "msg", "action", "move-window-to-tiling", "--id", str(window_id)],
+        [niri(), "msg", "action", "move-window-to-tiling", "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -1011,7 +1039,7 @@ def set_window_fullscreen(window_id, is_fullscreen=True):
     """
     action = "set-window-fullscreen" if is_fullscreen else "unset-window-fullscreen"
     result = subprocess.run(
-        [NIRI, "msg", "action", action, "--id", str(window_id)],
+        [niri(), "msg", "action", action, "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -1032,7 +1060,7 @@ def focus_window(window_id):
     window fixed it instantly, which is the same thing this does.
     """
     result = subprocess.run(
-        [NIRI, "msg", "action", "focus-window", "--id", str(window_id)],
+        [niri(), "msg", "action", "focus-window", "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -1051,7 +1079,7 @@ def focus_workspace(output, reference):
     """
     for action in (["focus-monitor", output], ["focus-workspace", str(reference)]):
         result = subprocess.run(
-            [NIRI, "msg", "action", *action],
+            [niri(), "msg", "action", *action],
             capture_output=True, text=True, env=niri_env(),
         )
         if result.returncode != 0:
@@ -2637,7 +2665,7 @@ def spawn_event_stream():
     which raced asynchronous creation and rebuilt outputs that already existed.
     """
     return subprocess.Popen(
-        [NIRI, "msg", "--json", "event-stream"],
+        [niri(), "msg", "--json", "event-stream"],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         bufsize=0,
