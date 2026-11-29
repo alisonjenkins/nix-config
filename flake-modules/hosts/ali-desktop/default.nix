@@ -1094,7 +1094,15 @@ in {
             # positions only; game-mode streams send real relative motion.
             # Why: docs/adr/0006-extest-remote-play-input.md and
             # docs/adr/0007-remote-play-game-mode.md.
-            patchedExtest = pkgs.pkgsi686Linux.extest.overrideAttrs (old: {
+            #
+            # Built for both ABIs. Steam's client was 32-bit when this was
+            # written, but it now runs as steamrt64/steam, and the loader
+            # rejected the i686-only build there ("wrong ELF class:
+            # ELFCLASS32"). No fake device was created and the pointer was
+            # spread over every output, landing on DP-2 (seen live from a
+            # Steam Frame on 2026-11-29). Each process loads the build that
+            # matches its own ABI. See docs/adr/0068-extest-for-64-bit-steam.md.
+            patchExtest = extest: extest.overrideAttrs (old: {
               patches = (old.patches or []) ++ [
                 "${patchesDir}/extest-remote-play-relative-motion.patch"
               ];
@@ -1103,6 +1111,8 @@ in {
               # a live Wayland session; make `nix build` actually run them.
               doCheck = true;
             });
+            patchedExtest32 = patchExtest pkgs.pkgsi686Linux.extest;
+            patchedExtest64 = patchExtest pkgs.extest;
           in {
             enable = true;
             # Steam's FHS root supplies libva from the base package set, which
@@ -1204,7 +1214,8 @@ in {
                 LD_PRELOAD = lib.concatStringsSep ":" [
                   "${pkgs.steam-display-filter-multiarch}/lib/libsteam-display-filter.so"
                   "${pkgs.steam-display-filter-multiarch}/lib64/libsteam-display-filter.so"
-                  "${patchedExtest}/lib/libextest.so"
+                  "${patchedExtest32}/lib/libextest.so"
+                  "${patchedExtest64}/lib/libextest.so"
                 ];
               };
             };

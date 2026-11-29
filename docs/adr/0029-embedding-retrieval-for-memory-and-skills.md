@@ -138,6 +138,10 @@ What the evidence supports next, and what this record does **not** do:
 ## Revisit when
 
 - nixpkgs' llama.cpp knows `gemma-embedding2`: drop `pkgs.llama-cpp-upstream`.
+  Done in part on 2026-11-29: nixpkgs master's v1.1.0 contains `b7dafa0`, and
+  its new build recipe broke the old source pin, so `pkgs.llama-cpp-upstream`
+  is now `pkgs.master.llama-cpp` plus test skips. The attribute stays as the
+  one name memory-recall, the benchmarks and CI build.
 - The memory count passes a few hundred, so the index costs 15k tokens or more:
   the memory case gets much stronger.
 - A skills hook is measured end to end and does not hold the 74% / 95% result.
