@@ -2,7 +2,10 @@
 
 Some repos land PRs through a batching merge train instead of a person
 merging them (decisions [git/0004](../../../docs/skills/git/adr/0004-batch-merges-with-a-merge-train.md),
-[git/0005](../../../docs/skills/git/adr/0005-run-the-nix-config-train-on-the-home-cluster.md)).
+[git/0006](../../../docs/skills/git/adr/0006-run-the-nix-config-train-on-the-home-cluster.md)).
+If main moves while a train's CI runs, or someone pushes to `queue/train`
+(for example "Update branch" on the train PR), the train rebuilds on the
+new tip instead of blaming its PRs.
 The train picks open PRs labelled `queue:ready`, merges up to eight onto
 `queue/train`, tests them once through a train PR and fast-forwards the
 default branch to the tested commit.
@@ -25,8 +28,12 @@ the script from the current home-manager generation.
 ## What a PR needs to join
 
 - `queue:ready`, and none of `queue:hold`, `queue:conflict`, `queue:failed`.
-- Based on the default branch, not a draft, not from a fork, authored by
-  `alisonjenkins` or a bot.
+- Authorised by the owner (`scripts/merge-train-gate.sh`, decision
+  [git/0005](../../../docs/skills/git/adr/0005-merge-train-requires-owner-authorisation.md)):
+  the owner applied the latest `queue:ready` (or Renovate, on its own PR),
+  and the PR is the owner's, Renovate's own, or approved by the owner at
+  its current head.
+- Based on the default branch, not a draft, not from a fork.
 - Its required checks green on its head. A check that concluded `skipped`
   or `neutral` counts as passing; a required check that never reported
   keeps the PR waiting. (nix-config's `cve-scan` always reports and skips

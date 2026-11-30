@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Container entrypoint for the merge train (decision git/0005).
+# Container entrypoint for the merge train (decision git/0006).
 #
 # Prepares a dedicated checkout and git identity for a non-interactive run,
 # then hands over to merge-train.sh, which does all the landing work:

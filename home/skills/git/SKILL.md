@@ -25,7 +25,7 @@ metadata:
   `gh pr merge --merge`, which keeps the source commits signed. Never
   `gh pr merge --rebase` or `--squash` (decisions git/0001, git/0003).
   `scripts/merge-train.sh` is not a merge route: run it only when the user
-  names the merge train (decisions git/0004, git/0005). Repos with a train
+  names the merge train (decisions git/0004, git/0006). Repos with a train
   (nix-config on the home cluster, unstuff and photon on ali-desktop) land
   PRs labelled `queue:ready`; see [merge-train.md](merge-train.md).
 - **Sign every commit.** Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`,

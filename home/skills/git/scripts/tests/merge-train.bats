@@ -172,6 +172,26 @@ case "\$cmd:\$sub" in
     ;;
 
   api:*)
+    # REST lookups made by merge-train-gate.sh, answered from prs.json:
+    # .user, .labelActor, .reviews and .commits (see make_pr).
+    endpoint="\${*: -1}"
+    gate_re='^repos/[{]owner[}]/[{]repo[}]/(pulls|issues)/([0-9]+)(/(events|commits|reviews))?\$'
+    if [[ "\$endpoint" =~ \$gate_re ]]; then
+      n="\${BASH_REMATCH[2]}"
+      what="\${BASH_REMATCH[4]:-pull}"
+      if [[ -f "\$MT_FIX/gate-404" ]]; then
+        echo "HTTP 404: Not Found (https://api.github.com/\$endpoint)" >&2
+        exit 1
+      fi
+      pr="\$(jq --argjson n "\$n" '.[] | select(.number == \$n)' "\$MT_FIX/prs.json")"
+      case "\$what" in
+        pull) jq '{number, user, head: {sha: .headRefOid}}' <<<"\$pr" ;;
+        events) jq '[{event: "labeled", label: {name: "queue:ready"}, actor: .labelActor}]' <<<"\$pr" ;;
+        reviews) jq '.reviews' <<<"\$pr" ;;
+        commits) jq '.commits' <<<"\$pr" ;;
+      esac
+      exit 0
+    fi
     endpoint="\${2:-}"
     sha="\${endpoint#*commits/}"
     sha="\${sha%/check-runs*}"
@@ -345,7 +365,8 @@ make_pr() {
     --argjson draft "$is_draft" \
     --argjson cross "$is_cross" \
     --arg extra "$extra_label" \
-    --arg base "$base_branch" '
+    --arg base "$base_branch" \
+    --argjson owner_user '{"login": "alisonjenkins", "id": 1176328, "type": "User"}' '
     . + [{
       number: $num,
       title: $title,
@@ -355,8 +376,15 @@ make_pr() {
       isDraft: $draft,
       isCrossRepository: $cross,
       author: {login: $author, is_bot: ($author | endswith("[bot]"))},
+      user: (if $author == "alisonjenkins" then $owner_user
+             elif $author == "renovate[bot]" then {login: $author, id: 29139614, type: "Bot"}
+             elif ($author | endswith("[bot]")) then {login: $author, id: 1000, type: "Bot"}
+             else {login: $author, id: 4242, type: "User"} end),
+      labelActor: $owner_user,
+      reviews: [],
       labels: ([{name: "queue:ready"}] + (if $extra != "" then [{name: $extra}] else [] end))
     }]
+    | (.[-1] |= (.commits = [{sha: $oid, author: .user}]))
   ' "$MT_FIX/prs.json")"
   printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
 }
@@ -493,11 +521,13 @@ origin_sha() {
   ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
 }
 
-@test "9. draft, cross-repo, and non-owner non-bot PRs skipped; renovate[bot] PR included" {
+@test "9. draft, cross-repo, unapproved non-owner and other-bot PRs skipped; renovate[bot] PR included" {
   make_pr 1 feat-draft f1.txt "c1" "alisonjenkins" true false
   make_pr 2 feat-cross f2.txt "c2" "alisonjenkins" false true
   make_pr 3 feat-stranger f3.txt "c3" "mallory" false false
   make_pr 4 feat-renovate f4.txt "c4" "renovate[bot]" false false
+  make_pr 5 feat-dependabot f5.txt "c5" "dependabot[bot]" false false
+  sha5="$(jq -r '.[] | select(.number==5) | .headRefOid' "$MT_FIX/prs.json")"
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
   sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
   sha3="$(jq -r '.[] | select(.number==3) | .headRefOid' "$MT_FIX/prs.json")"
@@ -505,12 +535,16 @@ origin_sha() {
 
   run bash "$script"
   [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #3: not authorised: no approving review from the repo owner; skipping"* ]]
+  [[ "$output" == *"PR #5: not authorised: no approving review from the repo owner; skipping"* ]]
 
   main_tip="$(origin_sha refs/heads/main)"
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha4" "$main_tip"
   ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
   ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
   ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha3" "$main_tip"
+  run git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha5" "$main_tip"
+  [ "$status" -eq 1 ]
 }
 
 @test "10. PR whose own checks are failing is not picked" {
@@ -865,6 +899,12 @@ HOOK
 
   run bash "$lone/merge-train.sh"
   [ "$status" -eq 1 ]
+  [[ "$output" == *"error: helper script missing or not executable: $lone/merge-train-gate.sh"* ]]
+  [[ "$output" != *"skipping"* ]]
+
+  cp "$(dirname "$script")/merge-train-gate.sh" "$lone/"
+  run bash "$lone/merge-train.sh"
+  [ "$status" -eq 1 ]
   [[ "$output" == *"error: helper script missing or not executable: $lone/check-no-fixups.sh"* ]]
   [[ "$output" != *"contains fixup"* ]]
   [ "$(origin_sha refs/heads/main)" = "$before" ]
@@ -937,6 +977,71 @@ HOOK
   [ "$(origin_sha refs/heads/main)" = "$before" ]
 }
 
+pr_head_of() { jq -r --argjson n "$1" '.[] | select(.number==$n) | .headRefOid' "$MT_FIX/prs.json"; }
+
+# set_pr <num> <jq update applied to that PR>
+set_pr() {
+  local tmp
+  tmp="$(jq --argjson n "$1" "map(if .number == \$n then $2 else . end)" "$MT_FIX/prs.json")"
+  printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
+}
+
+owner_review() {
+  printf '.reviews = [{id: 1, user: {login: "alisonjenkins", id: 1176328, type: "User"}, state: "APPROVED", commit_id: "%s", submitted_at: "2026-11-30T10:00:00Z"}]' "$1"
+}
+
+@test "36. an outsider PR lands once the owner approves its head" {
+  make_pr 1 feat-1 f1.txt "c1" "mallory"
+  sha1="$(pr_head_of 1)"
+  set_pr 1 "$(owner_review "$sha1")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: authorised: approved by the repo owner at $sha1"* ]]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "37. an outsider PR approved at an older commit is skipped while others land" {
+  old_sha=2222222222222222222222222222222222222222
+  make_pr 1 feat-1 f1.txt "c1" "mallory"
+  make_pr 2 feat-2 f2.txt
+  sha1="$(pr_head_of 1)"
+  sha2="$(pr_head_of 2)"
+  set_pr 1 "$(owner_review "$old_sha")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: not authorised: the repo owner approved $old_sha, not head $sha1; skipping"* ]]
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  run git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  [ "$status" -eq 1 ]
+}
+
+@test "38. an owner PR labelled by someone else is skipped" {
+  make_pr 1 feat-1 f1.txt
+  set_pr 1 '.labelActor = {login: "mallory", id: 4242, type: "User"}'
+  before="$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: not authorised: queue:ready was applied by mallory, not the repo owner; skipping"* ]]
+  [[ "$output" == *"nothing to land"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "39. a failed authorisation lookup skips the PR instead of landing it" {
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/gate-404"
+  before="$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: authorisation lookup failed: gh api repos/{owner}/{repo}/pulls/1; skipping"* ]]
+  [[ "$output" == *"nothing to land"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
 # Signs commits in the sandbox repo with a throwaway SSH key.
 enable_sandbox_signing() {
   git -C "$MT_REPO" config commit.gpgsign true
@@ -946,7 +1051,7 @@ enable_sandbox_signing() {
   git -C "$MT_REPO" config gpg.ssh.program ssh-keygen
 }
 
-@test "36. QUEUE_REQUIRE_SIGNED=true skips an unsigned PR even when commit.gpgsign is false" {
+@test "40. QUEUE_REQUIRE_SIGNED=true skips an unsigned PR even when commit.gpgsign is false" {
   make_pr 1 feat-unsigned f1.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
   enable_sandbox_signing
@@ -964,7 +1069,7 @@ enable_sandbox_signing() {
   ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
 }
 
-@test "37. QUEUE_REQUIRE_SIGNED=false lands an unsigned PR even when commit.gpgsign is true" {
+@test "41. QUEUE_REQUIRE_SIGNED=false lands an unsigned PR even when commit.gpgsign is true" {
   make_pr 1 feat-unsigned f1.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
   enable_sandbox_signing
@@ -974,7 +1079,7 @@ enable_sandbox_signing() {
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
 }
 
-@test "38. an invalid QUEUE_REQUIRE_SIGNED stops the run before any PR is read" {
+@test "42. an invalid QUEUE_REQUIRE_SIGNED stops the run before any PR is read" {
   make_pr 1 feat-1 f1.txt
   before="$(origin_sha refs/heads/main)"
 
@@ -985,7 +1090,7 @@ enable_sandbox_signing() {
   [ "$(origin_sha refs/heads/main)" = "$before" ]
 }
 
-@test "39. a train whose branch is changed outside it is rebuilt, not blamed on its PR" {
+@test "43. a train whose branch is changed outside it is rebuilt, not blamed on its PR" {
   make_pr 1 feat-1 f1.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
   echo 1 >"$MT_FIX/train-hijack-count"
@@ -997,7 +1102,7 @@ enable_sandbox_signing() {
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
 }
 
-@test "40. a train branch changed outside the train on every attempt stops after QUEUE_MAX_REBUILDS" {
+@test "44. a train branch changed outside the train on every attempt stops after QUEUE_MAX_REBUILDS" {
   export QUEUE_MAX_REBUILDS=1
   make_pr 1 feat-1 f1.txt
   before="$(origin_sha refs/heads/main)"
@@ -1010,14 +1115,14 @@ enable_sandbox_signing() {
   [ "$(origin_sha refs/heads/main)" = "$before" ]
 }
 
-@test "41. the train PR body warns against updating the train branch" {
+@test "45. the train PR body warns against updating the train branch" {
   make_pr 1 feat-1 f1.txt
   run bash "$script"
   [ "$status" -eq 0 ]
   grep -q 'Do not push to this branch or press "Update branch"' "$MT_FIX/calls.log"
 }
 
-@test "42. main moving while the train's CI is still running rebuilds the train at once" {
+@test "46. main moving while the train's CI is still running rebuilds the train at once" {
   make_pr 1 feat-1 f1.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
   touch "$MT_FIX/move-main-once"
@@ -1034,7 +1139,7 @@ enable_sandbox_signing() {
   grep -qxF "moved-main.txt" <<<"$(git -C "$MT_ORIGIN" ls-tree -r --name-only "$main_tip")"
 }
 
-@test "43. a red train whose base moved is retested on the new main, not blamed on its PR" {
+@test "47. a red train whose base moved is retested on the new main, not blamed on its PR" {
   make_pr 1 feat-1 f1.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
   touch "$MT_FIX/move-main-once"
@@ -1048,7 +1153,7 @@ enable_sandbox_signing() {
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
 }
 
-@test "44. a train that keeps falling behind stops after QUEUE_MAX_REBUILDS without blaming its PR" {
+@test "48. a train that keeps falling behind stops after QUEUE_MAX_REBUILDS without blaming its PR" {
   export QUEUE_MAX_REBUILDS=0
   make_pr 1 feat-1 f1.txt
   touch "$MT_FIX/move-main-once"

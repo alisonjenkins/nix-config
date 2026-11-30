@@ -1,4 +1,4 @@
-# Build and publish the merge-train OCI image (decision git/0005).
+# Build and publish the merge-train OCI image (decision git/0006).
 #
 # Builds .#merge-train-image with Nix and pushes it to
 # ghcr.io/alisonjenkins/merge-train:<UTC date>_<HH-MM>-<sha7>. There is no

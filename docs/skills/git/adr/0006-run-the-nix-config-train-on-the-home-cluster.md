@@ -1,4 +1,4 @@
-# 0005. Run the nix-config merge train as a CronJob on the home cluster
+# 0006. Run the nix-config merge train as a CronJob on the home cluster
 
 - Status: Accepted
 - Date: 2026-11-30

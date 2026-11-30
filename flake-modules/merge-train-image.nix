@@ -1,4 +1,4 @@
-# OCI image that runs the merge train (decision git/0005) as a CronJob on
+# OCI image that runs the merge train (decision git/0006) as a CronJob on
 # home-k8s-master-1. home-cluster pins it by digest:
 #   clusters/home-cluster-1/flux-system/merge-train/cronjob.yaml
 # Published to ghcr.io/alisonjenkins/merge-train by
@@ -69,7 +69,7 @@
             ];
             Labels = {
               "org.opencontainers.image.source" = "https://github.com/alisonjenkins/nix-config";
-              "org.opencontainers.image.description" = "nix-config merge train (decision git/0005)";
+              "org.opencontainers.image.description" = "nix-config merge train (decision git/0006)";
             };
           };
         };

@@ -85,7 +85,7 @@ gh() {
 # 1. Work-safety guards
 # The PR gates run these helpers and read only their exit status, so a
 # missing one would read as "this PR has fixups" for every PR. Stop instead.
-for helper in check-no-fixups.sh verify-signed.sh; do
+for helper in merge-train-gate.sh check-no-fixups.sh verify-signed.sh; do
   if [[ ! -x "$script_dir/$helper" ]]; then
     die "helper script missing or not executable: $script_dir/$helper (install merge-train.sh together with its scripts directory)"
   fi
@@ -194,6 +194,15 @@ eligible() {
     return 1
   fi
 
+  # Who may put a PR on the train (decision git/0005). A failed lookup
+  # skips the PR this run rather than landing it unchecked.
+  local verdict
+  if ! verdict="$("$script_dir/merge-train-gate.sh" "$number" "$head" 2>&1)"; then
+    log "$verdict; skipping"
+    return 1
+  fi
+  log "$verdict"
+
   state="$(checks_state "$head")"
   if [[ "$state" != "ok" ]]; then
     log "PR #$number: checks state is '$state' on $head; skipping"
@@ -219,11 +228,10 @@ eligible() {
 git fetch --quiet --prune "$remote"
 
 raw_prs="$(gh pr list --base "$base" --state open --label "$ready_label" --limit 100 \
-  --json number,title,headRefName,headRefOid,isDraft,labels,isCrossRepository,author)"
+  --json number,title,headRefName,headRefOid,isDraft,labels,isCrossRepository)"
 
 # shellcheck disable=SC2016 # jq expressions
 candidate_rows="$(jq -r \
-  --arg owner "$required_owner" \
   --arg hold "$hold_label" \
   --arg conflict "$conflict_label" \
   --arg failed "$failed_label" '
@@ -231,12 +239,6 @@ candidate_rows="$(jq -r \
   | .[]
   | select(.isDraft | not)
   | select(.isCrossRepository | not)
-  | select(
-      .author.login == $owner
-      or (.author.is_bot == true)
-      or (.author.login | endswith("[bot]"))
-      or (.author.login | startswith("app/"))
-    )
   | [.labels[]?.name] as $names
   | select(($names | index($hold)) == null
       and ($names | index($conflict)) == null
