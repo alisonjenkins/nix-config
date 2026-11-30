@@ -586,6 +586,23 @@ in
     inherit (final.unstable) linux-firmware;
   };
 
+  # The virtualisation stack, all from one nixpkgs set so libvirtd, the QEMU
+  # it probes and the virt-manager client never skew. libvirt 10.9.0 driving
+  # a newer QEMU segfaulted in virQEMUCapsProbeQMPCPUDefinitions. Change
+  # `from` to move every piece together. NixVirt's nixpkgs follows
+  # (flake.nix) must name the same input; modules/libvirtd asserts it.
+  virt-stack = final: _prev: let
+    from = final;
+  in {
+    virtStack = {
+      inherit (from) libvirt swtpm virtiofsd virt-manager;
+      qemu = from.qemu_kvm;
+      # Secure boot and TPM, prebuilt on cache.nixos.org. Guests boot QEMU's
+      # own edk2 copies (/run/libvirt/nix-ovmf), not this package.
+      OVMF = from.OVMFFull;
+    };
+  };
+
   tmux-sessionizer = final: _prev: {
     tmux-sessionizer = inputs.tmux-sessionizer.packages.${final.stdenv.hostPlatform.system}.default;
   };
