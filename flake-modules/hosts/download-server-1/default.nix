@@ -189,8 +189,16 @@ in {
 
         boot = {
           kernelPackages = pkgs.linuxPackages_latest;
+          # Serial console as the LUKS unlock fallback. ttyS0 is last, so it
+          # is /dev/console: systemd's LUKS passphrase prompt, the emergency
+          # shell and a serial getty appear there. Use it when initrd SSH
+          # (port 2222) fails: `virsh console download-server-1` under
+          # libvirt, `sudo cloud-hypervisor-console download-server-1` on
+          # home-kvm-hypervisor-1 under cloud-hypervisor.
           kernelParams = [
             "irqpoll"
+            "console=tty0"
+            "console=ttyS0,115200"
           ];
           # Enable NFS client and server support (server for BTFS streaming export)
           supportedFilesystems = [ "nfs" "nfs4" ];
