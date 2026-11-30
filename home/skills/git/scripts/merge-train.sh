@@ -134,13 +134,16 @@ if ! flock --nonblock "$lock_fd"; then
 fi
 
 # Print "ok", "pending", "failing" or "none" for the checks on a commit.
+# Only the newest run of each check counts: a run that a later push or
+# retarget cancelled (workflow concurrency) is superseded by its rerun,
+# and must not mark the commit failing once that rerun passes.
 checks_state() {
   local sha="$1"
   if [[ -z "$required_checks" ]]; then
     # shellcheck disable=SC2016 # jq variables, not shell ones
     gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" \
       --jq '
-        .check_runs as $runs
+        (.check_runs | group_by(.name) | map(max_by(.id))) as $runs
         | if ($runs | length) == 0 then "none"
           elif any($runs[]; .status != "completed") then "pending"
           elif all($runs[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") then "ok"
@@ -152,7 +155,7 @@ checks_state() {
     req_json="$(jq -n '$ARGS.positional' --args "${req[@]}")"
     # shellcheck disable=SC2016 # jq variables, not shell ones
     gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -r --argjson req "$req_json" '
-      .check_runs as $runs
+      (.check_runs | group_by(.name) | map(max_by(.id))) as $runs
       | if ($runs | length) == 0 then "none"
         else
           ($runs | map(select(.name as $n | ($req | index($n) != null)))) as $rel
