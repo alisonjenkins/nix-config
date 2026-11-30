@@ -54,6 +54,8 @@
   };
 
   modules.vr.enableOpenSourceVR = true;
+  # The quality and fast profiles take nearly all 16 GiB of VRAM.
+  modules.vr.session.stopLocalLlm = true;
   modules.vr.steamvrSettings = {
     driver_vrlink = {
       # SteamVR's own default is false for both -- re-enabled here because
