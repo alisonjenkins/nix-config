@@ -1619,7 +1619,7 @@ in
         unstable.devenv
         unstable.github-copilot-cli
         unstable.mission-center
-        unstable.nvtopPackages.amd
+        unstable.nvtop
         unstable.opencode
         unstable.teamtype
         unzip
