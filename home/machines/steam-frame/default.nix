@@ -117,7 +117,9 @@ in
     enable = true;
     packages = [
       "org.mozilla.firefox" # steamFrame.firefox's launcher wraps this one
-      "im.riot.Riot" # Element, for the Matrix server
+      "app.zen_browser.zen"
+      # No Matrix client yet: Photon has no aarch64 binary or Flatpak, and
+      # its Bevy UI needs GPU drivers Nix-built apps don't get here.
     ];
     uninstallUnmanaged = false;
     # Weekly `flatpak update` via a user timer; switches stay idempotent.
