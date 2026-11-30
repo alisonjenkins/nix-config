@@ -93,6 +93,7 @@ for the live-maintenance runbook.
 | # | Decision | Status |
 |---|---|---|
 | [0063](0063-unlock-homelab-luks-over-initrd-ssh-with-static-addresses.md) | Unlock homelab LUKS over initrd SSH, with static addresses and an on-host key | Accepted, pending live test |
+| [0071](0071-run-homelab-vms-under-cloud-hypervisor.md) | Run homelab VMs under cloud-hypervisor, from an in-repo module | Proposed |
 
 ## CI
 
