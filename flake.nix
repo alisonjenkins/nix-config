@@ -51,6 +51,14 @@
       url = "github:lhns/steam-frame-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Alison's Matrix client. Built from source on the Steam Frame
+    # (homeConfigurations.steamos): the binary cache has no aarch64-linux
+    # builds. Follows nixpkgs so its libraries and the Mesa the Frame wrapper
+    # adds (home/machines/steam-frame) share one glibc.
+    photon = {
+      url = "github:alisonjenkins/photon";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     luks-controller-unlock = {
       url = "github:alisonjenkins/luks-controller-unlock";
       # Follow nixpkgs_unstable: upstream's flake.nix tracks nixos-unstable
