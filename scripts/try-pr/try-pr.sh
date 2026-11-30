@@ -130,12 +130,21 @@ fi
 [[ "$head_repo" == "$repo" ]] || refuse "PR #$pr comes from $head_repo, not $repo"
 [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]] || lookup_failed "PR #$pr has no head commit"
 [[ "$base_ref" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || lookup_failed "PR #$pr has an unexpected base branch name"
+# Merging onto a base other than main would build that base's commits, which
+# nothing here vetted. --as-is builds only the PR's own commits.
+[[ "$as_is" == true || "$base_ref" == main ]] ||
+  refuse "PR #$pr targets $base_ref; the default build merges onto main, so retarget it or use --as-is"
 
 commits="$(gh api --paginate "repos/$repo/pulls/$pr/commits" | jq -s 'add // []')" ||
   lookup_failed "could not list PR #$pr's commits"
 count="$(jq length <<<"$commits")"
 # GitHub lists at most 250 commits for a PR; a longer one cannot be checked.
 ((count > 0 && count < 250)) || refuse "PR #$pr has $count commits; cannot check them all"
+# The list must describe the head that was read above: if the PR moved in
+# between, the vouch below would be about other commits.
+list_head="$(jq -r '.[-1].sha // ""' <<<"$commits")"
+[[ "$list_head" == "$head_sha" ]] ||
+  refuse "PR #$pr moved to ${list_head:0:12} while it was being checked at ${head_sha:0:12}; run again"
 
 # shellcheck disable=SC2016 # jq variables, not shell ones
 not_vouched="$(jq -r --argjson o "$owner_id" --argjson w "$webflow_id" '
@@ -176,28 +185,44 @@ if [[ ! -d "$clone/.git" ]]; then
     lookup_failed "could not clone $repo into $clone"
 fi
 
+# Refs unique to this run, so a concurrent run's clean-up cannot remove them.
+head_ref="refs/try-pr/$pr-$$"
+base_ref_local="refs/try-pr/base-$pr-$$"
+worktree=""
+cleanup() {
+  if [[ -n "$worktree" ]]; then
+    git -C "$clone" worktree remove --force "$worktree" >/dev/null 2>&1 || rm -rf "$worktree"
+  fi
+  git -C "$clone" update-ref -d "$head_ref" >/dev/null 2>&1 || true
+  git -C "$clone" update-ref -d "$base_ref_local" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
 git -C "$clone" fetch --quiet --no-tags origin \
-  "+refs/pull/$pr/head:refs/try-pr/$pr" "+refs/heads/$base_ref:refs/try-pr/base-$pr" ||
+  "+refs/pull/$pr/head:$head_ref" "+refs/heads/$base_ref:$base_ref_local" ||
   lookup_failed "could not fetch PR #$pr"
-fetched="$(git -C "$clone" rev-parse "refs/try-pr/$pr")"
+fetched="$(git -C "$clone" rev-parse "$head_ref")"
 if [[ "$fetched" != "$head_sha" ]]; then
   refuse "PR #$pr moved to ${fetched:0:12} after it was checked at ${head_sha:0:12}; run again"
 fi
+# Every commit that the build adds to the base must be one the check above
+# looked at (unless the owner approved the head as a whole).
+if [[ -z "$not_vouched" ]]; then
+  unchecked="$(comm -23 \
+    <(git -C "$clone" rev-list "$base_ref_local..$head_sha" | sort) \
+    <(jq -r '.[].sha' <<<"$commits" | sort))"
+  [[ -z "$unchecked" ]] ||
+    refuse "PR #$pr's head brings commits GitHub did not list for it: $(head -c 12 <<<"$unchecked")..."
+fi
 
 worktree="$(mktemp -d "${TMPDIR:-/tmp}/try-pr-$pr.XXXXXX")"
-cleanup() {
-  git -C "$clone" worktree remove --force "$worktree" >/dev/null 2>&1 || rm -rf "$worktree"
-  git -C "$clone" update-ref -d "refs/try-pr/$pr" >/dev/null 2>&1 || true
-  git -C "$clone" update-ref -d "refs/try-pr/base-$pr" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
 rmdir "$worktree"
 git -C "$clone" worktree add --quiet --detach "$worktree" "$head_sha" ||
   lookup_failed "could not check out PR #$pr"
 
 built_desc="PR #$pr at ${head_sha:0:12}"
 if [[ "$as_is" == false ]]; then
-  base_sha="$(git -C "$clone" rev-parse "refs/try-pr/base-$pr")"
+  base_sha="$(git -C "$clone" rev-parse "$base_ref_local")"
   if ! git -C "$worktree" -c user.name=try-pr -c user.email=try-pr@localhost \
     -c commit.gpgsign=false merge --quiet --no-ff --no-edit \
     -m "try-pr: PR #$pr onto $base_ref" "$base_sha" >/dev/null 2>&1; then

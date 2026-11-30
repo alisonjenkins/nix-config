@@ -17,10 +17,12 @@ just try-pr 1208 --build --host home-k8s-master-1   # build only, any host
    every commit is GitHub-verified and committed by the owner (a web-flow
    "Update branch" commit authored by the owner counts), or the owner's
    latest review approves exactly the current head. Closed, merged and fork
-   PRs are refused.
+   PRs are refused, and so is a PR that targets a branch other than `main`
+   (unless `--as-is`).
 2. Fetches the PR head into a dedicated clone
    (`~/git/merge-trains/try/nix-config`, created on first use) and checks the
-   fetched commit is the one it vetted. Your own checkout is never touched.
+   fetched commit is the one it vetted, and that every commit it adds to
+   `main` was in the list it vetted. Your own checkout is never touched.
 3. Merges it onto the current `main` in a throwaway worktree, as the merge
    train will, so the machine does not lose what landed on main since the PR
    branched. `--as-is` builds the PR head alone.
@@ -43,7 +45,9 @@ just try-pr 1208 --build --host home-k8s-master-1   # build only, any host
 
 | Message | What to do |
 |---|---|
-| `these commits are not GitHub-verified commits by the owner` | Re-sign them on a device (`git commit -S`, or `git rebase --exec 'git commit --amend --no-edit -S'`), push, run again. Or approve the PR at its head. |
+| `these commits are not GitHub-verified commits by the owner` | Re-sign them on a device: `git fetch origin main`, then `git rebase --exec 'git commit --amend --no-edit -S' origin/main` on the PR branch (one commit: `git commit --amend --no-edit -S`), then `git push --force-with-lease`, and run again. Or approve the PR at its head. |
+| `targets <branch>; the default build merges onto main` | Retarget the PR to `main`, or `--as-is` to build its head alone. |
+| `brings commits GitHub did not list for it` | The head holds commits the check did not see. Run again; if it persists, look at the PR's history. |
 | `moved to ... after it was checked` | Someone pushed while it ran. Run again. |
 | `does not merge cleanly onto main` | Rebase the PR, or `--as-is` to build its head alone. |
 | `activates on this machine (...), not <host>` | Run it on that host, or use `--build`. |

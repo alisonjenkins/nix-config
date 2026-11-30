@@ -54,6 +54,11 @@ EOF
   chmod +x "$fakes"/*
   export PATH="$fakes:$PATH"
 
+  # Only the fixture repos below, never a repository the caller's
+  # environment points at.
+  unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE \
+    GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_CEILING_DIRECTORIES
+
   # A bare origin with main and the PR's head ref, and the try clone of it.
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
   export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig"
@@ -78,16 +83,16 @@ EOF
   export TMPDIR="$BATS_TEST_TMPDIR"
 }
 
-# pull [state] [merged] [head-repo]
+# pull [state] [merged] [head-repo] [base-branch]
 pull() {
-  jq -n --arg s "${1:-open}" --argjson m "${2:-false}" --arg r "${3:-$REPO}" --arg h "$HEAD_SHA" \
-    '{state: $s, merged: $m, base: {ref: "main"}, head: {sha: $h, repo: {full_name: $r}}}' \
+  jq -n --arg s "${1:-open}" --argjson m "${2:-false}" --arg r "${3:-$REPO}" --arg h "$HEAD_SHA" --arg b "${4:-main}" \
+    '{state: $s, merged: $m, base: {ref: $b}, head: {sha: $h, repo: {full_name: $r}}}' \
     >"$FIX/pulls_7.json"
 }
 
-# commit <verified> <committer-json> [author-json]; appends one page.
+# commit <verified> <committer-json> [author-json] [sha]; appends one page.
 commit() {
-  jq -n --argjson v "$1" --argjson c "$2" --argjson a "${3:-$2}" --arg h "$HEAD_SHA" \
+  jq -n --argjson v "$1" --argjson c "$2" --argjson a "${3:-$2}" --arg h "${4:-$HEAD_SHA}" \
     '[{sha: $h, committer: $c, author: $a, commit: {message: "the fix\nbody", verification: {verified: $v}}}]' \
     >>"$FIX/pulls_7_commits.json"
 }
@@ -339,6 +344,7 @@ EOF
 @test "a PR that conflicts with main is refused" {
   pull
   commit true "$OWNER"
+  first="$HEAD_SHA"
   git -C "$work" checkout --quiet fix
   echo pr-side >"$work/shared.txt"
   git -C "$work" commit --quiet -am "pr edits shared"
@@ -346,6 +352,7 @@ EOF
   HEAD_SHA="$(git -C "$work" rev-parse fix)"
   pull
   : >"$FIX/pulls_7_commits.json"
+  commit true "$OWNER" "$OWNER" "$first"
   commit true "$OWNER"
   main_moves main-side shared.txt
   try 7
@@ -409,4 +416,66 @@ EOF
   try --frobnicate 7
   [ "$status" -eq 2 ]
   [[ "$output" == *"Usage: try-pr.sh"* ]]
+}
+
+@test "a PR based on another branch is refused unless --as-is" {
+  git -C "$work" push --quiet origin main:refs/heads/other
+  pull open false "$REPO" other
+  commit true "$OWNER"
+  try 7
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"targets other; the default build merges onto main"* ]]
+  run ! grep -q "nix build" "$LOG"
+  try --no-report --as-is 7
+  [ "$status" -eq 0 ]
+}
+
+@test "a commit list that ends at another head is refused" {
+  pull
+  commit true "$OWNER" "$OWNER" 3333333333333333333333333333333333333333
+  try 7
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"moved to 333333333333 while it was being checked"* ]]
+  run ! grep -q "nix build" "$LOG"
+}
+
+@test "a head that brings commits GitHub did not list is refused" {
+  # Two commits on the PR, but the list vouches only for the head.
+  first="$HEAD_SHA"
+  git -C "$work" checkout --quiet fix
+  echo more >>"$work/fix.txt"
+  git -C "$work" commit --quiet -am "second commit"
+  git -C "$work" push --quiet --force origin "fix:refs/pull/7/head"
+  HEAD_SHA="$(git -C "$work" rev-parse fix)"
+  pull
+  commit true "$OWNER"
+  try 7
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"brings commits GitHub did not list for it: ${first:0:12}"* ]]
+  run ! grep -q "nix build" "$LOG"
+}
+
+@test "a head whose every commit is listed and vouched for is built" {
+  first="$HEAD_SHA"
+  git -C "$work" checkout --quiet fix
+  echo more >>"$work/fix.txt"
+  git -C "$work" commit --quiet -am "second commit"
+  git -C "$work" push --quiet --force origin "fix:refs/pull/7/head"
+  HEAD_SHA="$(git -C "$work" rev-parse fix)"
+  pull
+  commit true "$OWNER" "$OWNER" "$first"
+  commit true "$OWNER"
+  try --no-report 7
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"all 2 commit(s) are signed by the owner"* ]]
+}
+
+@test "run refs are unique to the run" {
+  pull
+  commit true "$OWNER"
+  # A ref a concurrent run of the same PR holds must survive this run.
+  git -C "$TRY_PR_CLONE" update-ref refs/try-pr/7-1 "$HEAD_SHA"
+  try --no-report 7
+  [ "$status" -eq 0 ]
+  git -C "$TRY_PR_CLONE" rev-parse --verify -q refs/try-pr/7-1
 }

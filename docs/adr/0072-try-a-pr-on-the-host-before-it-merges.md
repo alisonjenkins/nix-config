@@ -17,10 +17,13 @@ worked. Only a switch on the host could.
 Add `scripts/try-pr/try-pr.sh` (`just try-pr <pr>`): build a PR, merged onto
 the current main, for the machine it runs on, and activate it with
 `switch-to-configuration test` by default. It only builds a PR the owner
-vouches for: every commit GitHub-verified and committed by the owner, or an
-owner approval of exactly the current head. It fetches into a dedicated
-clone, checks the fetched head is the one it vetted, and builds with bounded
-cores and jobs. It reports a non-required `host-tested/<host>` status.
+vouches for: every commit GitHub-verified and either committed by the owner
+or, for GitHub's own web-flow commits such as "Update branch", authored by
+the owner and signed by GitHub; or an owner approval of exactly the current
+head. A PR must target main unless `--as-is` builds its head alone, so no
+unvetted base commits are built. It fetches into a dedicated clone, checks
+the fetched head is the one it vetted and that every commit it adds to the
+base was in the vetted list, and builds with bounded cores and jobs. It reports a non-required `host-tested/<host>` status.
 
 ## Alternatives rejected
 
@@ -36,16 +39,17 @@ cores and jobs. It reports a non-required `host-tested/<host>` status.
 ## Consequences
 
 - A machine can run code that has not passed the train. It is only code the
-  owner signed or approved, which is no wider than switching from a local
-  branch.
-- `--test` leaves no boot entry, so a reboot always returns to main's
-  generation.
+  owner committed (or pressed "Update branch" for) or approved, which is no
+  wider than switching from a local branch.
+- `--test` leaves no boot entry, so a reboot returns to the generation that
+  was the boot default before: main's, unless an earlier `--switch` or
+  `--boot` made a PR's the default.
 
 ## Evidence
 
-- `scripts/try-pr/tests/try-pr.bats`: 31 tests. A hand mutation run of 17
-  mutants over the authorisation, fetch, build-bounds, activation and report
-  paths killed all 17.
+- `scripts/try-pr/tests/try-pr.bats`: 36 tests. A hand mutation run of 21
+  mutants over the authorisation, base and commit-list checks, fetch check,
+  build bounds, activation and report paths killed all 21.
 - Merge-train timings for 2026-11-30 (trains #1187 to #1211): median label to
   main about 16 minutes, train CI about 7.5.
 
