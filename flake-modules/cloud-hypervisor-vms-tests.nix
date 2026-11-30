@@ -17,7 +17,8 @@ in
           guestKernel = pkgs.linuxPackages.kernel;
 
           guestModules = pkgs.makeModulesClosure {
-            kernel = guestKernel;
+            # Modules live in the kernel's "modules" output.
+            kernel = guestKernel.modules;
             firmware = pkgs.emptyDirectory;
             # allowMissing: some of these are built in.
             allowMissing = true;
@@ -36,9 +37,13 @@ in
             mount -t sysfs sys /sys
             mount -t devtmpfs dev /dev
             for m in virtio_pci virtio_blk virtio_net evdev button; do
-              modprobe "$m" 2>/dev/null
+              modprobe "$m" 2>/dev/ttyS0
             done
-            sleep 1
+            # Devices probe asynchronously; report only once they are there.
+            for i in $(seq 30); do
+              [ -e /sys/class/net/eth0 ] && [ -e /sys/block/vda ] && break
+              sleep 1
+            done
             ip link set eth0 up
             ip addr add 10.0.99.2/24 dev eth0
             (
