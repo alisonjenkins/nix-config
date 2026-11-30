@@ -1517,10 +1517,17 @@ in
     # which overrode nix-daemon's declared cap from then on. It now sets the
     # quota with --runtime; this clears the file the old hook left behind.
     # An activation script runs before switch-to-configuration reloads
-    # systemd, so the declared cap is back from this switch on.
-    system.activationScripts.gamemodeStaleNixDaemonQuota = mkIf cfg.gaming.enable ''
+    # systemd, so the declared cap is back from this switch on. Not behind
+    # gaming.enable: a host that turns gaming off still has the stale file.
+    system.activationScripts.gamemodeStaleNixDaemonQuota = ''
       rm -f /etc/systemd/system.control/nix-daemon.service.d/50-CPUQuota.conf
     '';
+
+    # nix-daemon-cap's holder directory. Sticky and world-writable, since
+    # GameMode's hooks run as the user. modules/vr declares the same entry.
+    systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d = mkIf cfg.gaming.enable {
+      mode = "1777";
+    };
 
     # Create shader cache directories automatically
     systemd.tmpfiles.rules = mkIf cfg.gaming.enable ([
@@ -1836,12 +1843,13 @@ in
 
             custom = {
               # Throttle nix-daemon to 80% CPU when gaming, restore when done.
-              # --runtime, and back to the declared value: a plain
-              # set-property writes /etc/systemd/system.control, which
-              # outranks the unit's own drop-ins, so `CPUQuota=` at the end
-              # removed the host's declared cap for good, across reboots.
-              start = "${pkgs.libnotify}/bin/notify-send 'GameMode started'; ${pkgs.systemd}/bin/systemctl set-property --runtime nix-daemon.service CPUQuota=80%";
-              end = "${pkgs.libnotify}/bin/notify-send 'GameMode ended'; ${pkgs.systemd}/bin/systemctl set-property --runtime nix-daemon.service CPUQuota=${config.systemd.services.nix-daemon.serviceConfig.CPUQuota or ""}";
+              # Through nix-daemon-cap, which shares the cap with the SteamVR
+              # session watcher (modules/vr) and sets it with --runtime. A
+              # plain set-property writes /etc/systemd/system.control, which
+              # outranks the unit's drop-ins, so the old `CPUQuota=` at the
+              # end removed the host's declared cap for good.
+              start = "${pkgs.libnotify}/bin/notify-send 'GameMode started'; ${lib.getExe pkgs.nix-daemon-cap} hold gamemode 80% '${config.systemd.services.nix-daemon.serviceConfig.CPUQuota or ""}'";
+              end = "${pkgs.libnotify}/bin/notify-send 'GameMode ended'; ${lib.getExe pkgs.nix-daemon-cap} release gamemode '${config.systemd.services.nix-daemon.serviceConfig.CPUQuota or ""}'";
             };
           }
 
