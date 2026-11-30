@@ -342,6 +342,7 @@ format_train_body() {
   for num in "$@"; do
     printf -- '- #%s: %s\n' "$num" "${pr_title[$num]}"
   done
+  printf '\nOpened by the merge train. Do not push to this branch or press "Update branch": that cancels its CI and the train rebuilds.\n'
 }
 
 wait_for_train_checks() {
@@ -377,6 +378,16 @@ wait_for_train_checks() {
   done
 }
 
+# True when the remote train branch no longer points at the train this run
+# pushed: someone pressed "Update branch" on the train PR or pushed to it.
+# That push cancels the train's CI, which must not be blamed on its PRs.
+train_branch_moved() {
+  local line sha
+  line="$(git ls-remote "$remote" "refs/heads/$train_branch")"
+  sha="${line%%[[:space:]]*}"
+  [[ "$sha" != "$train_head" ]]
+}
+
 # 4. Test the train once (with flaky retry)
 train_pr_num=""
 train_pr_url=""
@@ -408,6 +419,10 @@ test_train() {
 
   local result
   result="$(wait_for_train_checks "$train_head")"
+  if [[ "$result" == "failing" ]] && train_branch_moved; then
+    train_test_result="moved"
+    return 0
+  fi
   if [[ "$result" == "failing" ]]; then
     log "train #$train_pr_num failed on first attempt ($train_head); rerunning failed workflows once"
     local run_id
@@ -417,6 +432,9 @@ test_train() {
       gh run rerun "$run_id" --failed
     done < <(gh run list --commit "$train_head" --json databaseId,conclusion --jq '.[] | select(.conclusion=="failure") | .databaseId')
     result="$(wait_for_train_checks "$train_head")"
+    if [[ "$result" == "failing" ]] && train_branch_moved; then
+      result="moved"
+    fi
   fi
 
   train_test_result="$result"
@@ -521,6 +539,14 @@ while ((${#pending[@]} > 0)); do
       # Keep a halved cap after a green half lands: the culprit is still queued.
       land_train
       break
+    elif [[ "$train_test_result" == "moved" ]]; then
+      rebuilds=$((rebuilds + 1))
+      if ((rebuilds > max_rebuilds)); then
+        die "$train_branch was changed outside the train more than QUEUE_MAX_REBUILDS ($max_rebuilds) times; do not push to it or press \"Update branch\" on the train PR"
+      fi
+      log "$train_branch was changed outside the train while CI ran (no longer $train_head); its CI result does not count against the PRs; rebuilding (rebuild $rebuilds/$max_rebuilds)"
+      git fetch --quiet "$remote"
+      continue
     else
       if ((${#members[@]} == 1)); then
         bad_num="${members[0]}"

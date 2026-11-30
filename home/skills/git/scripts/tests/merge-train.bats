@@ -196,6 +196,32 @@ case "\$cmd:\$sub" in
       git -C "\$side" push -q origin main
     fi
 
+    # train-hijack-count: someone presses "Update branch" on the train PR N
+    # times. Each press puts a commit on queue/train and cancels the CI of
+    # the train the script pushed.
+    if \$is_train && [[ -f "\$MT_FIX/train-hijack-count" ]]; then
+      left="\$(cat "\$MT_FIX/train-hijack-count")"
+      if ((left > 0)); then
+        echo "\$((left - 1))" >"\$MT_FIX/train-hijack-count"
+        echo "\$sha" >>"\$MT_FIX/cancelled-shas"
+        hj="\$BATS_TEST_TMPDIR/hijack-clone"
+        rm -rf "\$hj"
+        git clone -q -b queue/train "\$MT_ORIGIN" "\$hj"
+        git -C "\$hj" -c user.email=web@example.com -c user.name=web -c commit.gpgsign=false \
+          commit -q --allow-empty -m "Merge branch 'main' into queue/train"
+        git -C "\$hj" push -q origin queue/train
+      fi
+    fi
+    # Cancelled while the hijack commit sits on top of it. A rebuild run in
+    # the same second can recreate the same sha; once it is the tip again,
+    # its CI runs afresh. (In real runs minutes pass, so the sha differs.)
+    train_now="\$(git -C "\$MT_ORIGIN" rev-parse --verify -q refs/heads/queue/train 2>/dev/null || true)"
+    if [[ "\$sha" != "\$train_now" && -f "\$MT_FIX/cancelled-shas" ]] && grep -qxF "\$sha" "\$MT_FIX/cancelled-shas"; then
+      json='{"total_count": 1, "check_runs": [{"id": 3, "name": "ci", "status": "completed", "conclusion": "cancelled"}]}'
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    fi
+
     if [[ -f "\$MT_FIX/no-checks" ]] || ( \$is_train && [[ -f "\$MT_FIX/train-no-checks" ]] ); then
       json='{"total_count": 0, "check_runs": []}'
       apply_jq "\$json" "\$jq_expr"
@@ -938,4 +964,36 @@ enable_sandbox_signing() {
   [[ "$output" == *"QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got 'yes'"* ]]
   ! grep -q '^gh pr list ' "$MT_FIX/calls.log"
   [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "39. a train whose branch is changed outside it is rebuilt, not blamed on its PR" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  echo 1 >"$MT_FIX/train-hijack-count"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"queue/train was changed outside the train while CI ran"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "40. a train branch changed outside the train on every attempt stops after QUEUE_MAX_REBUILDS" {
+  export QUEUE_MAX_REBUILDS=1
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+  echo 5 >"$MT_FIX/train-hijack-count"
+
+  run bash "$script"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"queue/train was changed outside the train more than QUEUE_MAX_REBUILDS (1) times"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "41. the train PR body warns against updating the train branch" {
+  make_pr 1 feat-1 f1.txt
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  grep -q 'Do not push to this branch or press "Update branch"' "$MT_FIX/calls.log"
 }
