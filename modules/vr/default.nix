@@ -220,6 +220,30 @@ in
       Also adds adb and a uaccess udev rule for Meta Quest headsets (USB
       vendor 2833) so the logged-in user can reach a Quest without root
     '';
+    session.nixDaemonCpuQuota = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "80%";
+      description = ''
+        CPUQuota to put on nix-daemon for as long as a SteamVR session runs,
+        so builds don't take CPU from the game and the stream encoder.
+        GameMode does the same for games launched through `gamemoderun`, but
+        VR games aren't, so it never fires for them. Set at runtime and put
+        back to nix-daemon's declared CPUQuota when the session ends. null
+        leaves nix-daemon alone.
+      '';
+    };
+    session.gpuProfile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "VR";
+      description = ''
+        A LACT profile (services.lact.settings.profiles) to hold for as long
+        as a SteamVR session runs, such as one with AMD's VR power profile
+        mode. Held over lactd's socket, so LACT goes back to its previous
+        profile when the session ends or the hold is lost. null holds none.
+      '';
+    };
     frameDongle.disablePowerSave = lib.mkEnableOption ''
       turning Wi-Fi power saving off on the Steam Frame's USB dongle
       (rtw89_8852cu, kernel 7.2+). With power save on, the link to the
@@ -503,6 +527,96 @@ in
       };
     };
   })
+
+  (lib.mkIf (cfg.enable && cfg.session.nixDaemonCpuQuota != null) (let
+    # Through nix-daemon-cap, which GameMode's hooks use too, so whichever
+    # of a game and a VR session ends first leaves the other's cap in
+    # place. The declared quota comes back with the last one.
+    declaredQuota = config.systemd.services.nix-daemon.serviceConfig.CPUQuota or "";
+    nixDaemonCap = lib.getExe pkgs.nix-daemon-cap;
+    capForSession = pkgs.writeShellScript "steamvr-session-nix-daemon" ''
+      sleeper=""
+      release() {
+        [ -n "$sleeper" ] && kill "$sleeper" 2>/dev/null && wait "$sleeper" 2>/dev/null
+        ${nixDaemonCap} release steamvr ${lib.escapeShellArg declaredQuota}
+        exit 0
+      }
+      trap release TERM INT
+      ${nixDaemonCap} hold steamvr ${lib.escapeShellArg cfg.session.nixDaemonCpuQuota} ${lib.escapeShellArg declaredQuota}
+      sleep infinity &
+      sleeper=$!
+      wait "$sleeper"
+    '';
+  in {
+    # Root-only unless modules.desktop's GameMode opens it to the gamemode
+    # group, whose hooks share the cap.
+    systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d = {
+      mode = lib.mkDefault "0755";
+      user = lib.mkDefault "root";
+      group = lib.mkDefault "root";
+    };
+
+    systemd.services.steamvr-session-nix-daemon = {
+      description = "Cap nix-daemon's CPU for the duration of a SteamVR session";
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "simple";
+        ExecStart = "${lib.getExe pkgs.steamvr-session-watch} ${capForSession}";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+    };
+  }))
+
+  (lib.mkIf (cfg.enable && cfg.session.gpuProfile != null) (let
+    # Asks lactd to hold the profile, then keeps the connection open. lactd
+    # drops a hold when its connection closes, for whatever reason, and
+    # goes back to the profile it had before. So the session's end, a
+    # crash, or a restart of this service all release it, and nothing is
+    # written to LACT's config (a read-only store file here).
+    holdProfile = pkgs.writers.writePython3 "lact-hold-profile" { } ''
+      import json
+      import signal
+      import socket
+      import sys
+
+      name = sys.argv[1]
+      sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+      sock.connect("/run/lactd.sock")
+      request = {"command": "hold_profile", "args": {"name": name}}
+      sock.sendall(json.dumps(request).encode() + b"\n")
+      reply = json.loads(sock.makefile().readline())
+      if reply.get("status") != "ok":
+          print("lact-hold-profile: could not hold {!r}: {}".format(
+              name, reply.get("data")), file=sys.stderr)
+          sys.exit(1)
+      print("lact-hold-profile: holding {!r} (hold {})".format(
+          name, reply.get("data")), file=sys.stderr)
+      signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+      # Returns only when lactd closes the connection (a daemon restart),
+      # which drops the hold. Exiting non-zero has the watcher take it again.
+      sock.recv(1)
+      print("lact-hold-profile: lactd closed the connection", file=sys.stderr)
+      sys.exit(75)
+    '';
+  in {
+    assertions = [{
+      assertion = config.services.lact.enable;
+      message = "modules.vr.session.gpuProfile holds a LACT profile, so it needs services.lact.enable.";
+    }];
+
+    systemd.services.steamvr-session-gpu-profile = {
+      description = "Hold the ${cfg.session.gpuProfile} LACT profile for the duration of a SteamVR session";
+      wantedBy = [ "multi-user.target" ];
+      after = [ "lactd.service" ];
+      serviceConfig = {
+        Type = "simple";
+        ExecStart = "${lib.getExe pkgs.steamvr-session-watch} ${holdProfile} ${lib.escapeShellArg cfg.session.gpuProfile}";
+        Restart = "on-failure";
+        RestartSec = "2s";
+      };
+    };
+  }))
 
   (lib.mkIf (cfg.enable && cfg.frameControl.enable) {
     environment.systemPackages = [ pkgs.frame-control ];
