@@ -71,8 +71,12 @@
       # Lets SteamVR run with no HMD attached -- this host runs it that way
       # often (Steam Frame streaming, WiVRn as the alternate OpenXR runtime).
       allowDisplayLockedMode = true;
-      # Compositor async reprojection off; affects frame timing, not cosmetic.
-      disableAsync = true;
+      # Async reprojection on (SteamVR's default). It was off from when it
+      # didn't work on Linux; vrcompositor-launcher has had cap_sys_nice
+      # (steamvr-setcap) for the high-priority queue it needs since, and
+      # SteamVR's Linux async support has been reworked. Set back to true
+      # if frame timing or stability gets worse.
+      disableAsync = false;
       mirrorViewDisplayMode = 0;
       showMirrorView = true;
       showAdvancedSettings = true;
