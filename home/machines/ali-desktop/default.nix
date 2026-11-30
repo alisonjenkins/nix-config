@@ -177,6 +177,11 @@
     repo = "alisonjenkins/photon";
     worktree = "${config.home.homeDirectory}/git/merge-trains/photon";
     sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
+    # Every 3 min instead of the 15 min default, so a PR labelled queue:ready
+    # waits minutes, not a quarter hour. Runs cannot overlap: the service is a
+    # oneshot, so a timer tick while a train is still waiting on CI starts
+    # nothing, and the script's run lock covers a manual start.
+    frequency = "*:0/3";
   };
 
   modules.helldivers2Mods = {
