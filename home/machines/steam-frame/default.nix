@@ -34,7 +34,6 @@ in
     ../../programs/gh
     ../../programs/git
     ../../programs/lsd
-    ../../programs/neovim
     ../../programs/nix-index
     ../../programs/ssh
     ../../programs/tmux
@@ -46,7 +45,13 @@ in
     # Home Manager release this config was first written for; never bump.
     stateVersion = "26.05";
     sessionVariables.EDITOR = "nvim";
+    # Plain nixpkgs neovim, not ali-neovim: that one builds a full nixvim
+    # (LSPs, DAP, rustaceanvim...) from source on aarch64, since the binary
+    # cache has no aarch64-linux builds, and its tests and Codeberg fetches
+    # have failed the switch on the Frame. Real editing happens over SSH on
+    # ali-desktop.
     packages = with pkgs; [
+      neovim
       btop
       curl
       fd
