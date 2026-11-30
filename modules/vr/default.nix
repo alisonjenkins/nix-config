@@ -529,21 +529,27 @@ in
   })
 
   (lib.mkIf (cfg.enable && cfg.session.nixDaemonCpuQuota != null) (let
-    systemctl = "${pkgs.systemd}/bin/systemctl";
-    # Put back to the declared value, or to none. --runtime keeps the change
-    # in /run, so even a crash mid-session can't outlive a reboot.
+    # Through nix-daemon-cap, which GameMode's hooks use too, so whichever
+    # of a game and a VR session ends first leaves the other's cap in
+    # place. The declared quota comes back with the last one.
     declaredQuota = config.systemd.services.nix-daemon.serviceConfig.CPUQuota or "";
+    nixDaemonCap = lib.getExe pkgs.nix-daemon-cap;
     capForSession = pkgs.writeShellScript "steamvr-session-nix-daemon" ''
-      restore() {
-        ${systemctl} set-property --runtime nix-daemon.service CPUQuota=${declaredQuota}
+      sleeper=""
+      release() {
+        [ -n "$sleeper" ] && kill "$sleeper" 2>/dev/null && wait "$sleeper" 2>/dev/null
+        ${nixDaemonCap} release steamvr ${lib.escapeShellArg declaredQuota}
         exit 0
       }
-      trap restore TERM INT
-      ${systemctl} set-property --runtime nix-daemon.service CPUQuota=${cfg.session.nixDaemonCpuQuota}
+      trap release TERM INT
+      ${nixDaemonCap} hold steamvr ${lib.escapeShellArg cfg.session.nixDaemonCpuQuota} ${lib.escapeShellArg declaredQuota}
       sleep infinity &
-      wait
+      sleeper=$!
+      wait "$sleeper"
     '';
   in {
+    systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d.mode = "1777";
+
     systemd.services.steamvr-session-nix-daemon = {
       description = "Cap nix-daemon's CPU for the duration of a SteamVR session";
       wantedBy = [ "multi-user.target" ];
@@ -581,8 +587,11 @@ in
       print("lact-hold-profile: holding {!r} (hold {})".format(
           name, reply.get("data")), file=sys.stderr)
       signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-      # Returns only when lactd closes the connection (a daemon restart).
+      # Returns only when lactd closes the connection (a daemon restart),
+      # which drops the hold. Exiting non-zero has the watcher take it again.
       sock.recv(1)
+      print("lact-hold-profile: lactd closed the connection", file=sys.stderr)
+      sys.exit(75)
     '';
   in {
     assertions = [{

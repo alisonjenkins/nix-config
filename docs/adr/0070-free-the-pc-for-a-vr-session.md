@@ -39,10 +39,16 @@ the first GameMode game removed the declared 2880% cap for good.
 `pkgs/steamvr-session-watch` runs a command for as long as vrserver's IPC
 segment `/dev/shm/u*-ValveIPCSharedObj-SteamVR` exists, the same signal as
 ADR 0016, waited on with inotify. The command gets SIGTERM when the session
-ends or the watcher stops. Three services use it, each behind its own option:
+ends or the watcher stops. A command that exits non-zero mid-session is
+started again, up to five times, so a LACT hold lost to a lactd restart
+comes back. One that exits 0 is done for the session. Three services use
+it, each behind its own option:
 
-- `modules.vr.session.nixDaemonCpuQuota` (system): sets nix-daemon's
-  CPUQuota with `--runtime` and puts the declared value back on TERM.
+- `modules.vr.session.nixDaemonCpuQuota` (system): holds a cap through
+  `pkgs/nix-daemon-cap`, which GameMode's hooks use too. Each holder is a
+  file under `/run/nix-daemon-cap`, the lowest quota held applies, and the
+  declared quota comes back only when the last holder releases. A game
+  ending mid-session, or the session ending mid-game, keeps the cap.
   ali-desktop uses GameMode's 80%.
 - `modules.vr.session.gpuProfile` (system): holds a LACT profile over
   `/run/lactd.sock` (`hold_profile`, LACT 0.10). lactd drops the hold when
@@ -54,14 +60,19 @@ ends or the watcher stops. Three services use it, each behind its own option:
   skill's `stop-local-profile.sh` with `LOCAL_LLM_FORCE_SWITCH=1` at session
   start. Nothing is reloaded at the end.
 
-GameMode's hooks now use `--runtime` and restore the declared quota. An
-activation script deletes the stale `50-CPUQuota.conf` the old hook left.
+GameMode's hooks now go through `nix-daemon-cap`, which always sets the
+quota with `--runtime`. An activation script deletes the stale
+`50-CPUQuota.conf` the old hook left, on every host.
 
 ## Confirmed and assumed
 
 Confirmed: the watcher starts, stops and restarts its command as a fake
-segment comes and goes, and stops it when the watcher itself gets TERM
-(fake inotifywait in a cloud session). `lact-hold-profile` sends
+segment comes and goes, stops it when the watcher itself gets TERM, retries
+a failing command up to its limit, and leaves a command that exited 0 alone
+(fake inotifywait in a cloud session). The create watch is confirmed in
+place ("Watches established.") before the last check for a segment, so one
+made in between is not missed. `nix-daemon-cap` keeps the lowest held quota
+until the last holder releases (fake systemctl). `lact-hold-profile` sends
 `hold_profile`, keeps the socket open and exits cleanly on TERM (fake lactd
 socket). LACT's `hold_profile` does not save the config
 (lact-daemon/src/server/handler.rs, `hold_profile`).
