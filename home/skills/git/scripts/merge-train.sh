@@ -345,6 +345,15 @@ format_train_body() {
   printf '\nOpened by the merge train. Do not push to this branch or press "Update branch": that cancels its CI and the train rebuilds.\n'
 }
 
+# True when the default branch on the remote is no longer the commit this
+# train was built on (a nightly lock update or another merge landed).
+base_moved() {
+  local line sha
+  line="$(git ls-remote "$remote" "refs/heads/$base")"
+  sha="${line%%[[:space:]]*}"
+  [[ -n "$sha" && "$sha" != "$train_base" ]]
+}
+
 wait_for_train_checks() {
   local sha="$1"
   local start_sec=$SECONDS
@@ -354,11 +363,17 @@ wait_for_train_checks() {
 
   while :; do
     state="$(checks_state "$sha")"
+    if [[ "$state" == "ok" ]]; then
+      echo "ok"
+      return 0
+    fi
+    # The train fell behind: a result against the old base is stale either
+    # way, so stop waiting and let the caller rebuild on the new base.
+    if base_moved; then
+      echo "base-moved"
+      return 0
+    fi
     case "$state" in
-      ok)
-        echo "ok"
-        return 0
-        ;;
       failing)
         echo "failing"
         return 0
@@ -421,6 +436,10 @@ test_train() {
   result="$(wait_for_train_checks "$train_head")"
   if [[ "$result" == "failing" ]] && train_branch_moved; then
     train_test_result="moved"
+    return 0
+  fi
+  if [[ "$result" == "base-moved" ]]; then
+    train_test_result="base-moved"
     return 0
   fi
   if [[ "$result" == "failing" ]]; then
@@ -539,6 +558,14 @@ while ((${#pending[@]} > 0)); do
       # Keep a halved cap after a green half lands: the culprit is still queued.
       land_train
       break
+    elif [[ "$train_test_result" == "base-moved" ]]; then
+      rebuilds=$((rebuilds + 1))
+      if ((rebuilds > max_rebuilds)); then
+        die "$base moved during CI more than QUEUE_MAX_REBUILDS ($max_rebuilds) times; the next run starts a fresh train"
+      fi
+      git fetch --quiet "$remote"
+      log "$base moved to $(git rev-parse --short "refs/remotes/$remote/$base") before train #$train_pr_num finished CI; its result would be stale, so no PR is blamed; rebuilding on the new $base (rebuild $rebuilds/$max_rebuilds)"
+      continue
     elif [[ "$train_test_result" == "moved" ]]; then
       rebuilds=$((rebuilds + 1))
       if ((rebuilds > max_rebuilds)); then

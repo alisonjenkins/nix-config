@@ -194,6 +194,25 @@ case "\$cmd:\$sub" in
       git -C "\$side" add moved-main.txt
       git -C "\$side" commit -q -m "advance main during CI"
       git -C "\$side" push -q origin main
+      # move-main-result: what the train's CI shows at the moment main moves
+      # (pending or failure); without it the train's checks pass as before.
+      if [[ -f "\$MT_FIX/move-main-result" ]]; then
+        echo "\$sha \$(cat "\$MT_FIX/move-main-result")" >>"\$MT_FIX/forced-results"
+      fi
+    fi
+
+    forced=""
+    if [[ -f "\$MT_FIX/forced-results" ]]; then
+      forced="\$(awk -v s="\$sha" '\$1 == s { print \$2 }' "\$MT_FIX/forced-results" | tail -1)"
+    fi
+    if [[ "\$forced" == "pending" ]]; then
+      json='{"total_count": 1, "check_runs": [{"id": 4, "name": "ci", "status": "in_progress", "conclusion": null}]}'
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    elif [[ -n "\$forced" ]]; then
+      json="\$(jq -n --arg c "\$forced" '{"total_count": 1, "check_runs": [{"id": 4, "name": "ci", "status": "completed", "conclusion": \$c}]}')"
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
     fi
 
     # train-hijack-count: someone presses "Update branch" on the train PR N
@@ -996,4 +1015,47 @@ enable_sandbox_signing() {
   run bash "$script"
   [ "$status" -eq 0 ]
   grep -q 'Do not push to this branch or press "Update branch"' "$MT_FIX/calls.log"
+}
+
+@test "42. main moving while the train's CI is still running rebuilds the train at once" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  touch "$MT_FIX/move-main-once"
+  echo pending >"$MT_FIX/move-main-result"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"before train #100 finished CI; its result would be stale, so no PR is blamed"* ]]
+  [[ "$output" != *"timed out waiting for checks"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  grep -qxF "moved-main.txt" <<<"$(git -C "$MT_ORIGIN" ls-tree -r --name-only "$main_tip")"
+}
+
+@test "43. a red train whose base moved is retested on the new main, not blamed on its PR" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  touch "$MT_FIX/move-main-once"
+  echo failure >"$MT_FIX/move-main-result"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"its result would be stale, so no PR is blamed"* ]]
+  [[ "$output" != *"rerunning failed workflows"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "44. a train that keeps falling behind stops after QUEUE_MAX_REBUILDS without blaming its PR" {
+  export QUEUE_MAX_REBUILDS=0
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/move-main-once"
+  echo pending >"$MT_FIX/move-main-result"
+
+  run bash "$script"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"main moved during CI more than QUEUE_MAX_REBUILDS (0) times; the next run starts a fresh train"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
 }
