@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# Builds a nix-config pull request for this machine and activates it, before
+# the PR has merged. A broken host can run a fix as soon as it builds,
+# without waiting for the merge train (docs/try-pr.md).
+#
+# Nothing on GitHub changes except an optional commit status. Main's gates
+# (merge train, CVE scan) are untouched: this only decides what one machine
+# runs, the same as switching from a local branch.
+#
+# Before building, the PR must be one the owner vouches for:
+#   - every commit is GitHub-verified and committed by the owner (or a
+#     GitHub web-flow commit authored by the owner, such as "Update branch");
+#   - or the owner's latest review approves exactly the current head.
+# The commit that is built is the head GitHub reported, checked after the
+# fetch, so a push between the check and the build cannot slip in.
+#
+# By default the PR is merged onto the current main in a throwaway worktree,
+# as the merge train would, so the machine does not lose changes that landed
+# on main since the PR branched. --as-is builds the PR head alone.
+#
+# Usage: try-pr.sh [options] <pr-number>
+#   --test        activate now, no boot entry; a reboot reverts (default)
+#   --switch      activate now and make it the boot default
+#   --boot        make it the boot default, activate on next boot
+#   --build       build only, activate nothing (any --host)
+#   --host NAME   nixosConfigurations entry (default: this machine's hostname)
+#   --as-is       build the PR head without merging main into it
+#   --cores N     cores per build job (default: a quarter of the CPUs)
+#   --jobs N      parallel build jobs (default: 2)
+#   --no-report   do not set the host-tested/<host> commit status on the PR
+#
+# Environment:
+#   TRY_PR_REPO   owner/name on GitHub (default alisonjenkins/nix-config)
+#   TRY_PR_CLONE  dedicated clone to fetch into and add worktrees from
+#                 (default ~/git/merge-trains/try/nix-config). It is never
+#                 a working copy you edit: only fetches and worktrees.
+#   TRY_PR_CORES, TRY_PR_JOBS  defaults for --cores and --jobs
+#
+# Exit: 0 done; 1 refused (PR not vouched for, closed, conflict); 2 usage or
+# a lookup failed; 3 build failed; 4 activation failed.
+set -euo pipefail
+shopt -s inherit_errexit
+
+readonly owner_id=1176328 # alisonjenkins
+readonly webflow_id=19864447 # GitHub's web-flow committer
+
+usage() {
+  sed -n '/^# Usage:/,/^# Exit:/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  exit 2
+}
+
+say() { printf 'try-pr: %s\n' "$*" >&2; }
+refuse() {
+  say "refused: $*"
+  exit 1
+}
+lookup_failed() {
+  say "error: $*"
+  exit 2
+}
+
+mode="test"
+host=""
+as_is=false
+report=true
+cores="${TRY_PR_CORES:-}"
+jobs="${TRY_PR_JOBS:-2}"
+pr=""
+
+while (($# > 0)); do
+  case "$1" in
+    --test | --switch | --boot | --build) mode="${1#--}" ;;
+    --host)
+      [[ $# -ge 2 ]] || usage
+      host="$2"
+      shift
+      ;;
+    --cores)
+      [[ $# -ge 2 ]] || usage
+      cores="$2"
+      shift
+      ;;
+    --jobs)
+      [[ $# -ge 2 ]] || usage
+      jobs="$2"
+      shift
+      ;;
+    --as-is) as_is=true ;;
+    --no-report) report=false ;;
+    -h | --help) usage ;;
+    -*) say "unknown option: $1" && usage ;;
+    *)
+      [[ -z "$pr" ]] || usage
+      pr="$1"
+      ;;
+  esac
+  shift
+done
+
+[[ "$pr" =~ ^[1-9][0-9]*$ ]] || usage
+[[ -z "$cores" || "$cores" =~ ^[1-9][0-9]*$ ]] || { say "--cores must be a positive number" && usage; }
+[[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { say "--jobs must be a positive number" && usage; }
+if [[ -z "$cores" ]]; then
+  cores=$(($(nproc) / 4))
+  ((cores >= 1)) || cores=1
+fi
+
+this_host="$(hostname)"
+host="${host:-$this_host}"
+[[ "$host" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { say "bad host name: $host" && usage; }
+if [[ "$mode" != build && "$host" != "$this_host" ]]; then
+  refuse "--$mode activates on this machine ($this_host), not $host; use --build for another host"
+fi
+
+repo="${TRY_PR_REPO:-alisonjenkins/nix-config}"
+clone="${TRY_PR_CLONE:-$HOME/git/merge-trains/try/nix-config}"
+
+# --- Who vouches for the PR -------------------------------------------------
+
+pull="$(gh api "repos/$repo/pulls/$pr")" || lookup_failed "could not read PR #$pr from $repo"
+
+read -r state merged head_sha head_repo base_ref < <(jq -r '
+  [.state, (.merged // false), .head.sha, (.head.repo.full_name // "<deleted>"), .base.ref]
+  | @tsv' <<<"$pull") || lookup_failed "unreadable JSON for PR #$pr"
+
+if [[ "$merged" == true ]]; then
+  refuse "PR #$pr has already merged; switch from $base_ref instead"
+fi
+[[ "$state" == open ]] || refuse "PR #$pr is $state"
+[[ "$head_repo" == "$repo" ]] || refuse "PR #$pr comes from $head_repo, not $repo"
+[[ "$head_sha" =~ ^[0-9a-f]{40}$ ]] || lookup_failed "PR #$pr has no head commit"
+[[ "$base_ref" =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] || lookup_failed "PR #$pr has an unexpected base branch name"
+
+commits="$(gh api --paginate "repos/$repo/pulls/$pr/commits" | jq -s 'add // []')" ||
+  lookup_failed "could not list PR #$pr's commits"
+count="$(jq length <<<"$commits")"
+# GitHub lists at most 250 commits for a PR; a longer one cannot be checked.
+((count > 0 && count < 250)) || refuse "PR #$pr has $count commits; cannot check them all"
+
+# shellcheck disable=SC2016 # jq variables, not shell ones
+not_vouched="$(jq -r --argjson o "$owner_id" --argjson w "$webflow_id" '
+  .[]
+  | select(
+      (.commit.verification.verified != true)
+      or ((.committer.id // null) != $o
+          and (((.committer.id // null) == $w and (.author.id // null) == $o) | not))
+    )
+  | "\(.sha[0:12]) \(.commit.message | split("\n")[0])"' <<<"$commits")" ||
+  lookup_failed "unreadable commit list for PR #$pr"
+
+if [[ -z "$not_vouched" ]]; then
+  say "PR #$pr: all $count commit(s) are signed by the owner and GitHub-verified"
+else
+  reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews" | jq -s 'add // []')" ||
+    lookup_failed "could not list PR #$pr's reviews"
+  # shellcheck disable=SC2016 # jq variables, not shell ones
+  approved="$(jq -r --argjson o "$owner_id" --arg h "$head_sha" '
+    [ .[] | select(.user.id == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")) ]
+    | sort_by(.submitted_at) | last
+    | if . != null and .state == "APPROVED" and .commit_id == $h then "yes" else "no" end' <<<"$reviews")" ||
+    lookup_failed "unreadable review list for PR #$pr"
+  if [[ "$approved" != yes ]]; then
+    say "PR #$pr: these commits are not GitHub-verified commits by the owner:"
+    printf '  %s\n' "${not_vouched//$'\n'/$'\n'  }" >&2
+    refuse "re-sign them on a device (git commit -S), or approve the PR at ${head_sha:0:12}"
+  fi
+  say "PR #$pr: not all commits are the owner's, but the owner approved head ${head_sha:0:12}"
+fi
+
+# --- Fetch exactly the vouched-for commit ------------------------------------
+
+if [[ ! -d "$clone/.git" ]]; then
+  say "creating the try clone at $clone"
+  mkdir -p "$(dirname "$clone")"
+  git clone --quiet --filter=blob:none --no-checkout "https://github.com/$repo.git" "$clone" ||
+    lookup_failed "could not clone $repo into $clone"
+fi
+
+git -C "$clone" fetch --quiet --no-tags origin \
+  "+refs/pull/$pr/head:refs/try-pr/$pr" "+refs/heads/$base_ref:refs/try-pr/base-$pr" ||
+  lookup_failed "could not fetch PR #$pr"
+fetched="$(git -C "$clone" rev-parse "refs/try-pr/$pr")"
+if [[ "$fetched" != "$head_sha" ]]; then
+  refuse "PR #$pr moved to ${fetched:0:12} after it was checked at ${head_sha:0:12}; run again"
+fi
+
+worktree="$(mktemp -d "${TMPDIR:-/tmp}/try-pr-$pr.XXXXXX")"
+cleanup() {
+  git -C "$clone" worktree remove --force "$worktree" >/dev/null 2>&1 || rm -rf "$worktree"
+  git -C "$clone" update-ref -d "refs/try-pr/$pr" >/dev/null 2>&1 || true
+  git -C "$clone" update-ref -d "refs/try-pr/base-$pr" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+rmdir "$worktree"
+git -C "$clone" worktree add --quiet --detach "$worktree" "$head_sha" ||
+  lookup_failed "could not check out PR #$pr"
+
+built_desc="PR #$pr at ${head_sha:0:12}"
+if [[ "$as_is" == false ]]; then
+  base_sha="$(git -C "$clone" rev-parse "refs/try-pr/base-$pr")"
+  if ! git -C "$worktree" -c user.name=try-pr -c user.email=try-pr@localhost \
+    -c commit.gpgsign=false merge --quiet --no-ff --no-edit \
+    -m "try-pr: PR #$pr onto $base_ref" "$base_sha" >/dev/null 2>&1; then
+    refuse "PR #$pr does not merge cleanly onto $base_ref (${base_sha:0:12}); rebase it, or use --as-is"
+  fi
+  built_desc="PR #$pr at ${head_sha:0:12} merged onto $base_ref ${base_sha:0:12}"
+fi
+
+# --- Report back to the PR ----------------------------------------------------
+
+set_status() {
+  [[ "$report" == true ]] || return 0
+  local st="$1" desc="$2"
+  gh api --silent -X POST "repos/$repo/statuses/$head_sha" \
+    -f state="$st" -f context="host-tested/$host" -f description="$desc" ||
+    say "warning: could not set the host-tested/$host status (the run itself is unaffected)"
+}
+
+# --- Build and activate ------------------------------------------------------
+
+say "building $host from $built_desc (cores $cores, jobs $jobs)"
+# nice/ionice cover evaluation in this process; --cores and --max-jobs bound
+# the builds the nix-daemon runs for us, which is what keeps a machine that
+# is streaming to a headset responsive.
+if ! out="$(nice -n 19 ionice -c 3 nix build --no-link --print-out-paths \
+  --cores "$cores" --max-jobs "$jobs" \
+  "$worktree#nixosConfigurations.$host.config.system.build.toplevel")"; then
+  set_status failure "build failed on $this_host"
+  say "build of $host failed for $built_desc; nothing was activated"
+  exit 3
+fi
+out="$(tail -n 1 <<<"$out")"
+say "built $out"
+
+if [[ "$mode" == build ]]; then
+  set_status success "built for $host on $this_host"
+  say "done: built only, nothing activated"
+  exit 0
+fi
+
+activate() {
+  if [[ "$mode" != test ]]; then
+    sudo nix-env --profile /nix/var/nix/profiles/system --set "$out" || return 1
+  fi
+  sudo "$out/bin/switch-to-configuration" "$mode"
+}
+
+if ! activate; then
+  set_status failure "switch-to-configuration $mode failed on $host"
+  say "activation ($mode) failed on $host"
+  exit 4
+fi
+
+set_status success "running on $host ($mode)"
+case "$mode" in
+  test) say "done: $host is running $built_desc until the next reboot or switch from main" ;;
+  switch) say "done: $host is running $built_desc and boots it by default; switch from main once the PR lands" ;;
+  boot) say "done: $host boots $built_desc next time" ;;
+esac

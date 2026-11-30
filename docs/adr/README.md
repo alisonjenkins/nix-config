@@ -101,6 +101,7 @@ for the live-maintenance runbook.
 |---|---|---|
 | [0044](0044-parallel-pr-check.md) | Run the PR check's sections in parallel, one eval per output set | Accepted |
 | [0051](0051-register-time-box-and-probe-every-pin.md) | Register, time-box and probe every pin | Accepted |
+| [0072](0072-try-a-pr-on-the-host-before-it-merges.md) | Try a PR on the host before it merges | Accepted |
 
 ## Build environment
 

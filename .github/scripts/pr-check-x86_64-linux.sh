@@ -438,6 +438,7 @@ section_skills() {
 }
 section_hetzner_bats() { build_check hetzner-volume-verify-bats; }
 section_pr_check_bats() { build_check pr-check-bats; }
+section_try_pr_bats() { build_check try-pr-bats; }
 section_rea_ghidra() { build_check rea-ghidra; }
 
 section_scripts() {
@@ -487,6 +488,7 @@ want "delegation script tests (bats)" section_delegation_bats touches home/skill
 want "shared skills (lint, triggers, script tests)" section_skills touches home/skills/
 want "hetzner-volume-verify script tests (bats)" section_hetzner_bats touches scripts/hetzner-volume-verify/
 want "pr-check script tests (bats)" section_pr_check_bats touches .github/scripts/
+want "try-pr script tests (bats)" section_try_pr_bats touches scripts/try-pr/
 want "REA with the pinned Ghidra and JDK" section_rea_ghidra touches home/programs/rea/ pkgs/rea/
 run_section "CurseForge CDN paths, skill frontmatter" section_scripts
 want "aarch64-linux nixosConfigurations (evaluated)" section_aarch64_hosts needs_eval

@@ -22,6 +22,10 @@ just build [hostname] [extraargs]  # alias: just B
 # Test temporarily (reverts on reboot)
 just test [extraargs]  # alias: just t
 
+# Build an open PR (merged onto main) for this machine and activate it
+# until reboot, before it merges (docs/try-pr.md)
+just try-pr <pr> [--switch|--boot|--build] [--host NAME]
+
 # Update flake inputs
 just update  # alias: just u
 
