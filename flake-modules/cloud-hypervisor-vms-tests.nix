@@ -52,6 +52,9 @@ in
                 sleep 2
               done
             ) &
+            # Echo serial input back, so the test can prove host -> guest
+            # input works (the LUKS passphrase path).
+            ( while read -r line; do echo "GOT:$line"; done ) < /dev/ttyS0 > /dev/ttyS0 &
             until [ -e /dev/input/event0 ]; do sleep 1; done
             dd if=/dev/input/event0 of=/dev/null bs=24 count=1 2>/dev/null
             echo "GUEST-POWEROFF" > /dev/ttyS0
@@ -192,6 +195,18 @@ in
 
             with subtest("guest is reachable over the bridge"):
                 host.wait_until_succeeds("ping -c1 -W2 10.0.99.2", timeout=60)
+
+            with subtest("serial input reaches the guest (passphrase path)"):
+                host.wait_until_succeeds(
+                    f"(echo serial-passphrase-test; sleep 3) | {serial} - UNIX-CONNECT:{sock} > /tmp/input.out || true; grep -m1 GOT:serial-passphrase-test /tmp/input.out",
+                    timeout=60,
+                )
+
+            with subtest("console helper connects without a tty"):
+                host.wait_until_succeeds(
+                    "sleep 5 | timeout 10 cloud-hypervisor-console tiny > /tmp/console.out || true; grep -m1 GUEST-READY /tmp/console.out",
+                    timeout=60,
+                )
 
             with subtest("console helper explains its usage"):
                 out = host.fail("cloud-hypervisor-console 2>&1")
