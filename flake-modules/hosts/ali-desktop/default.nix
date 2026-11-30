@@ -310,6 +310,40 @@ in {
           };
       })
 
+      # home-storage-server-1's mergerfs pool over NFS at /media/storage.
+      # Automounted on first access and unmounted after 10 idle minutes, so
+      # boot never waits on hss1 and a down server only blocks the processes
+      # that touch the mount. The export side, by this host's homeLan
+      # address with root_squash, is in home-storage-server-1/default.nix.
+      ({ outputs, username, ... }:
+        let
+          homeStorage = outputs.lib.homeStorage;
+          hss1 = outputs.lib.homeLan.hosts.home-storage-server-1;
+        in
+        {
+          fileSystems."/media/storage" = {
+            device = "${hss1.ip}:/media/storage";
+            fsType = "nfs";
+            options = homeStorage.poolClientOptions ++ [
+              "noauto"
+              "_netdev"
+              "x-systemd.automount"
+              "x-systemd.idle-timeout=600"
+              # Give up mounting after 30 s instead of the default 90, so a
+              # file manager opening the path while hss1 is down fails fast.
+              "x-systemd.mount-timeout=30"
+              "x-systemd.after=network-online.target"
+              "x-systemd.requires=network-online.target"
+            ];
+          };
+
+          # NFS AUTH_SYS sends the client's gid list, so Alison needs the
+          # same gids here as on hss1 to write where hss1 lets her (e.g.
+          # Movies is radarr:movies 2775).
+          users.groups = builtins.mapAttrs (_: gid: { inherit gid; }) homeStorage.aliGroups;
+          users.users.${username}.extraGroups = builtins.attrNames homeStorage.aliGroups;
+        })
+
       ({ config, pkgs, lib, outputs, username, ... }: {
         modules.niks3CachePush = {
           enable = true;
