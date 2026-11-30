@@ -20,8 +20,9 @@ it waited for 19:45 although the train was idle from 19:38.
   that became ready during CI boards the next train at once. A pass that
   lands nothing ends the run. `QUEUE_MAX_PASSES` (default 5) bounds one
   run; 1 restores the old single pass.
-- **Run every 2 minutes.** The nix-config CronJob's schedule and the
-  ali-desktop timers' default become every 2 minutes. A run with nothing
+- **Run every 2 minutes.** The ali-desktop timers' default becomes every 2
+  minutes here. The nix-config CronJob's schedule lives in home-cluster and
+  stays every 15 minutes until home-cluster #1943 is deployed. A run with nothing
   eligible makes a handful of GitHub API reads and exits;
   `concurrencyPolicy: Forbid` (CronJob) and the flock (timer) still allow
   one run at a time.

@@ -10,14 +10,15 @@ new tip instead of blaming its PRs.
 The train picks open PRs labelled `queue:ready`, merges up to eight onto
 `queue/train`, tests them once through a train PR and fast-forwards the
 default branch to the tested commit. After a train lands, the same run reads
-the queue again (up to `QUEUE_MAX_PASSES`, default 5), so a PR labelled
-while CI ran boards the next train without waiting for the next run.
+the queue again while it has passes left (`QUEUE_MAX_PASSES`, default 5), so a
+PR labelled while CI ran boards the next train without waiting for the next
+run. A PR that becomes ready during the last pass waits for the next run.
 
 ## Which repos, and where the train runs
 
 | Repo | Runs on | Required checks | Logs |
 |---|---|---|---|
-| `alisonjenkins/nix-config` | `merge-train` CronJob in the home cluster, pinned to home-k8s-master-1, every 2 min | `flake-check`, `cve-scan` | `kubectl -n merge-train logs job/<job>`, or Loki `{namespace="merge-train"}` |
+| `alisonjenkins/nix-config` | `merge-train` CronJob in the home cluster, pinned to home-k8s-master-1, every 15 min (every 2 min once home-cluster #1943 is deployed) | `flake-check`, `cve-scan` | `kubectl -n merge-train logs job/<job>`, or Loki `{namespace="merge-train"}` |
 | `alisonjenkins/unstuff` | ali-desktop systemd user timer `merge-train-unstuff` | every reported check | `journalctl --user -u merge-train-unstuff` |
 | `alisonjenkins/photon` | ali-desktop systemd user timer `merge-train-photon` | every reported check | `journalctl --user -u merge-train-photon` |
 
