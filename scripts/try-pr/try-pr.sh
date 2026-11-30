@@ -158,7 +158,7 @@ not_vouched="$(jq -r --argjson o "$owner_id" --argjson w "$webflow_id" '
   lookup_failed "unreadable commit list for PR #$pr"
 
 if [[ -z "$not_vouched" ]]; then
-  say "PR #$pr: all $count commit(s) are signed by the owner and GitHub-verified"
+  say "PR #$pr: all $count commit(s) are GitHub-verified and committed by the owner (or owner-authored via GitHub web-flow)"
 else
   reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews" | jq -s 'add // []')" ||
     lookup_failed "could not list PR #$pr's reviews"
