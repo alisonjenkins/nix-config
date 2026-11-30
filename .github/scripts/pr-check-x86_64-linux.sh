@@ -390,20 +390,51 @@ build_check() {
     }
 }
 
+# build_checks <name>... — build several checks.<system>.<name> in one
+# `nix build --keep-going`: one evaluation, and the daemon builds them side
+# by side (max-jobs) instead of one after another. A failure names each
+# check whose derivation (or a dependency of it) nix reports as failed; if
+# nix failed without naming one (an evaluation error), every check is named,
+# so a failure is never reported as a pass.
+build_checks() {
+    local out name named=0
+    local -a attrs=()
+    for name in "$@"; do
+        attrs+=(".#checks.${TARGET_SYSTEM}.${name}")
+    done
+    out="$(mktemp)"
+    # To a file, then shown: no process substitution still writing while
+    # the grep below reads it.
+    if nix build --no-link --no-warn-dirty --keep-going "${attrs[@]}" >"${out}" 2>&1; then
+        cat "${out}"
+        rm -f "${out}"
+        return 0
+    fi
+    cat "${out}"
+    for name in "$@"; do
+        if grep -qE "^error:.*/nix/store/[a-z0-9]{32}-${name}\.drv'" "${out}"; then
+            echo "FAILED: checks.${TARGET_SYSTEM}.${name}"
+            named=1
+        fi
+    done
+    if [ "${named}" = 0 ]; then
+        for name in "$@"; do
+            echo "FAILED: checks.${TARGET_SYSTEM}.${name} (nix build failed before naming a check)"
+        done
+    fi
+    rm -f "${out}"
+    FAILED=1
+}
+
 section_copilot_bats() { build_check copilot-cli-bats; }
 section_delegation_bats() { build_check delegation-bats; }
+# One build, not eleven back to back: run in sequence they took ~5 of the
+# job's ~6 minutes whenever home/skills/ or flake.lock changed.
 section_skills() {
-    build_check skills-lint
-    build_check skills-triggers
-    build_check git-skill-bats
-    build_check skills-project-management
-    build_check skills-time-management
-    build_check skills-repo-audit
-    build_check skills-docs-audit
-    build_check skills-local-llm-setup
-    build_check skills-behaviour-evals
-    build_check skills-mutation
-    build_check skills-nix
+    build_checks skills-lint skills-triggers git-skill-bats \
+        skills-project-management skills-time-management skills-repo-audit \
+        skills-docs-audit skills-local-llm-setup skills-behaviour-evals \
+        skills-mutation skills-nix
 }
 section_hetzner_bats() { build_check hetzner-volume-verify-bats; }
 section_pr_check_bats() { build_check pr-check-bats; }
