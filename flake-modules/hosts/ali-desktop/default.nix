@@ -543,6 +543,10 @@ in {
           # This host's SteamVR install lives on the second Steam library,
           # not ~/.local/share/Steam (see programs.steam.package below).
           steamLibraryRoots = [ "/media/steam-games-1/Steam" ];
+          # GameMode does both of these for flat games, but VR games aren't
+          # launched through gamemoderun. Same 80% cap GameMode uses.
+          session.nixDaemonCpuQuota = "80%";
+          session.gpuProfile = "VR";
         };
 
         modules.desktop = {
@@ -1339,7 +1343,14 @@ in {
             '';
           };
 
-          lact = {
+          lact = let
+            gpuSettings = {
+              fan_control_enabled = false;
+              performance_level = "auto";
+              power_cap = 374.0;
+              voltage_offset = -40;
+            };
+          in {
             enable = true;
             package = pkgs.unstable.lact;
 
@@ -1361,11 +1372,17 @@ in {
                 disable_clocks_cleanup = false;
                 log_level = "info";
               };
-              gpus."1002:7550-1DA2:E489-0000:03:00.0" = {
-                fan_control_enabled = false;
-                performance_level = "auto";
-                power_cap = 374.0;
-                voltage_offset = -40;
+              gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings;
+              # Held by modules.vr.session.gpuProfile while SteamVR runs.
+              # AMD's VR workload profile ramps clocks up faster and keeps
+              # them up between frames, so a frame doesn't start on clocks
+              # the firmware dropped during the idle gap before it. The
+              # profile replaces the GPU's whole config, so it starts from
+              # the same settings. Index 4 is PP_SMC_POWER_PROFILE_VR, the
+              # VR row of pp_power_profile_mode; it needs the manual level.
+              profiles.VR.gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings // {
+                performance_level = "manual";
+                power_profile_mode_index = 4;
               };
             };
           };

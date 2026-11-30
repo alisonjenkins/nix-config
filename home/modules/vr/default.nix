@@ -100,7 +100,7 @@ let
   '';
 in
 {
-  imports = [ ./vr-runtime.nix ./steamvr-settings.nix ];
+  imports = [ ./vr-runtime.nix ./steamvr-settings.nix ./session.nix ];
 
   options.modules.vr = {
     enableOpenSourceVR = lib.mkOption {

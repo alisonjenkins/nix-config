@@ -1513,6 +1513,15 @@ in
       SuspendEstimationSec = toString cfg.power.suspendEstimationSec;
     };
 
+    # GameMode's end hook used to write `CPUQuota=` here, persistently,
+    # which overrode nix-daemon's declared cap from then on. It now sets the
+    # quota with --runtime; this clears the file the old hook left behind.
+    # An activation script runs before switch-to-configuration reloads
+    # systemd, so the declared cap is back from this switch on.
+    system.activationScripts.gamemodeStaleNixDaemonQuota = mkIf cfg.gaming.enable ''
+      rm -f /etc/systemd/system.control/nix-daemon.service.d/50-CPUQuota.conf
+    '';
+
     # Create shader cache directories automatically
     systemd.tmpfiles.rules = mkIf cfg.gaming.enable ([
       "d ${cfg.gaming.shaderCacheBasePath} 0755 - - -"
@@ -1826,9 +1835,13 @@ in
             };
 
             custom = {
-              # Throttle nix-daemon to 80% CPU when gaming, restore when done
-              start = "${pkgs.libnotify}/bin/notify-send 'GameMode started'; ${pkgs.systemd}/bin/systemctl set-property nix-daemon.service CPUQuota=80%";
-              end = "${pkgs.libnotify}/bin/notify-send 'GameMode ended'; ${pkgs.systemd}/bin/systemctl set-property nix-daemon.service CPUQuota=";
+              # Throttle nix-daemon to 80% CPU when gaming, restore when done.
+              # --runtime, and back to the declared value: a plain
+              # set-property writes /etc/systemd/system.control, which
+              # outranks the unit's own drop-ins, so `CPUQuota=` at the end
+              # removed the host's declared cap for good, across reboots.
+              start = "${pkgs.libnotify}/bin/notify-send 'GameMode started'; ${pkgs.systemd}/bin/systemctl set-property --runtime nix-daemon.service CPUQuota=80%";
+              end = "${pkgs.libnotify}/bin/notify-send 'GameMode ended'; ${pkgs.systemd}/bin/systemctl set-property --runtime nix-daemon.service CPUQuota=${config.systemd.services.nix-daemon.serviceConfig.CPUQuota or ""}";
             };
           }
 
