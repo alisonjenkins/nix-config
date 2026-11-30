@@ -109,6 +109,39 @@ in
   # module's default (see sshAuthSockInit; bash gets it in initExtra above).
   programs.zsh.envExtra = sshAuthSockInit;
 
+  # Flatpak apps, from Flathub into the user installation (nix-flatpak).
+  # Apps installed by hand (Discover, `flatpak install`) are left alone while
+  # uninstallUnmanaged is false; flip it once every wanted app is listed
+  # here, and anything else gets removed on the next switch.
+  services.flatpak = {
+    enable = true;
+    packages = [
+      "org.mozilla.firefox" # steamFrame.firefox's launcher wraps this one
+      "im.riot.Riot" # Element, for the Matrix server
+    ];
+    uninstallUnmanaged = false;
+    # Weekly `flatpak update` via a user timer; switches stay idempotent.
+    update.auto = {
+      enable = true;
+      onCalendar = "weekly";
+    };
+  };
+
+  # Kick off the Flatpak install and arm its update timer in the Steam
+  # session's user manager. nix-flatpak's own hook can't: HM can't reach that
+  # manager from the nested desktop, and the hook skips the install whenever
+  # the manager is "degraded" (SteamOS's podman.service already fails).
+  # --no-block, and not steamFrame.session.services.start (a blocking start
+  # with no failure guard): a slow or failed download mustn't fail or stall
+  # the switch. Runs after steamFrameUserServices' daemon-reload.
+  home.activation.steamFrameFlatpaks = lib.hm.dag.entryAfter [ "steamFrameUserServices" ] ''
+    (
+    export XDG_RUNTIME_DIR=${lib.escapeShellArg outerRuntimeDir} DBUS_SESSION_BUS_ADDRESS=${lib.escapeShellArg config.steamFrame.session.bus}
+    run /usr/bin/systemctl --user start --no-block \
+      flatpak-managed-install.service flatpak-managed-install-timer.timer || true
+    )
+  '';
+
   steamFrame = {
     # Started in the Steam session's user manager after every switch (HM
     # itself can't reach it from the nested desktop).
@@ -155,8 +188,15 @@ in
 
     screenshots.enable = true;
 
+    # Launcher for the Firefox Flatpak (services.flatpak above): VR
+    # fullscreen fix and a separate profile for the nested desktop. The Frame
+    # has no AV1 decoder, so sites fall back to VP9/H.264 in hardware.
+    firefox = {
+      enable = true;
+      disableAv1 = true;
+    };
+
     # Opt in when wanted:
-    # firefox = { enable = true; disableAv1 = true; };  # needs the Firefox Flatpak
     # docker.enable = true;                              # rootless Docker
     # pet.enable = true;                                 # ~0.5 GB of baked models
     # dashboard.passthroughToggle.enable = true;         # colour needs an Arcturus RGB camera
