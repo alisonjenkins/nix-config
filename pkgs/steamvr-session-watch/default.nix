@@ -118,7 +118,13 @@ writeShellApplication {
       while true; do
         status=0
         finished=""
-        if [ -n "$child" ]; then
+        if [ -n "$child" ] && ! kill -0 "$child" 2>/dev/null; then
+          # Already gone and reaped: some Bash releases leave such a job out
+          # of wait -n, which would then sit on the deletion watch. A wait
+          # on the PID still returns its status.
+          wait "$child" || status=$?
+          finished=$child
+        elif [ -n "$child" ]; then
           wait -n -p finished "$watch_pid" "$child" || status=$?
         else
           wait "$watch_pid" || true

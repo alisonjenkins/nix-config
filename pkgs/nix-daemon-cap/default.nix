@@ -1,7 +1,6 @@
 {
   writeShellApplication,
   coreutils,
-  gnused,
   systemd,
   util-linux,
   ...
@@ -18,11 +17,13 @@
 #
 # <declared> is nix-daemon's own CPUQuota, empty for none. Always set with
 # --runtime: the persistent form outranks the unit's drop-ins and outlives a
-# reboot. The directory comes from systemd-tmpfiles (sticky, world-writable)
-# because GameMode's hooks run as the user.
+# reboot. The directory comes from systemd-tmpfiles. With GameMode on it is
+# sticky and writable by the gamemode group, since GameMode's hooks run as
+# the user; otherwise only root writes it. Holders are trusted, so it is
+# never writable by everyone.
 writeShellApplication {
   name = "nix-daemon-cap";
-  runtimeInputs = [ coreutils gnused systemd util-linux ];
+  runtimeInputs = [ coreutils systemd util-linux ];
   text = ''
     dir="''${NIX_DAEMON_CAP_DIR:-/run/nix-daemon-cap}"
 
@@ -36,12 +37,18 @@ writeShellApplication {
       systemctl set-property --runtime nix-daemon.service "CPUQuota=$1"
     }
 
-    # The lowest quota any holder asked for, or nothing.
+    valid_quota() {
+      [[ "$1" =~ ^[1-9][0-9]*%$ ]]
+    }
+
+    # The lowest quota any holder asked for, or nothing. A holder file that
+    # isn't a quota is skipped.
     lowest_held() {
-      local f
+      local f q
       for f in "$dir"/holder-*; do
-        [ -e "$f" ] || continue
-        sed 's/%$//' "$f"
+        [ -f "$f" ] || continue
+        q="$(head -n 1 "$f")"
+        if valid_quota "$q"; then printf '%s\n' "''${q%\%}"; fi
       done | sort -n | head -n 1
     }
 
@@ -73,6 +80,7 @@ writeShellApplication {
     exec 9<"$dir"
     flock 9
     if [ "$action" = hold ]; then
+      valid_quota "$2" || { echo "nix-daemon-cap: bad quota: $2" >&2; exit 2; }
       printf '%s\n' "$2" > "$dir/holder-$holder"
       apply "$3"
     else

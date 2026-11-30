@@ -1523,10 +1523,15 @@ in
       rm -f /etc/systemd/system.control/nix-daemon.service.d/50-CPUQuota.conf
     '';
 
-    # nix-daemon-cap's holder directory. Sticky and world-writable, since
-    # GameMode's hooks run as the user. modules/vr declares the same entry.
+    # nix-daemon-cap's holder directory. GameMode's hooks run as the user, so
+    # the gamemode group may write it (sticky, so no one removes another's
+    # holder). Not world-writable: the root-run SteamVR watcher applies the
+    # lowest quota held, so anyone who can add a holder sets nix-daemon's cap.
+    # modules/vr declares the same entry for root alone.
     systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d = mkIf cfg.gaming.enable {
-      mode = "1777";
+      mode = "1770";
+      user = "root";
+      group = "gamemode";
     };
 
     # Create shader cache directories automatically
