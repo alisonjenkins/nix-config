@@ -37,6 +37,7 @@ in
     ../../programs/nix-index
     ../../programs/ssh
     ../../programs/tmux
+    ../../programs/yazi
     ../../programs/zoxide
     ../../programs/zsh
   ];
