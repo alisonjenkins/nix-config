@@ -235,7 +235,12 @@ case "\$cmd:\$sub" in
       conclusion="\$(cat "\$MT_FIX/conclusion")"
     fi
 
-    json="\$(jq -n --arg c "\$conclusion" '{"total_count": 1, "check_runs": [{"name": "ci", "status": "completed", "conclusion": \$c}]}')"
+    json="\$(jq -n --arg c "\$conclusion" '{"total_count": 1, "check_runs": [{"id": 2, "name": "ci", "status": "completed", "conclusion": \$c}]}')"
+    if [[ -f "\$MT_FIX/superseded-cancel" ]]; then
+      # An older run of the same check, cancelled by workflow concurrency
+      # when a retarget or push started the run above.
+      json="\$(jq '.total_count = 2 | .check_runs = [{"id": 1, "name": "ci", "status": "completed", "conclusion": "cancelled"}] + .check_runs' <<<"\$json")"
+    fi
     apply_jq "\$json" "\$jq_expr"
     ;;
 
@@ -856,4 +861,33 @@ HOOK
   [ "$status" -ne 0 ]
   [ "$(grep -c '^gh pr list ' "$MT_FIX/calls.log")" -eq 1 ]
   [[ "$output" != *"transient GitHub error"* ]]
+}
+
+@test "34. a cancelled run superseded by a newer passing run of the same check does not block" {
+  touch "$MT_FIX/superseded-cancel"
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"checks state is 'failing'"* ]]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+
+  make_pr 2 feat-2 f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  QUEUE_REQUIRED_CHECKS="ci" run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
+}
+
+@test "35. a newest run that was cancelled still marks the PR failing" {
+  touch "$MT_FIX/superseded-cancel"
+  echo cancelled >"$MT_FIX/conclusion"
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"checks state is 'failing'"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
 }
