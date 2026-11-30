@@ -548,7 +548,13 @@ in
       wait "$sleeper"
     '';
   in {
-    systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d.mode = "1777";
+    # Root-only unless modules.desktop's GameMode opens it to the gamemode
+    # group, whose hooks share the cap.
+    systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d = {
+      mode = lib.mkDefault "0755";
+      user = lib.mkDefault "root";
+      group = lib.mkDefault "root";
+    };
 
     systemd.services.steamvr-session-nix-daemon = {
       description = "Cap nix-daemon's CPU for the duration of a SteamVR session";
