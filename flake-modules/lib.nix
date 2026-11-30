@@ -42,6 +42,10 @@ in
   # header of lib/home-lan.nix for the fields and the ip/plannedIp rule.
   flake.lib.homeLan = import ../lib/home-lan.nix { inherit lib; };
 
+  # NFS facts the storage server and its clients must agree on (pool fsid,
+  # Alison's hss1 gids, mandatory client options). See lib/home-storage.nix.
+  flake.lib.homeStorage = import ../lib/home-storage.nix { };
+
   flake.lib.sshKeys = {
     inherit primary phone nixBuilderLaptop;
     all = [
