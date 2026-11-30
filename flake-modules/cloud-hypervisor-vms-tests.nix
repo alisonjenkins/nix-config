@@ -137,6 +137,9 @@ in
           testScript = ''
             import time
 
+            sock = "/run/cloud-hypervisor/tiny/serial.sock"
+            serial = "timeout 5 socat"
+
             host.wait_for_unit("multi-user.target")
             host.wait_for_unit("systemd-networkd.service")
 
@@ -151,7 +154,9 @@ in
                 host.fail("systemctl start cloud-hypervisor-tiny")
                 host.succeed("journalctl -u cloud-hypervisor-tiny --no-pager | grep -q 'disk /var/lib/cloud-hypervisor/tiny.raw does not exist'")
                 # Restart=on-failure would keep retrying; stop it.
-                host.succeed("systemctl stop cloud-hypervisor-tiny; systemctl reset-failed cloud-hypervisor-tiny")
+                # stop also clears the failed state; reset-failed then finds the unit
+                # unloaded and exits 1, hence || true.
+                host.succeed("systemctl stop cloud-hypervisor-tiny; systemctl reset-failed cloud-hypervisor-tiny || true")
 
             host.succeed(
                 "truncate -s 64M /var/lib/cloud-hypervisor/tiny.raw",
@@ -167,14 +172,19 @@ in
                 assert "Seccomp:\t2" in status, "seccomp filter not active"
                 assert "NoNewPrivs:\t1" in status
                 assert "CapEff:\t0000000000000000" in status, "VMM has capabilities"
-                user = host.succeed(f"ps -o user= -p {pid}").strip()
+                user = host.succeed(f"ps -o user:32= -p {pid}").strip()
                 assert user == "cloud-hypervisor", user
 
             with subtest("guest boots and sees its disk, NIC and MAC"):
-                line = host.wait_until_succeeds(
-                    "timeout 10 socat -u UNIX-CONNECT:/run/cloud-hypervisor/tiny/serial.sock - | grep -m1 GUEST-READY",
-                    timeout=120,
-                )
+                # The driver runs commands under pipefail: piping socat into
+                # grep -m1 fails on a match (socat gets EPIPE), so capture first.
+                try:
+                    line = host.wait_until_succeeds(
+                        f"{serial} -u UNIX-CONNECT:{sock} - > /tmp/serial.out || true; grep -m1 GUEST-READY /tmp/serial.out",
+                        timeout=120,
+                    )
+                finally:
+                    print(host.execute("cat /tmp/serial.out")[1])
                 print(line)
                 assert "mac=52:54:00:12:34:56" in line, line
                 assert "disk_sectors=131072" in line, line
