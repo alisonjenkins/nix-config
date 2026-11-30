@@ -11,6 +11,8 @@
 # command that does its work and exits 0 is done for that session. One that
 # exits non-zero mid-session is started again after RETRY_SECONDS, up to
 # MAX_RETRIES times a session, so a hold lost to a daemon restart comes back.
+# STEAMVR_SESSION_TICK_SECONDS (default 10) is how often the command is checked
+# for an exit that wait -n missed.
 # Meant to run as a long-lived service, system-wide or per user.
 #
 # A session is vrserver's IPC shared-memory segment,
@@ -31,6 +33,7 @@ writeShellApplication {
 
     RETRY_SECONDS="''${STEAMVR_SESSION_RETRY_SECONDS:-5}"
     MAX_RETRIES="''${STEAMVR_SESSION_MAX_RETRIES:-5}"
+    TICK_SECONDS="''${STEAMVR_SESSION_TICK_SECONDS:-10}"
 
     log() { echo "steamvr-session-watch: $*" >&2; }
 
@@ -47,6 +50,7 @@ writeShellApplication {
     in_session=false
     child=""
     watch_pid=""
+    tick=""
     workdir="$(mktemp -d)"
 
     stop_watch() {
@@ -54,6 +58,11 @@ writeShellApplication {
         kill "$watch_pid" 2>/dev/null || true
         wait "$watch_pid" 2>/dev/null || true
         watch_pid=""
+      fi
+      if [ -n "$tick" ]; then
+        kill "$tick" 2>/dev/null || true
+        wait "$tick" 2>/dev/null || true
+        tick=""
       fi
     }
 
@@ -119,13 +128,24 @@ writeShellApplication {
         status=0
         finished=""
         if [ -n "$child" ] && ! kill -0 "$child" 2>/dev/null; then
-          # Already gone and reaped: some Bash releases leave such a job out
-          # of wait -n, which would then sit on the deletion watch. A wait
-          # on the PID still returns its status.
+          # Already gone and reaped. A wait on the PID still returns its
+          # status.
           wait "$child" || status=$?
           finished=$child
         elif [ -n "$child" ]; then
-          wait -n -p finished "$watch_pid" "$child" || status=$?
+          # Bash 5.2's wait -n misses a job that exits between the check
+          # above and the wait, and would sit on the deletion watch. The
+          # tick bounds that: when it ends, the loop checks the command again.
+          sleep "$TICK_SECONDS" &
+          tick=$!
+          wait -n -p finished "$watch_pid" "$child" "$tick" || status=$?
+          if [ "$finished" = "$tick" ]; then
+            tick=""
+            continue
+          fi
+          kill "$tick" 2>/dev/null || true
+          wait "$tick" 2>/dev/null || true
+          tick=""
         else
           wait "$watch_pid" || true
           finished=$watch_pid
