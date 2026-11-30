@@ -2330,10 +2330,10 @@
       "survivors": []
     },
     "git/scripts/merge-train.sh": {
-      "hash": "403a44f374f06d61b1d7207556c61481fc50d1b6bba5917d631ef2c15b58008c",
-      "killed": 76,
-      "mutants": 82,
-      "ran_at": "2026-11-30T11:06:11Z",
+      "hash": "ffb3ab5caac05cc97262beff31b9ccc5de98d5bd23abff79537c48b7a0884364",
+      "killed": 89,
+      "mutants": 97,
+      "ran_at": "2026-11-30T16:32:02Z",
       "status": "tested",
       "survivors": [
         {
@@ -2344,35 +2344,49 @@
           "text": "worktree=\"${QUEUE_WORKTREE:-$(git rev-parse --show-toplevel 2>/dev/null || true)}\""
         },
         {
-          "line": 90,
+          "line": 94,
           "line_hash": "afc967ac41f9",
           "occurrence": 0,
           "op": "or-to-and",
           "text": "if [[ -z \"$worktree\" ]] || ! cd \"$worktree\" 2>/dev/null; then"
         },
         {
-          "line": 181,
+          "line": 191,
           "line_hash": "8726056e1c41",
           "occurrence": 0,
           "op": "or-to-and",
           "text": "remote_head=\"$(git rev-parse --verify -q \"refs/remotes/$remote/$branch\" 2>/dev/null || true)\""
         },
         {
-          "line": 296,
+          "line": 306,
           "line_hash": "19bed89f4a62",
           "occurrence": 0,
           "op": "or-to-and",
           "text": "git merge --abort 2>/dev/null || true"
         },
         {
-          "line": 426,
+          "line": 439,
+          "line_hash": "d1bb0ef5fab5",
+          "occurrence": 0,
+          "op": "streq-to-strne",
+          "text": "if [[ \"$result\" == \"failing\" ]] && train_branch_moved; then"
+        },
+        {
+          "line": 456,
+          "line_hash": "4af0fa45c620",
+          "occurrence": 0,
+          "op": "streq-to-strne",
+          "text": "if [[ \"$result\" == \"failing\" ]] && train_branch_moved; then"
+        },
+        {
+          "line": 473,
           "line_hash": "f274722f1ab6",
           "occurrence": 0,
           "op": "n-to-z",
           "text": "if [[ -n \"$push_err\" ]]; then"
         },
         {
-          "line": 430,
+          "line": 477,
           "line_hash": "9242fbbd26f0",
           "occurrence": 0,
           "op": "or-to-and",

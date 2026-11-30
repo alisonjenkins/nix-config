@@ -92,11 +92,13 @@ non-obvious flags.
   whole chain with `scripts/land-stack.sh`, per
   [stacked-prs.md](stacked-prs.md).
 - `scripts/merge-train.sh` is not a merge route. It batches PRs labelled
-  `queue:ready` on repos that opt in, run by a systemd timer (decision
-  git/0004). It lands only PRs the owner authored or approved at their
-  head, plus Renovate's own, and only when the owner (or Renovate, on its
-  own PR) applied the label (decision git/0005). Never run it, and never add `queue:ready`, unless
-  the user names the merge train in this session.
+  `queue:ready` on repos that opt in: nix-config through a CronJob on the
+  home cluster, unstuff and photon through ali-desktop systemd timers
+  (decisions git/0004, git/0006; [merge-train.md](merge-train.md)). It
+  lands only PRs the owner authored or approved at their head, plus
+  Renovate's own, and only when the owner (or Renovate, on its own PR)
+  applied the label (decision git/0005). Never run it, and never add
+  `queue:ready`, unless the user names the merge train in this session.
 
 ## Reviewing and receiving review
 

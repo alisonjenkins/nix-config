@@ -214,6 +214,51 @@ case "\$cmd:\$sub" in
       git -C "\$side" add moved-main.txt
       git -C "\$side" commit -q -m "advance main during CI"
       git -C "\$side" push -q origin main
+      # move-main-result: what the train's CI shows at the moment main moves
+      # (pending or failure); without it the train's checks pass as before.
+      if [[ -f "\$MT_FIX/move-main-result" ]]; then
+        echo "\$sha \$(cat "\$MT_FIX/move-main-result")" >>"\$MT_FIX/forced-results"
+      fi
+    fi
+
+    forced=""
+    if [[ -f "\$MT_FIX/forced-results" ]]; then
+      forced="\$(awk -v s="\$sha" '\$1 == s { print \$2 }' "\$MT_FIX/forced-results" | tail -1)"
+    fi
+    if [[ "\$forced" == "pending" ]]; then
+      json='{"total_count": 1, "check_runs": [{"id": 4, "name": "ci", "status": "in_progress", "conclusion": null}]}'
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    elif [[ -n "\$forced" ]]; then
+      json="\$(jq -n --arg c "\$forced" '{"total_count": 1, "check_runs": [{"id": 4, "name": "ci", "status": "completed", "conclusion": \$c}]}')"
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    fi
+
+    # train-hijack-count: someone presses "Update branch" on the train PR N
+    # times. Each press puts a commit on queue/train and cancels the CI of
+    # the train the script pushed.
+    if \$is_train && [[ -f "\$MT_FIX/train-hijack-count" ]]; then
+      left="\$(cat "\$MT_FIX/train-hijack-count")"
+      if ((left > 0)); then
+        echo "\$((left - 1))" >"\$MT_FIX/train-hijack-count"
+        echo "\$sha" >>"\$MT_FIX/cancelled-shas"
+        hj="\$BATS_TEST_TMPDIR/hijack-clone"
+        rm -rf "\$hj"
+        git clone -q -b queue/train "\$MT_ORIGIN" "\$hj"
+        git -C "\$hj" -c user.email=web@example.com -c user.name=web -c commit.gpgsign=false \
+          commit -q --allow-empty -m "Merge branch 'main' into queue/train"
+        git -C "\$hj" push -q origin queue/train
+      fi
+    fi
+    # Cancelled while the hijack commit sits on top of it. A rebuild run in
+    # the same second can recreate the same sha; once it is the tip again,
+    # its CI runs afresh. (In real runs minutes pass, so the sha differs.)
+    train_now="\$(git -C "\$MT_ORIGIN" rev-parse --verify -q refs/heads/queue/train 2>/dev/null || true)"
+    if [[ "\$sha" != "\$train_now" && -f "\$MT_FIX/cancelled-shas" ]] && grep -qxF "\$sha" "\$MT_FIX/cancelled-shas"; then
+      json='{"total_count": 1, "check_runs": [{"id": 3, "name": "ci", "status": "completed", "conclusion": "cancelled"}]}'
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
     fi
 
     if [[ -f "\$MT_FIX/no-checks" ]] || ( \$is_train && [[ -f "\$MT_FIX/train-no-checks" ]] ); then
@@ -995,4 +1040,127 @@ owner_review() {
   [[ "$output" == *"PR #1: authorisation lookup failed: gh api repos/{owner}/{repo}/pulls/1; skipping"* ]]
   [[ "$output" == *"nothing to land"* ]]
   [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+# Signs commits in the sandbox repo with a throwaway SSH key.
+enable_sandbox_signing() {
+  git -C "$MT_REPO" config commit.gpgsign true
+  git -C "$MT_REPO" config gpg.format ssh
+  ssh-keygen -t ed25519 -N "" -f "$BATS_TEST_TMPDIR/key" -q
+  git -C "$MT_REPO" config user.signingkey "$BATS_TEST_TMPDIR/key"
+  git -C "$MT_REPO" config gpg.ssh.program ssh-keygen
+}
+
+@test "40. QUEUE_REQUIRE_SIGNED=true skips an unsigned PR even when commit.gpgsign is false" {
+  make_pr 1 feat-unsigned f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  enable_sandbox_signing
+  make_pr 2 feat-signed f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  # Signing stays off for the train's own merge commits.
+  git -C "$MT_REPO" config commit.gpgsign false
+
+  QUEUE_REQUIRE_SIGNED=true run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: contains unsigned commits; skipping"* ]]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+}
+
+@test "41. QUEUE_REQUIRE_SIGNED=false lands an unsigned PR even when commit.gpgsign is true" {
+  make_pr 1 feat-unsigned f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  enable_sandbox_signing
+
+  QUEUE_REQUIRE_SIGNED=false run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "42. an invalid QUEUE_REQUIRE_SIGNED stops the run before any PR is read" {
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+
+  QUEUE_REQUIRE_SIGNED=yes run bash "$script"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got 'yes'"* ]]
+  ! grep -q '^gh pr list ' "$MT_FIX/calls.log"
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "43. a train whose branch is changed outside it is rebuilt, not blamed on its PR" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  echo 1 >"$MT_FIX/train-hijack-count"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"queue/train was changed outside the train while CI ran"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "44. a train branch changed outside the train on every attempt stops after QUEUE_MAX_REBUILDS" {
+  export QUEUE_MAX_REBUILDS=1
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+  echo 5 >"$MT_FIX/train-hijack-count"
+
+  run bash "$script"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"queue/train was changed outside the train more than QUEUE_MAX_REBUILDS (1) times"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
+
+@test "45. the train PR body warns against updating the train branch" {
+  make_pr 1 feat-1 f1.txt
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  grep -q 'Do not push to this branch or press "Update branch"' "$MT_FIX/calls.log"
+}
+
+@test "46. main moving while the train's CI is still running rebuilds the train at once" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  touch "$MT_FIX/move-main-once"
+  echo pending >"$MT_FIX/move-main-result"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"before train #100 finished CI; its result would be stale, so no PR is blamed"* ]]
+  [[ "$output" != *"timed out waiting for checks"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  grep -qxF "moved-main.txt" <<<"$(git -C "$MT_ORIGIN" ls-tree -r --name-only "$main_tip")"
+}
+
+@test "47. a red train whose base moved is retested on the new main, not blamed on its PR" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  touch "$MT_FIX/move-main-once"
+  echo failure >"$MT_FIX/move-main-result"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"its result would be stale, so no PR is blamed"* ]]
+  [[ "$output" != *"rerunning failed workflows"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "48. a train that keeps falling behind stops after QUEUE_MAX_REBUILDS without blaming its PR" {
+  export QUEUE_MAX_REBUILDS=0
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/move-main-once"
+  echo pending >"$MT_FIX/move-main-result"
+
+  run bash "$script"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"main moved during CI more than QUEUE_MAX_REBUILDS (0) times; the next run starts a fresh train"* ]]
+  ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
 }
