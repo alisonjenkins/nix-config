@@ -22,19 +22,13 @@
 name: Build and Upload AMIs
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/ami-build-and-upload.yaml'
-      - 'flake-modules/ami-images.nix'
-      - 'flake-modules/karpenter-prepull-images.json'
-      - 'modules/aws/**'
-      - 'modules/servers/**'
-      - 'modules/locale/**'
-      - 'modules/k8s-master/**'
-      - 'flake.lock'
-
+  # Disabled (2026-11-30): the AMIs aren't in use. It used to run on every
+  # push to main that touched flake.lock or the server modules, which put a
+  # multi-hour build on home-nix-builder-amd64 in the middle of the day and
+  # starved the PR checks sharing it (cve-scan's host evaluation took 49
+  # minutes and flake-check hit its 30-minute timeout behind it). Manual
+  # runs still work. When the AMIs are needed again, add a nightly
+  # `schedule` inside the cheap-power window (00:30-05:30 UK), not `push`.
   workflow_dispatch:
     inputs:
       ami_name:
