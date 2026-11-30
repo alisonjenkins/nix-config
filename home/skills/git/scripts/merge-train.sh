@@ -36,6 +36,10 @@ ci_timeout="${QUEUE_CI_TIMEOUT:-10800}"
 max_rebuilds="${QUEUE_MAX_REBUILDS:-3}"
 gh_retries="${QUEUE_GH_RETRIES:-4}"
 gh_retry_delay="${QUEUE_GH_RETRY_DELAY:-15}"
+# "true": every PR commit must carry a signature. "false": no signature
+# check. Unset: follow commit.gpgsign, as on a workstation where the same
+# setting signs the train's own merge commits.
+require_signed="${QUEUE_REQUIRE_SIGNED:-}"
 
 readonly required_owner="alisonjenkins"
 readonly ready_label="queue:ready"
@@ -107,6 +111,12 @@ fi
 if [[ -z "$allowed_repos" ]]; then
   die "QUEUE_ALLOWED_REPOS is empty; refusing to run"
 fi
+
+case "$require_signed" in
+  true | false) ;;
+  "") require_signed="$(git config --type=bool --get commit.gpgsign || echo false)" ;;
+  *) die "QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got '$require_signed'" ;;
+esac
 
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 owner="$(gh repo view --json owner --jq .owner.login)"
@@ -195,7 +205,7 @@ eligible() {
     return 1
   fi
 
-  if [[ "$(git config --get commit.gpgsign || echo false)" == "true" ]]; then
+  if [[ "$require_signed" == "true" ]]; then
     if ! "$script_dir/verify-signed.sh" "$remote/$base..$head" >/dev/null 2>&1; then
       log "PR #$number: contains unsigned commits; skipping"
       return 1

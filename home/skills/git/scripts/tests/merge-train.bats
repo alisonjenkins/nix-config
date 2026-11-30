@@ -891,3 +891,51 @@ HOOK
   [[ "$output" == *"checks state is 'failing'"* ]]
   [ "$(origin_sha refs/heads/main)" = "$before" ]
 }
+
+# Signs commits in the sandbox repo with a throwaway SSH key.
+enable_sandbox_signing() {
+  git -C "$MT_REPO" config commit.gpgsign true
+  git -C "$MT_REPO" config gpg.format ssh
+  ssh-keygen -t ed25519 -N "" -f "$BATS_TEST_TMPDIR/key" -q
+  git -C "$MT_REPO" config user.signingkey "$BATS_TEST_TMPDIR/key"
+  git -C "$MT_REPO" config gpg.ssh.program ssh-keygen
+}
+
+@test "36. QUEUE_REQUIRE_SIGNED=true skips an unsigned PR even when commit.gpgsign is false" {
+  make_pr 1 feat-unsigned f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  enable_sandbox_signing
+  make_pr 2 feat-signed f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  # Signing stays off for the train's own merge commits.
+  git -C "$MT_REPO" config commit.gpgsign false
+
+  QUEUE_REQUIRE_SIGNED=true run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: contains unsigned commits; skipping"* ]]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+}
+
+@test "37. QUEUE_REQUIRE_SIGNED=false lands an unsigned PR even when commit.gpgsign is true" {
+  make_pr 1 feat-unsigned f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  enable_sandbox_signing
+
+  QUEUE_REQUIRE_SIGNED=false run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
+@test "38. an invalid QUEUE_REQUIRE_SIGNED stops the run before any PR is read" {
+  make_pr 1 feat-1 f1.txt
+  before="$(origin_sha refs/heads/main)"
+
+  QUEUE_REQUIRE_SIGNED=yes run bash "$script"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got 'yes'"* ]]
+  ! grep -q '^gh pr list ' "$MT_FIX/calls.log"
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+}
