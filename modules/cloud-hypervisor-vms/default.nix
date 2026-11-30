@@ -307,8 +307,13 @@ let
       echo "No serial socket at $sock. Is cloud-hypervisor-$1.service running?" >&2
       exit 1
     fi
-    echo "Connected to $1's serial console. Detach with Ctrl-]."
-    exec ${pkgs.socat}/bin/socat -,raw,echo=0,escape=0x1d "UNIX-CONNECT:$sock"
+    if [ -t 0 ]; then
+      # Interactive: raw terminal, Ctrl-] (0x1d) detaches.
+      echo "Connected to $1's serial console. Detach with Ctrl-]." >&2
+      exec ${pkgs.socat}/bin/socat -,raw,echo=0,escape=0x1d "UNIX-CONNECT:$sock"
+    fi
+    # Piped (scripts, tests): raw/echo need a tty, so plain stdio.
+    exec ${pkgs.socat}/bin/socat - "UNIX-CONNECT:$sock"
   '';
 in
 {
