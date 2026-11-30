@@ -93,8 +93,10 @@ non-obvious flags.
   [stacked-prs.md](stacked-prs.md).
 - `scripts/merge-train.sh` is not a merge route. It batches PRs labelled
   `queue:ready` on repos that opt in, run by a systemd timer (decision
-  git/0004). Never run it, and never add `queue:ready`, unless the user
-  names the merge train in this session.
+  git/0004). It lands only PRs the owner authored or approved at their
+  head, plus Renovate's own, and only when the owner (or Renovate, on its
+  own PR) applied the label (decision git/0005). Never run it, and never add `queue:ready`, unless
+  the user names the merge train in this session.
 
 ## Reviewing and receiving review
 

@@ -34,9 +34,10 @@ home-manager systemd timer on ali-desktop only.
 One run:
 
 1. Picks open PRs on the default branch that carry `queue:ready`, oldest
-   first, up to `QUEUE_BATCH_MAX` (default 8). A PR must be owner-authored
-   or from a bot, not a draft, not from a fork, green on its head, free of
-   fixup commits and signed. It must not carry `queue:hold`,
+   first, up to `QUEUE_BATCH_MAX` (default 8). A PR must be authorised by
+   the repo owner ([0005](0005-merge-train-requires-owner-authorisation.md)),
+   not a draft, not from a fork, green on its head, free of fixup commits
+   and signed. It must not carry `queue:hold`,
    `queue:conflict` or `queue:failed`.
 2. Merges each head into `queue/train` with `git merge --no-ff`. The merge
    commits are signed locally. No PR commit is rewritten.
@@ -67,7 +68,9 @@ unless every guard passes:
 1. The repo is in the `QUEUE_ALLOWED_REPOS` allowlist, set in nix config.
 2. The repo owner is `alisonjenkins`. This is a constant, not a setting.
 3. A PR joins only with the `queue:ready` label. Nothing is opted in by
-   default. Bots add the label to their own PRs.
+   default. Since 2026-11-30 the label alone is not enough: the owner must
+   have applied it, and an outsider's PR needs her approval on its head
+   ([0005](0005-merge-train-requires-owner-authorisation.md)).
 4. The timer is only enabled on ali-desktop, one instance per repo.
 5. Agents never run `merge-train.sh` unless the user names it in that
    session. It is not a merge route in the git skill. Without the timer
