@@ -46,8 +46,10 @@ writeShellApplication {
     lowest_held() {
       local f q
       for f in "$dir"/holder-*; do
-        [ -f "$f" ] || continue
-        q="$(head -n 1 "$f")"
+        # Holders come from gamemode members, so only a plain file counts:
+        # a symlink could point root at anything.
+        [ -f "$f" ] && [ ! -L "$f" ] || continue
+        q="$(head -n 1 "$f" 2>/dev/null)" || continue
         if valid_quota "$q"; then printf '%s\n' "''${q%\%}"; fi
       done | sort -n | head -n 1
     }
@@ -81,7 +83,12 @@ writeShellApplication {
     flock 9
     if [ "$action" = hold ]; then
       valid_quota "$2" || { echo "nix-daemon-cap: bad quota: $2" >&2; exit 2; }
-      printf '%s\n' "$2" > "$dir/holder-$holder"
+      # Written beside it and renamed into place, which replaces a symlink a
+      # gamemode member left at that name, where a plain > would write through it.
+      tmp="$(mktemp "$dir/.new-XXXXXX")"
+      printf '%s\n' "$2" > "$tmp"
+      chmod 644 "$tmp"
+      mv -fT "$tmp" "$dir/holder-$holder"
       apply "$3"
     else
       rm -f "$dir/holder-$holder"
