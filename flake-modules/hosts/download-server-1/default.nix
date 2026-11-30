@@ -33,6 +33,9 @@ let
     (with homeLan.hosts.download-server-1; [ ip plannedIp ]));
   # The host's own resolver. Also a kill-switch DNS exception below.
   hostResolver = "9.9.9.9";
+  # MAC of the second NIC, on the jumbo storage bridge (br-storage).
+  # Set by the hypervisor's VM definition; must match it.
+  storageMac = "52:54:00:0a:29:40";
   # Sources allowed to scrape the Prometheus exporters: the LAN admin hosts
   # plus the k8s nodes, which is where the in-cluster Prometheus scrapes from.
   monitoringSources = qbittorrentAllowedIPs ++ k8sNodeIPs;
@@ -186,8 +189,16 @@ in {
 
         boot = {
           kernelPackages = pkgs.linuxPackages_latest;
+          # Serial console as the LUKS unlock fallback. ttyS0 is last, so it
+          # is /dev/console: systemd's LUKS passphrase prompt, the emergency
+          # shell and a serial getty appear there. Use it when initrd SSH
+          # (port 2222) fails: `virsh console download-server-1` under
+          # libvirt, `sudo cloud-hypervisor-console download-server-1` on
+          # home-kvm-hypervisor-1 under cloud-hypervisor.
           kernelParams = [
             "irqpoll"
+            "console=tty0"
+            "console=ttyS0,115200"
           ];
           # Enable NFS client and server support (server for BTFS streaming export)
           supportedFilesystems = [ "nfs" "nfs4" ];
@@ -421,7 +432,7 @@ in {
                 autoconnect = true;
               };
               ethernet = {
-                mac-address = "52:54:00:0A:29:40";
+                mac-address = storageMac;
                 mtu = 9000;
               };
               ipv4 = {
@@ -481,6 +492,23 @@ in {
           # };
         };
 
+        # Stable NIC names, matched by MAC. The kernel's names come from the
+        # PCI slot, which the hypervisor picks (libvirt gave enp1s0/enp7s0;
+        # cloud-hypervisor lays devices out differently). The kill switch
+        # matches interfaces by name, so a rename would fail it closed.
+        # udev applies .link files, so this works with NetworkManager.
+        # Takes effect at the next boot.
+        systemd.network.links = {
+          "10-lan0" = {
+            matchConfig.MACAddress = homeLan.hosts.download-server-1.mac;
+            linkConfig.Name = "lan0";
+          };
+          "10-stor0" = {
+            matchConfig.MACAddress = storageMac;
+            linkConfig.Name = "stor0";
+          };
+        };
+
         # Add route for VPN endpoint via physical interface BEFORE wg-quick starts
         systemd.services.wg-quick-primary-vpn = {
           serviceConfig = {
@@ -491,11 +519,13 @@ in {
             # makes systemd ignore non-zero exit when the iface is absent.
             # The whole-home DNS chain depends on this tunnel — restart
             # hygiene matters.
+            # No "dev": the kernel picks the interface that reaches the
+            # gateway, so this does not depend on the NIC's name.
             ExecStartPre = [
               "-${pkgs.iproute2}/bin/ip link delete primary-vpn"
-              "-${pkgs.iproute2}/bin/ip route add ${vpnEndpointIP}/32 via 192.168.1.1 dev enp1s0"
+              "-${pkgs.iproute2}/bin/ip route add ${vpnEndpointIP}/32 via ${homeLan.gateway}"
             ];
-            ExecStopPost = "-${pkgs.iproute2}/bin/ip route del ${vpnEndpointIP}/32 via 192.168.1.1 dev enp1s0";
+            ExecStopPost = "-${pkgs.iproute2}/bin/ip route del ${vpnEndpointIP}/32 via ${homeLan.gateway}";
           };
         };
 
@@ -2215,13 +2245,18 @@ EOF
               "10.10.10.0/24"
             ];
 
+            # lan0/stor0 are pinned by MAC (systemd.network.links below), so
+            # they survive a change of hypervisor or PCI layout. The first
+            # entry must be the LAN NIC: microsocks binds to its address.
+            # enp1s0/enp7s0 are the pre-rename names. They keep SSH, NFS and
+            # DNS working if this is switched to before the reboot that
+            # applies the rename. Remove them after the cloud-hypervisor
+            # cutover.
             lanInterfaces = [
-              "enp1s0"
+              "lan0"
+              "stor0"
               "tailscale0"
-              # Second NIC on br-storage carrying NFS to the storage server.
-              # Name is the libvirt-assigned PCI slot (persisted in the domain
-              # XML, so stable across restarts). If a future domain recreation
-              # renames it, update this to match `ip -br link` on the guest.
+              "enp1s0"
               "enp7s0"
             ];
 
