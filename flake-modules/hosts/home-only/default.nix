@@ -114,6 +114,8 @@ in {
         # home/programs/{git,ssh} declare sops secrets behind workIdentity, so
         # the option has to exist even though nothing here uses sops.
         inputs.sops-nix.homeManagerModules.sops
+        # Declarative Flatpaks (user installation) on the Frame.
+        inputs.nix-flatpak.homeManagerModules.nix-flatpak
         self.homeModules.steam-frame-config
         {
           home = {

@@ -104,10 +104,30 @@ in
   # module's default (see sshAuthSockInit; bash gets it in initExtra above).
   programs.zsh.envExtra = sshAuthSockInit;
 
+  # Flatpak apps, from Flathub into the user installation (nix-flatpak).
+  # Apps installed by hand (Discover, `flatpak install`) are left alone while
+  # uninstallUnmanaged is false; flip it once every wanted app is listed
+  # here, and anything else gets removed on the next switch.
+  services.flatpak = {
+    enable = true;
+    packages = [
+      "org.mozilla.firefox" # steamFrame.firefox's launcher wraps this one
+      "im.riot.Riot" # Element, for the Matrix server
+    ];
+    uninstallUnmanaged = false;
+    # Weekly `flatpak update` via a user timer; switches stay idempotent.
+    update.auto = {
+      enable = true;
+      onCalendar = "weekly";
+    };
+  };
+
   steamFrame = {
-    # Started in the Steam session's user manager after every switch (HM
-    # itself can't reach it from the nested desktop).
-    session.services.start = [ "ssh-agent.service" ];
+    # Started in the Steam session's user manager after every switch: HM
+    # can't reach it from the nested desktop, and nix-flatpak's own
+    # activation hook skips the install whenever the service manager is
+    # "degraded" (SteamOS's podman.service already fails).
+    session.services.start = [ "ssh-agent.service" "flatpak-managed-install.service" ];
 
     keyboard = {
       layout = "gb";
