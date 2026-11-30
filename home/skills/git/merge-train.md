@@ -1,0 +1,52 @@
+# Merge trains
+
+Some repos land PRs through a batching merge train instead of a person
+merging them (decisions [git/0004](../../../docs/skills/git/adr/0004-batch-merges-with-a-merge-train.md),
+[git/0005](../../../docs/skills/git/adr/0005-run-the-nix-config-train-on-the-home-cluster.md)).
+The train picks open PRs labelled `queue:ready`, merges up to eight onto
+`queue/train`, tests them once through a train PR and fast-forwards the
+default branch to the tested commit.
+
+## Which repos, and where the train runs
+
+| Repo | Runs on | Required checks | Logs |
+|---|---|---|---|
+| `alisonjenkins/nix-config` | `merge-train` CronJob in the home cluster, pinned to home-k8s-master-1, every 15 min | `flake-check`, `cve-scan` | `kubectl -n merge-train logs job/<job>`, or Loki `{namespace="merge-train"}` |
+| `alisonjenkins/unstuff` | ali-desktop systemd user timer `merge-train-unstuff` | every reported check | `journalctl --user -u merge-train-unstuff` |
+| `alisonjenkins/photon` | ali-desktop systemd user timer `merge-train-photon` | every reported check | `journalctl --user -u merge-train-photon` |
+
+The CronJob lives in home-cluster (`clusters/home-cluster-1/flux-system/merge-train/`,
+runbook `docs/merge-train.md` there). Its image is `.#merge-train-image`
+from nix-config, so a change to `scripts/merge-train.sh` reaches the
+cluster only after the image is republished and the digest bump lands in
+home-cluster. The ali-desktop timers come from `modules.mergeTrain` and run
+the script from the current home-manager generation.
+
+## What a PR needs to join
+
+- `queue:ready`, and none of `queue:hold`, `queue:conflict`, `queue:failed`.
+- Based on the default branch, not a draft, not from a fork, authored by
+  `alisonjenkins` or a bot.
+- Its required checks green on its head. A check that concluded `skipped`
+  or `neutral` counts as passing; a required check that never reported
+  keeps the PR waiting. (nix-config's `cve-scan` always reports and skips
+  its steps when no scan is needed.)
+- No `fixup!`/`squash!`/`amend!` commits, and every commit signed. Commits
+  made in a cloud session are unsigned: have a device session re-sign them
+  (`git commit -S`, `git rebase --exec 'git commit --amend --no-edit -S'`)
+  before the PR can join.
+
+## Rules for agents
+
+- The train is not a merge route you pick. Never run `merge-train.sh`, and
+  never add `queue:ready`, unless the user names the merge train in this
+  session.
+- After fixing a PR labelled `queue:conflict` or `queue:failed`, remove
+  that label so the PR queues again (only when the user asked for the PR to
+  go through the train).
+- Never start a second train for a repo that already has one (for example
+  the ali-desktop timer for nix-config while the CronJob runs): both
+  force-push `queue/train`.
+- To see why a PR is not landing, read the train's latest log (table
+  above). It names every skipped PR and the reason (`checks state is
+  'pending'`, `contains unsigned commits`, branch moved, conflict).

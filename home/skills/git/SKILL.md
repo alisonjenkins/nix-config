@@ -25,7 +25,9 @@ metadata:
   `gh pr merge --merge`, which keeps the source commits signed. Never
   `gh pr merge --rebase` or `--squash` (decisions git/0001, git/0003).
   `scripts/merge-train.sh` is not a merge route: run it only when the user
-  names the merge train (decision git/0004).
+  names the merge train (decisions git/0004, git/0005). Repos with a train
+  (nix-config on the home cluster, unstuff and photon on ali-desktop) land
+  PRs labelled `queue:ready`; see [merge-train.md](merge-train.md).
 - **Sign every commit.** Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`,
   and never work around a failing signature by disabling it — fix the
   signing setup instead.
@@ -80,6 +82,7 @@ cost, and add-then-commit is most of its calls.
 |---|---|
 | Writing a commit message, splitting a large change | [commit-messages.md](commit-messages.md) |
 | Opening, updating, reviewing, or merging a PR | [pr-workflow.md](pr-workflow.md) |
+| A repo that lands PRs through a merge train (`queue:ready`, `queue/train`); why a queued PR is not landing | [merge-train.md](merge-train.md) |
 | Stacked PRs (`gh stack`): building, syncing, landing a chain of dependent PRs | [stacked-prs.md](stacked-prs.md) |
 | Watching for review on your PR (starts automatically on PR open), replying to or resolving threads | [pr-review-responses.md](pr-review-responses.md) |
 | Triaging a GitHub Copilot review specifically | [copilot-reviews.md](copilot-reviews.md) |

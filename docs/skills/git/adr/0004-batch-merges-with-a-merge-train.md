@@ -1,6 +1,6 @@
 # 0004. Batch merges with a local merge train
 
-- Status: Accepted
+- Status: Accepted (where the nix-config train runs: amended by [0005](0005-run-the-nix-config-train-on-the-home-cluster.md))
 - Date: 2026-11-28
 
 ## Context
