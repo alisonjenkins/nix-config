@@ -117,7 +117,7 @@ try() { run bash "$script" "$@"; }
   commit true "$OWNER"
   try 7
   [ "$status" -eq 0 ]
-  [[ "$output" == *"all 1 commit(s) are signed by the owner"* ]]
+  [[ "$output" == *"all 1 commit(s) are GitHub-verified and committed by the owner"* ]]
   [[ "$output" == *"running PR #7 at ${HEAD_SHA:0:12} merged onto main"* ]]
   grep -q "nix build .*#nixosConfigurations.ali-desktop.config.system.build.toplevel" "$LOG"
   grep -q "sudo /nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-nixos-system/bin/switch-to-configuration test" "$LOG"
@@ -467,7 +467,7 @@ EOF
   commit true "$OWNER"
   try --no-report 7
   [ "$status" -eq 0 ]
-  [[ "$output" == *"all 2 commit(s) are signed by the owner"* ]]
+  [[ "$output" == *"all 2 commit(s) are GitHub-verified and committed by the owner"* ]]
 }
 
 @test "run refs are unique to the run" {
