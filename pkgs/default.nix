@@ -7,6 +7,7 @@
   kpatch = pkgs.callPackage ./kpatch {};
   lock-session = pkgs.callPackage ./lock-session { inherit pkgs; };
   steamvr-ready = pkgs.callPackage ./steamvr-ready { };
+  steamvr-session-watch = pkgs.callPackage ./steamvr-session-watch { };
   nix-flake-template-init = pkgs.callPackage ./nix-flake-template-init {} ;
   suspendScripts = pkgs.callPackage ./suspend-scripts {};
   wallpapers = pkgs.callPackage ./wallpapers {};
