@@ -22,19 +22,20 @@
 name: Build and Upload AMIs
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/ami-build-and-upload.yaml'
-      - 'flake-modules/ami-images.nix'
-      - 'flake-modules/karpenter-prepull-images.json'
-      - 'modules/aws/**'
-      - 'modules/servers/**'
-      - 'modules/locale/**'
-      - 'modules/k8s-master/**'
-      - 'flake.lock'
-
+  # Nightly, inside the cheap-power window for the home runners (00:30-05:30
+  # UK): 03:30 UTC is 03:30 GMT or 04:30 BST, after update.yaml's 02:00 lock
+  # bump has had time to merge. Never on push: it used to run on every push
+  # to main touching flake.lock or the server modules, putting a multi-hour
+  # build on home-nix-builder-amd64 mid-day and starving the PR checks that
+  # share it (2026-11-30: cve-scan's host evaluation took 49 minutes and
+  # flake-check hit its 30-minute timeout behind it).
+  #
+  # The nightly run is OFF while the AMIs are unused: `prepare` only runs on
+  # a schedule when the repository variable AMI_NIGHTLY is "true" (Settings >
+  # Secrets and variables > Actions > Variables), and every other job needs
+  # it. workflow_dispatch always runs.
+  schedule:
+    - cron: "30 3 * * *"
   workflow_dispatch:
     inputs:
       ami_name:
@@ -74,6 +75,7 @@ permissions:
 
 jobs:
   prepare:
+    if: ${{ github.event_name != 'schedule' || vars.AMI_NIGHTLY == 'true' }}
     runs-on: ubuntu-latest
     outputs:
       x86_matrix: ${{ steps.set-matrix.outputs.x86_matrix }}

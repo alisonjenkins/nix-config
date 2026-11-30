@@ -341,18 +341,10 @@ in {
         };
 
         virtualisation = {
-          libvirtd = {
-            package = inputs.nixpkgs_old.legacyPackages.${pkgs.stdenv.hostPlatform.system}.libvirt;
-            qemu = {
-              package = lib.mkForce inputs.nixpkgs_old.legacyPackages.${pkgs.stdenv.hostPlatform.system}.qemu;
-              runAsRoot = true;
-              swtpm.enable = true;
-            };
-          };
-
+          # libvirt, QEMU and friends come from modules/libvirtd, which takes
+          # them all from pkgs.virtStack (overlays/default.nix).
           libvirt = {
             enable = true;
-            package = inputs.nixpkgs_old.legacyPackages.${pkgs.stdenv.hostPlatform.system}.libvirt;
 
             connections = {
               "qemu:///system" = {
