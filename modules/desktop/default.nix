@@ -1822,6 +1822,14 @@ in
     programs = {
       zsh.enable = true;
 
+      # AppImages link against the generic /lib64 loader, which NixOS lacks.
+      # binfmt routes `./Foo.AppImage` through appimage-run's FHS env, so
+      # downloaded AppImages start directly instead of failing with stub-ld.
+      appimage = {
+        enable = true;
+        binfmt = true;
+      };
+
       # Solaar GUI for Logitech receivers (was hardware.logitech.wireless.enableGraphical).
       solaar.enable = mkIf cfg.logitech.enable true;
 
