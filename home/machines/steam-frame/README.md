@@ -102,3 +102,17 @@ cd ~/nix-config && git pull && just switch
 non-NixOS machine. To go back: `home-manager generations`, then run the
 `activate` script of an older one. steam-frame-nix's own undo for what it
 writes outside the store: `nix run github:lhns/steam-frame-nix#cleanup -- --all`.
+
+## Photon
+
+Photon (the Matrix client, `alisonjenkins/photon`) is in `home.packages` and
+compiles on the headset: the binary cache has no aarch64-linux builds. The
+first switch after it lands builds Rust and all of Photon's dependencies, so
+expect it to take a while and to need several GB free in `/nix`; keep the
+Frame on power. Later switches rebuild only Photon's own crates unless its
+`Cargo.lock` changed. The `photon` flake input moves with the nightly update.
+
+It shows up in the app menu as Photon, or run `photon` in Konsole. The
+wrapper in `default.nix` points it at nixpkgs' Mesa (turnip). If the window
+never opens, run it from Konsole and check which Vulkan adapter wgpu reports;
+`VK_DRIVER_FILES` there is the first knob.
