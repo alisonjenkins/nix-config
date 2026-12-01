@@ -79,8 +79,19 @@ let
   # Steam package's own bin/steam for both CLI and the desktop launcher.
   steamWithRunnerUpdate = pkgs.writeShellApplication {
     name = "steam";
-    runtimeInputs = [ updateProtonRunners ];
+    runtimeInputs = [ updateProtonRunners pkgs.systemd ];
     text = ''
+      # The portal keys Remote Play's saved capture grant to an app id taken
+      # from the caller's systemd unit. Launched from tofi-drun, Steam was app
+      # "tofi-drun", missed the grant, and got a picker no headset can answer.
+      # app-launch-steam-<pid>.scope reads as "steam", like the autostart unit.
+      if [ -z "''${STEAM_NO_EXTRA_FLAGS:-}" ] \
+          && [ -S "''${XDG_RUNTIME_DIR:-/nonexistent}/bus" ] \
+          && ! [[ "$(< /proc/self/cgroup)" =~ /app-([^/]*-)?steam([-@][^/]*)?\.(scope|service)$ ]]; then
+        exec systemd-run --user --scope --collect --quiet --slice=app.slice \
+          --unit="app-launch-steam-$$" -- "$0" "$@"
+      fi
+
       PROTON_RUNNERS=${lib.escapeShellArg protonRunnerLines} update-proton-runners || true
 
       # The extra flags suit the desktop session and actively break others.
