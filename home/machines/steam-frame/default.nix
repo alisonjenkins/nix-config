@@ -9,8 +9,35 @@
 #
 # First install, rebuilds and the ali-desktop key step:
 # README.md next to this file.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 let
+  # Photon (alisonjenkins/photon), built from source on the headset. Nix-built
+  # GUI apps get no GPU drivers here (targets.genericLinux.gpu is off), and the
+  # host's Mesa can't be loaded into a Nix glibc process, so the wrapper points
+  # the Vulkan loader, EGL and GBM at nixpkgs' Mesa (turnip/freedreno for the
+  # Adreno GPU; lavapipe is in the same list as a software fallback). Implicit
+  # Vulkan layers are off: SteamOS's are built against its own libraries.
+  photonUnwrapped = inputs.photon.packages.${pkgs.stdenv.hostPlatform.system}.photon;
+  icd = name: "${pkgs.mesa}/share/vulkan/icd.d/${name}_icd.aarch64.json";
+  photon = pkgs.symlinkJoin {
+    name = "photon-steam-frame";
+    paths = [ photonUnwrapped ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm $out/bin/photon
+      makeWrapper ${photonUnwrapped}/bin/photon $out/bin/photon \
+        --set VK_DRIVER_FILES ${icd "freedreno"}:${icd "lvp"} \
+        --set VK_LOADER_LAYERS_DISABLE '~implicit~' \
+        --set __EGL_VENDOR_LIBRARY_FILENAMES ${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json \
+        --set GBM_BACKENDS_PATH ${pkgs.mesa}/lib/gbm \
+        --set LIBGL_DRIVERS_PATH ${pkgs.mesa}/lib/dri
+      # Launchers may not have ~/.nix-profile/bin on PATH.
+      rm $out/share/applications/photon.desktop
+      sed "s|^Exec=photon|Exec=$out/bin/photon|" \
+        ${photonUnwrapped}/share/applications/photon.desktop \
+        > $out/share/applications/photon.desktop
+    '';
+  };
   # The Steam (outer) session's runtime dir. Konsole usually runs in the
   # nested Plasma desktop, whose XDG_RUNTIME_DIR is a different, private
   # one, so anything that has to be shared (the SSH agent socket) is named
@@ -60,6 +87,10 @@ in
       just
       ripgrep
       wget
+      # Compiles on the Frame on the first switch and whenever the photon
+      # input moves (the nightly update bumps it). Only Photon's own crates
+      # rebuild unless Cargo.lock changed.
+      photon
     ];
   };
 
@@ -119,8 +150,7 @@ in
     packages = [
       "org.mozilla.firefox" # steamFrame.firefox's launcher wraps this one
       "app.zen_browser.zen"
-      # No Matrix client yet: Photon has no aarch64 binary or Flatpak, and
-      # its Bevy UI needs GPU drivers Nix-built apps don't get here.
+      # Matrix: Photon, from Nix (home.packages above), not a Flatpak.
     ];
     uninstallUnmanaged = false;
     # Weekly `flatpak update` via a user timer; switches stay idempotent.
