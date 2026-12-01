@@ -39,6 +39,11 @@
 # Exit: 0 done; 1 refused (PR not vouched for, closed, conflict); 2 usage or
 # a lookup failed; 3 build failed; 4 activation failed.
 set -euo pipefail
+
+# Work only on the try clone, never on a repository the caller's environment
+# points git at.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE \
+  GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE
 shopt -s inherit_errexit
 
 readonly owner_id=1176328 # alisonjenkins
@@ -188,28 +193,35 @@ fi
 # Refs unique to this run, so a concurrent run's clean-up cannot remove them.
 head_ref="refs/try-pr/$pr-$$"
 base_ref_local="refs/try-pr/base-$pr-$$"
+main_ref_local="refs/try-pr/main-$pr-$$"
 worktree=""
+rootdir=""
 cleanup() {
   if [[ -n "$worktree" ]]; then
     git -C "$clone" worktree remove --force "$worktree" >/dev/null 2>&1 || rm -rf "$worktree"
   fi
   git -C "$clone" update-ref -d "$head_ref" >/dev/null 2>&1 || true
   git -C "$clone" update-ref -d "$base_ref_local" >/dev/null 2>&1 || true
+  git -C "$clone" update-ref -d "$main_ref_local" >/dev/null 2>&1 || true
+  [[ -z "$rootdir" ]] || rm -rf "$rootdir"
 }
 trap cleanup EXIT
 
 git -C "$clone" fetch --quiet --no-tags origin \
-  "+refs/pull/$pr/head:$head_ref" "+refs/heads/$base_ref:$base_ref_local" ||
+  "+refs/pull/$pr/head:$head_ref" "+refs/heads/$base_ref:$base_ref_local" \
+  "+refs/heads/main:$main_ref_local" ||
   lookup_failed "could not fetch PR #$pr"
 fetched="$(git -C "$clone" rev-parse "$head_ref")"
 if [[ "$fetched" != "$head_sha" ]]; then
   refuse "PR #$pr moved to ${fetched:0:12} after it was checked at ${head_sha:0:12}; run again"
 fi
-# Every commit that the build adds to the base must be one the check above
-# looked at (unless the owner approved the head as a whole).
+# Every commit the build has beyond main must be one the check above looked
+# at (unless the owner approved the head as a whole). Measured from main, not
+# the PR's base, so an --as-is build of a PR on another branch cannot bring
+# that branch's unchecked commits with it.
 if [[ -z "$not_vouched" ]]; then
   unchecked="$(comm -23 \
-    <(git -C "$clone" rev-list "$base_ref_local..$head_sha" | sort) \
+    <(git -C "$clone" rev-list "$main_ref_local..$head_sha" | sort) \
     <(jq -r '.[].sha' <<<"$commits" | sort))"
   [[ -z "$unchecked" ]] ||
     refuse "PR #$pr's head brings commits GitHub did not list for it: $(head -c 12 <<<"$unchecked")..."
@@ -247,7 +259,11 @@ say "building $host from $built_desc (cores $cores, jobs $jobs)"
 # nice/ionice cover evaluation in this process; --cores and --max-jobs bound
 # the builds the nix-daemon runs for us, which is what keeps a machine that
 # is streaming to a headset responsive.
-if ! out="$(nice -n 19 ionice -c 3 nix build --no-link --print-out-paths \
+# The result link is a GC root, so a garbage collection while sudo waits for
+# a password cannot delete the system before it is activated. cleanup()
+# removes it on exit.
+rootdir="$(mktemp -d "${TMPDIR:-/tmp}/try-pr-root-$pr.XXXXXX")"
+if ! out="$(nice -n 19 ionice -c 3 nix build --out-link "$rootdir/result" --print-out-paths \
   --cores "$cores" --max-jobs "$jobs" \
   "$worktree#nixosConfigurations.$host.config.system.build.toplevel")"; then
   set_status failure "build failed on $this_host"
@@ -276,7 +292,11 @@ if ! activate; then
   exit 4
 fi
 
-set_status success "running on $host ($mode)"
+if [[ "$mode" == boot ]]; then
+  set_status success "boot entry set on $host; active after reboot"
+else
+  set_status success "running on $host ($mode)"
+fi
 case "$mode" in
   test) say "done: $host is running $built_desc until the next reboot or switch from main" ;;
   switch) say "done: $host is running $built_desc and boots it by default; switch from main once the PR lands" ;;

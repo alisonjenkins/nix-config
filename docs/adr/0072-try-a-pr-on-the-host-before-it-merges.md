@@ -22,8 +22,9 @@ or, for GitHub's own web-flow commits such as "Update branch", authored by
 the owner and signed by GitHub; or an owner approval of exactly the current
 head. A PR must target main unless `--as-is` builds its head alone, so no
 unvetted base commits are built. It fetches into a dedicated clone, checks
-the fetched head is the one it vetted and that every commit it adds to the
-base was in the vetted list, and builds with bounded cores and jobs. It reports a non-required `host-tested/<host>` status.
+the fetched head is the one it vetted and that every commit it has beyond
+main was in the vetted list, keeps the build result as a GC root until
+activation ends, and builds with bounded cores and jobs. It reports a non-required `host-tested/<host>` status.
 
 ## Alternatives rejected
 
@@ -47,9 +48,9 @@ base was in the vetted list, and builds with bounded cores and jobs. It reports 
 
 ## Evidence
 
-- `scripts/try-pr/tests/try-pr.bats`: 36 tests. A hand mutation run of 21
+- `scripts/try-pr/tests/try-pr.bats`: 39 tests. Hand mutation runs of 26
   mutants over the authorisation, base and commit-list checks, fetch check,
-  build bounds, activation and report paths killed all 21.
+  build bounds, GC root, git environment, activation and report paths killed all 26.
 - Merge-train timings for 2026-11-30 (trains #1187 to #1211): median label to
   main about 16 minutes, train CI about 7.5.
 

@@ -131,7 +131,7 @@ try() { run bash "$script" "$@"; }
   [ "$status" -eq 0 ]
   grep -q "^nice -n 19 ionice" "$LOG"
   grep -q "^ionice -c 3 nix build" "$LOG"
-  grep -q "nix build --no-link --print-out-paths --cores 4 --max-jobs 2 " "$LOG"
+  grep -q "nix build --out-link $BATS_TEST_TMPDIR/try-pr-root-7\.[A-Za-z0-9]*/result --print-out-paths --cores 4 --max-jobs 2 " "$LOG"
 }
 
 @test "--cores and --jobs override the defaults" {
@@ -158,6 +158,8 @@ try() { run bash "$script" "$@"; }
   try --boot 7
   [ "$status" -eq 0 ]
   grep -q "switch-to-configuration boot" "$LOG"
+  grep -q "statuses/$HEAD_SHA -f state=success -f context=host-tested/ali-desktop -f description=boot entry set on ali-desktop; active after reboot" "$LOG"
+  run ! grep -q "description=running on" "$LOG"
 }
 
 @test "--build activates nothing and may name another host" {
@@ -428,6 +430,49 @@ EOF
   run ! grep -q "nix build" "$LOG"
   try --no-report --as-is 7
   [ "$status" -eq 0 ]
+}
+
+@test "--as-is on another branch refuses commits that branch has beyond main" {
+  git -C "$work" checkout --quiet -b other main
+  echo unchecked >"$work/other.txt"
+  git -C "$work" add -A && git -C "$work" commit --quiet -m "unchecked base change"
+  git -C "$work" push --quiet origin other
+  git -C "$work" checkout --quiet fix
+  git -C "$work" rebase --quiet other
+  git -C "$work" push --quiet --force origin "fix:refs/pull/7/head"
+  HEAD_SHA="$(git -C "$work" rev-parse fix)"
+  pull open false "$REPO" other
+  commit true "$OWNER"
+  try --no-report --as-is 7
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"brings commits GitHub did not list for it"* ]]
+  run ! grep -q "nix build" "$LOG"
+  # The owner approving that exact head is enough.
+  : >"$FIX/pulls_7_commits.json"
+  commit false "$STRANGER"
+  review "$OWNER" APPROVED "$HEAD_SHA" 2026-11-30T10:00:00Z
+  try --no-report --as-is 7
+  [ "$status" -eq 0 ]
+}
+
+@test "the build result is a GC root until the run ends" {
+  pull
+  commit true "$OWNER"
+  try --no-report 7
+  [ "$status" -eq 0 ]
+  grep -q "nix build --out-link $BATS_TEST_TMPDIR/try-pr-root-7\\." "$LOG"
+  run compgen -G "$BATS_TEST_TMPDIR/try-pr-root-7.*"
+  [ "$status" -ne 0 ]
+}
+
+@test "a GIT_DIR in the caller's environment is ignored" {
+  pull
+  commit true "$OWNER"
+  # Git would fail on every command if it used this.
+  GIT_DIR="$BATS_TEST_TMPDIR/not-a-repo" GIT_INDEX_FILE="$BATS_TEST_TMPDIR/not-an-index" try --no-report 7
+  [ "$status" -eq 0 ]
+  grep -q "switch-to-configuration test" "$LOG"
+  [ ! -e "$BATS_TEST_TMPDIR/not-an-index" ]
 }
 
 @test "a commit list that ends at another head is refused" {

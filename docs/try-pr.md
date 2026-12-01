@@ -21,8 +21,8 @@ just try-pr 1208 --build --host home-k8s-master-1   # build only, any host
    (unless `--as-is`).
 2. Fetches the PR head into a dedicated clone
    (`~/git/merge-trains/try/nix-config`, created on first use) and checks the
-   fetched commit is the one it vetted, and that every commit it adds to
-   `main` was in the list it vetted. Your own checkout is never touched.
+   fetched commit is the one it vetted, and that every commit the build has
+   beyond `main` was in the list it vetted. Your own checkout is never touched.
 3. Merges it onto the current `main` in a throwaway worktree, as the merge
    train will, so the machine does not lose what landed on main since the PR
    branched. `--as-is` builds the PR head alone.
@@ -47,7 +47,7 @@ just try-pr 1208 --build --host home-k8s-master-1   # build only, any host
 |---|---|
 | `these commits are not GitHub-verified commits by the owner` | Re-sign them on a device: `git fetch origin main`, then `git rebase --exec 'git commit --amend --no-edit -S' origin/main` on the PR branch (one commit: `git commit --amend --no-edit -S`), then `git push --force-with-lease`, and run again. Or approve the PR at its head. |
 | `targets <branch>; the default build merges onto main` | Retarget the PR to `main`, or `--as-is` to build its head alone. |
-| `brings commits GitHub did not list for it` | The head holds commits the check did not see. Run again; if it persists, look at the PR's history. |
+| `brings commits GitHub did not list for it` | The head holds commits beyond `main` that the check did not see. With `--as-is` on a PR that targets another branch, that branch's own commits count, so the owner must approve the head. Otherwise run again; if it persists, look at the PR's history. |
 | `moved to ... after it was checked` | Someone pushed while it ran. Run again. |
 | `does not merge cleanly onto main` | Rebase the PR, or `--as-is` to build its head alone. |
 | `activates on this machine (...), not <host>` | Run it on that host, or use `--build`. |
