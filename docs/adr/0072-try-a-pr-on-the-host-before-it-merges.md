@@ -48,9 +48,9 @@ activation ends, and builds with bounded cores and jobs. It reports a non-requir
 
 ## Evidence
 
-- `scripts/try-pr/tests/try-pr.bats`: 39 tests. Hand mutation runs of 26
+- `scripts/try-pr/tests/try-pr.bats`: 39 tests. Hand mutation runs of 29
   mutants over the authorisation, base and commit-list checks, fetch check,
-  build bounds, GC root, git environment, activation and report paths killed all 26.
+  build bounds, GC root, git environment, activation and report paths killed all 29.
 - Merge-train timings for 2026-11-30 (trains #1187 to #1211): median label to
   main about 16 minutes, train CI about 7.5.
 

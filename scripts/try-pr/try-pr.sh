@@ -162,9 +162,9 @@ not_vouched="$(jq -r --argjson o "$owner_id" --argjson w "$webflow_id" '
   | "\(.sha[0:12]) \(.commit.message | split("\n")[0])"' <<<"$commits")" ||
   lookup_failed "unreadable commit list for PR #$pr"
 
-if [[ -z "$not_vouched" ]]; then
-  say "PR #$pr: all $count commit(s) are GitHub-verified and committed by the owner (or owner-authored via GitHub web-flow)"
-else
+# Whether the owner's latest deciding review approves exactly head_sha.
+owner_approved_head() {
+  local reviews approved
   reviews="$(gh api --paginate "repos/$repo/pulls/$pr/reviews" | jq -s 'add // []')" ||
     lookup_failed "could not list PR #$pr's reviews"
   # shellcheck disable=SC2016 # jq variables, not shell ones
@@ -173,7 +173,13 @@ else
     | sort_by(.submitted_at) | last
     | if . != null and .state == "APPROVED" and .commit_id == $h then "yes" else "no" end' <<<"$reviews")" ||
     lookup_failed "unreadable review list for PR #$pr"
-  if [[ "$approved" != yes ]]; then
+  [[ "$approved" == yes ]]
+}
+
+if [[ -z "$not_vouched" ]]; then
+  say "PR #$pr: all $count commit(s) are GitHub-verified and committed by the owner (or owner-authored via GitHub web-flow)"
+else
+  if ! owner_approved_head; then
     say "PR #$pr: these commits are not GitHub-verified commits by the owner:"
     printf '  %s\n' "${not_vouched//$'\n'/$'\n'  }" >&2
     refuse "re-sign them on a device (git commit -S), or approve the PR at ${head_sha:0:12}"
@@ -223,8 +229,11 @@ if [[ -z "$not_vouched" ]]; then
   unchecked="$(comm -23 \
     <(git -C "$clone" rev-list "$main_ref_local..$head_sha" | sort) \
     <(jq -r '.[].sha' <<<"$commits" | sort))"
-  [[ -z "$unchecked" ]] ||
-    refuse "PR #$pr's head brings commits GitHub did not list for it: $(head -c 12 <<<"$unchecked")..."
+  if [[ -n "$unchecked" ]]; then
+    owner_approved_head ||
+      refuse "PR #$pr's head brings commits GitHub did not list for it: $(head -c 12 <<<"$unchecked")...; approve the PR at ${head_sha:0:12} to build it anyway"
+    say "PR #$pr: the head has commits beyond main that the check did not list, but the owner approved head ${head_sha:0:12}"
+  fi
 fi
 
 worktree="$(mktemp -d "${TMPDIR:-/tmp}/try-pr-$pr.XXXXXX")"

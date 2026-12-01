@@ -443,16 +443,18 @@ EOF
   HEAD_SHA="$(git -C "$work" rev-parse fix)"
   pull open false "$REPO" other
   commit true "$OWNER"
+  review "$OWNER" APPROVED "$(git -C "$work" rev-parse fix~1)" 2026-11-30T09:00:00Z
   try --no-report --as-is 7
   [ "$status" -eq 1 ]
   [[ "$output" == *"brings commits GitHub did not list for it"* ]]
   run ! grep -q "nix build" "$LOG"
-  # The owner approving that exact head is enough.
-  : >"$FIX/pulls_7_commits.json"
-  commit false "$STRANGER"
+  # The owner approving that exact head is enough, even though every listed
+  # commit is the owner's.
   review "$OWNER" APPROVED "$HEAD_SHA" 2026-11-30T10:00:00Z
   try --no-report --as-is 7
   [ "$status" -eq 0 ]
+  [[ "$output" == *"the owner approved head ${HEAD_SHA:0:12}"* ]]
+  grep -q "nix build" "$LOG"
 }
 
 @test "the build result is a GC root until the run ends" {
@@ -494,6 +496,7 @@ EOF
   HEAD_SHA="$(git -C "$work" rev-parse fix)"
   pull
   commit true "$OWNER"
+  : >"$FIX/pulls_7_reviews.json"
   try 7
   [ "$status" -eq 1 ]
   [[ "$output" == *"brings commits GitHub did not list for it: ${first:0:12}"* ]]
