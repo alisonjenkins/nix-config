@@ -25,6 +25,7 @@ pub struct FakeDevice {
     written: Vec<(u32, u32, Vec<u8>)>,
     format: Option<Format>,
     streaming: bool,
+    loopback: bool,
 }
 
 impl FakeDevice {
@@ -39,7 +40,15 @@ impl FakeDevice {
             written: Vec::new(),
             format: None,
             streaming: false,
+            loopback: false,
         }
+    }
+
+    /// Model a v4l2loopback OUTPUT device: VIDIOC_DQBUF never reports
+    /// "nothing to dequeue", it always hands back a buffer.
+    pub fn loopback(mut self) -> Self {
+        self.loopback = true;
+        self
     }
 
     pub fn push(&mut self, step: Step) {
@@ -156,7 +165,10 @@ impl Device for FakeDevice {
             }
             (Direction::Output, _) => {
                 let Some((index, bytes_used)) = self.queued.pop_front() else {
-                    return Ok(None);
+                    return Ok(self.loopback.then_some(Dequeued {
+                        index: 0,
+                        bytes_used: 0,
+                    }));
                 };
                 Ok(Some(Dequeued { index, bytes_used }))
             }

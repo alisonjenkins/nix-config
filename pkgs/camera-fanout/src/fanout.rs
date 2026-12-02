@@ -1,8 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
-use crate::pack::{PackError, Planes};
+use crate::pack::{pack_yuyv, PackError, Planes};
 use crate::v4l2::sys::V4L2_PIX_FMT_YUYV;
 use crate::v4l2::{Device, DeviceError};
 
@@ -45,6 +45,16 @@ pub enum FanoutError {
     Device(#[from] DeviceError),
 }
 
+fn yuyv_sizes(width: u32, height: u32) -> Option<(usize, usize, u32)> {
+    let row_bytes = width.checked_mul(2)?;
+    let bytes_used = row_bytes.checked_mul(height)?;
+    Some((
+        usize::try_from(row_bytes).ok()?,
+        usize::try_from(bytes_used).ok()?,
+        bytes_used,
+    ))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteOutcome {
     Written,
@@ -53,47 +63,115 @@ pub enum WriteOutcome {
 
 pub struct Slot<D: Device> {
     device: D,
+    path: PathBuf,
     width: u32,
     height: u32,
     every: u32,
     free: Vec<u32>,
+    queued: u32,
     written: u64,
     skipped: u64,
 }
 
 impl<D: Device> Slot<D> {
     pub fn new(
-        device: D,
+        mut device: D,
         width: u32,
         height: u32,
         fps: u32,
         input_fps: u32,
         buffer_count: u32,
     ) -> Result<Self, FanoutError> {
-        let _ = (fps, input_fps, buffer_count);
+        let path = device.path().to_path_buf();
+        if width.checked_rem(2) != Some(0) {
+            return Err(FanoutError::OddWidth { path, width });
+        }
+        let every = match input_fps.checked_div(fps) {
+            Some(every) if every > 0 && every.checked_mul(fps) == Some(input_fps) => every,
+            _ => {
+                return Err(FanoutError::FpsNotDivisor {
+                    path,
+                    fps,
+                    input_fps,
+                })
+            }
+        };
+        device.set_format(width, height, FOURCC_YUYV, fps)?;
+        let granted = device.request_buffers(buffer_count)?;
+        if granted == 0 {
+            return Err(FanoutError::NoBuffers { path });
+        }
+        let free = (0..granted).collect();
+        device.stream_on()?;
         Ok(Self {
             device,
+            path,
             width,
             height,
-            every: 1,
-            free: Vec::new(),
+            every,
+            free,
+            queued: 0,
             written: 0,
             skipped: 0,
         })
     }
 
     pub fn wants(&self, frame_no: u64) -> bool {
-        let _ = frame_no;
-        true
+        frame_no.checked_rem(u64::from(self.every)) == Some(0)
     }
 
     pub fn write(&mut self, planes: &Planes) -> Result<WriteOutcome, FanoutError> {
-        let _ = planes;
-        Ok(WriteOutcome::Skipped)
+        // Only reap buffers we queued: a v4l2loopback OUTPUT device never
+        // reports "nothing ready", so an unbounded drain would spin forever.
+        while self.queued > 0 {
+            let Some(done) = self.device.dequeue()? else {
+                break;
+            };
+            self.queued = self.queued.saturating_sub(1);
+            if !self.free.contains(&done.index) {
+                self.free.push(done.index);
+            }
+        }
+        let Some(&index) = self.free.last() else {
+            self.skipped = self.skipped.saturating_add(1);
+            return Ok(WriteOutcome::Skipped);
+        };
+        let Some((row_bytes, dst_len, bytes_used)) = yuyv_sizes(self.width, self.height) else {
+            return Err(FanoutError::FrameTooLarge {
+                path: self.path.clone(),
+                width: self.width,
+                height: self.height,
+            });
+        };
+        let buf = self
+            .device
+            .buffer_mut(index)
+            .ok_or_else(|| FanoutError::BufferMissing {
+                path: self.path.clone(),
+                index,
+            })?;
+        let len = buf.len();
+        let dst = buf
+            .get_mut(..dst_len)
+            .ok_or_else(|| FanoutError::BufferTooSmall {
+                path: self.path.clone(),
+                index,
+                len,
+                needed: dst_len,
+            })?;
+        pack_yuyv(planes, dst, row_bytes).map_err(|source| FanoutError::Pack {
+            path: self.path.clone(),
+            source,
+        })?;
+        self.device.queue(index, bytes_used)?;
+        self.queued = self.queued.saturating_add(1);
+        self.free.pop();
+        self.written = self.written.saturating_add(1);
+        Ok(WriteOutcome::Written)
     }
 
-    pub fn path(&self) -> &std::path::Path {
-        self.device.path()
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     pub fn width(&self) -> u32 {
@@ -299,9 +377,33 @@ mod tests {
     }
 
     #[test]
+    fn writes_terminate_when_loopback_always_dequeues() {
+        // Regression: on a v4l2loopback OUTPUT device DQBUF never returns
+        // "nothing ready", so the drain in `write` must not depend on it.
+        let pixels = pixels();
+        let dev = fake("/dev/video10").loopback();
+        let mut slot = Slot::new(dev, W, H, 60, 60, 2).expect("valid slot");
+
+        for _ in 0..5 {
+            assert_eq!(
+                slot.write(&pixels.planes()).expect("write"),
+                WriteOutcome::Written
+            );
+        }
+
+        assert_eq!(slot.written(), 5);
+        assert_eq!(slot.skipped(), 0);
+    }
+
+    #[test]
     fn dequeue_error_propagates() {
         let pixels = pixels();
         let mut slot = Slot::new(fake("/dev/video10"), W, H, 60, 60, 1).expect("valid slot");
+        // Put one buffer in flight so the next write has something to reap.
+        assert_eq!(
+            slot.write(&pixels.planes()).expect("write"),
+            WriteOutcome::Written
+        );
 
         slot.device_mut().push(Step::NoDevice);
 
