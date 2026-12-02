@@ -49,6 +49,7 @@
   eden = pkgs.callPackage ./eden {};
   sift = pkgs.callPackage ./sift {};
   update-policy = pkgs.callPackage ./update-policy {};
+  camera-fanout = pkgs.callPackage ./camera-fanout {};
   vr-foveation-bench = pkgs.callPackage ./vr-foveation-bench {};
   obscura = pkgs.callPackage ./obscura {};
   camoufox-browser = pkgs.callPackage ./camoufox-browser {};

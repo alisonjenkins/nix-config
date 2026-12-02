@@ -42,6 +42,9 @@ in
       lib.optionalAttrs (system == "x86_64-linux") {
         camoufox-browser = (pkgsFor system).camoufox-browser;
 
+        # Webcam fan-out daemon for ali-desktop; Linux-only (V4L2).
+        camera-fanout = (pkgsFor system).camera-fanout;
+
         # Pinned upstream llama.cpp (compiles from source); exposed so a bump
         # that breaks the override's patch/npm-deps assumptions shows up in CI.
         llama-cpp-upstream = (pkgsFor system).llama-cpp-upstream;
