@@ -4,7 +4,7 @@
 #   virtual-camera@N feeders copy it into each loopback.
 # source = "device": camera-fanout owns the camera (`device`) and writes the
 #   loopbacks itself. PipeWire does not own the camera; it sees only the
-#   slots with pipewire = true.
+#   slots with pipewire = true. Design record: ADR 0072.
 { config
 , lib
 , pkgs

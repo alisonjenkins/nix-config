@@ -40,4 +40,4 @@ Lives in the **`helldivers2-modding`** skill (`.claude/skills/helldivers2-moddin
 
 Slots with `pipewire = true` get a fixed PipeWire node name, `virtual-camera-<slot>` (option `nodeNamePrefix`). Other slots stay hidden from PipeWire. Slot 1 is OBS's output, and OBS reads slot 5.
 
-The daemon replaced the gst `pipewiresink` bridges, which stalled. It reopens the camera with backoff after an unplug. It also uses systemd notify and a watchdog. Design, options weighed and measurements: `specs/010-camera-fanout/`, ADR 0072.
+The daemon replaced the gst `pipewiresink` bridges, which stalled. It reopens the camera with backoff after an unplug. It also uses systemd notify and a watchdog. Design, options weighed and measurements: `specs/010-camera-fanout/`, ADR 0072 (`docs/adr/0072-one-decoder-owns-the-webcam.md`).
