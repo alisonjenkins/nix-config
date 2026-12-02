@@ -108,5 +108,93 @@ in
             fi
             cp actual.txt $out
           '';
+
+      # NixOS VM test for pkgs/camera-fanout. The guest has a v4l2loopback
+      # "camera" (/dev/video10) and four output slots (/dev/video11-14), so the
+      # daemon's real V4L2 ioctls run against a kernel driver. No host
+      # /dev/video* device is opened.
+      #
+      # The daemon is started directly with the arguments modules/virtual-cameras
+      # builds in device mode (module defaults: input 1920x1080@60, slots
+      # 1280x720@30). The writer is ffmpeg looping the synthetic fixtures as MJPG.
+      #
+      # Under `packages`, not `checks`, for the same reason as wifi-regdom-tests.nix:
+      # a VM boot is too slow for `nix flake check`.
+      #
+      # Run with: nix build .#camera-fanout-vm
+      packages.camera-fanout-vm = pkgs.testers.runNixOSTest {
+        name = "camera-fanout-vm";
+
+        nodes.machine = { config, pkgs, ... }: {
+          virtualisation.memorySize = 2048;
+          virtualisation.cores = 2;
+
+          boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
+          boot.kernelModules = [ "v4l2loopback" ];
+          boot.extraModprobeConfig = ''
+            options v4l2loopback devices=5 video_nr=10,11,12,13,14 card_label="Camera,Slot1,Slot2,Slot3,Slot4" exclusive_caps=1,1,1,1,1 max_buffers=2
+          '';
+
+          environment.systemPackages = [
+            pkgs.ffmpeg-headless
+            pkgs.v4l-utils
+            self.packages.${system}.camera-fanout
+          ];
+        };
+
+        testScript = ''
+          WRITER = "ffmpeg -nostdin -loglevel error -re -loop 1 -framerate 30 -start_number 0 -i ${self + "/pkgs/camera-fanout/tests/fixtures"}/frame-%d.jpg -c:v copy -f v4l2 /dev/video10"
+          DAEMON = "camera-fanout --device /dev/video10 --input 1920x1080@60 --output /dev/video11=1280x720@30 --output /dev/video12=1280x720@30 --output /dev/video13=1280x720@30 --output /dev/video14=1280x720@30"
+
+          def start_writer():
+              machine.succeed("pkill -x ffmpeg || true")
+              machine.succeed(f"setsid -f {WRITER} > /tmp/writer.log 2>&1 < /dev/null")
+
+          # 60 frames of YUYV 1280x720 (2 bytes per pixel).
+          SLOT_BYTES = 60 * 1280 * 720 * 2
+
+          def read_all_slots():
+              machine.succeed("rm -f /tmp/read-*.rc /tmp/read-*.yuv /tmp/read-*.log")
+              for n in [11, 12, 13, 14]:
+                  machine.succeed(
+                      f"setsid -f sh -c 'timeout --foreground 15 v4l2-ctl -d /dev/video{n} --stream-mmap --stream-count=60 --stream-to=/tmp/read-{n}.yuv > /tmp/read-{n}.log 2>&1; echo $? > /tmp/read-{n}.rc' >/dev/null 2>&1 </dev/null"
+                  )
+              for n in [11, 12, 13, 14]:
+                  machine.wait_until_succeeds(f"test -s /tmp/read-{n}.rc", timeout=30)
+              for n in [11, 12, 13, 14]:
+                  rc = machine.succeed(f"cat /tmp/read-{n}.rc").strip()
+                  size = int(machine.succeed(f"stat -c %s /tmp/read-{n}.yuv"))
+                  assert rc == "0", f"slot {n}: v4l2-ctl exit {rc}"
+                  assert size == SLOT_BYTES, f"slot {n}: {size} bytes, want {SLOT_BYTES} (60 frames)"
+
+          machine.wait_for_unit("multi-user.target")
+          machine.wait_until_succeeds("test -e /dev/video10 && test -e /dev/video14", timeout=60)
+
+          with subtest("v4l2loopback accepts MJPG as an output format"):
+              start_writer()
+              machine.wait_until_succeeds("v4l2-ctl -d /dev/video10 --get-fmt-video | grep -q MJPG", timeout=60)
+              machine.succeed("timeout 60 v4l2-ctl -d /dev/video10 --stream-mmap --stream-count=5 --stream-to=/tmp/camera.mjpg")
+              assert int(machine.succeed("stat -c %s /tmp/camera.mjpg")) > 0
+
+          with subtest("daemon fans the camera out to all four slots"):
+              machine.succeed(f"setsid -f {DAEMON} > /tmp/fanout.log 2>&1 < /dev/null")
+              machine.wait_until_succeeds("pgrep -x camera-fanout", timeout=30)
+              for n in [11, 12, 13, 14]:
+                  machine.wait_until_succeeds(f"v4l2-ctl -d /dev/video{n} --get-fmt-video | grep -q YUYV", timeout=60)
+              pid = machine.succeed("pgrep -x camera-fanout").strip()
+              machine.succeed("sleep 5")
+
+          with subtest("four concurrent readers each get 60 frames"):
+              read_all_slots()
+
+          with subtest("writer stop and restart: daemon recovers without exiting"):
+              machine.succeed("pkill -x ffmpeg")
+              machine.wait_until_succeeds("journalctl --no-pager -o cat _COMM=camera-fanout | grep -q 'camera reopen'", timeout=30)
+              assert machine.succeed("pgrep -x camera-fanout").strip() == pid
+              start_writer()
+              read_all_slots()
+              assert machine.succeed("pgrep -x camera-fanout").strip() == pid
+        '';
+      };
     };
 }
