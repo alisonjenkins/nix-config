@@ -133,3 +133,6 @@ Rejected first attempt: swapping the scaler for `fast_image_resize` failed the n
 
 Next candidate: pack YUYV once per distinct output size and copy it to other slots of that size.
 Estimated saving is about 1.5 % of one core; live numbers after the switch decide whether it is worth doing.
+
+Live after the switch (2026-12-02T20:51Z, no readers, `pidstat 1 60`): 40.17 % of one core against 47.88 % in iteration 0, a saving of 7.7 % of a core.
+RssAnon is 9.0 MB, unchanged.
