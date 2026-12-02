@@ -120,6 +120,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 - [X] T032 [P] [US4] Add criterion benches for decode, scale and pack on the fixtures in `pkgs/camera-fanout/benches/pipeline.rs`. Done: own Y scaler 3.56 ms vs fast_image_resize 1.40 ms (`--quick` runs, noisy).
 - [ ] T033 [US4] Record the first daemon flamegraph under live load (every slot read, 60 s): `cargo flamegraph --pid $(pidof camera-fanout)` on-CPU, and `offcputime-bpfcc -p <pid> 30` off-CPU. Add both to `docs/camera-fanout-profiling.md` under "Iteration 0". Kernel stacks need the user's temporary sysctl (FR-019).
 - [ ] T034 [US4] Iterate: pick the widest non-decode bar, make one change in the owning file under `pkgs/camera-fanout/src/`, rerun T032 benches and T033 graphs, record before/after in `docs/camera-fanout-profiling.md`, commit only if it gains ≥1% of one core. Repeat as T034a, T034b, ... Stop when the remaining time is libjpeg-turbo decode or gains fall under 1% (FR-018).
+- [X] T034a [US4] Flat fixed-width kernel tables in `pkgs/camera-fanout/src/scale.rs`. Done: scale -30 %, pipeline -22 %, about 5.6 % of one core saved; bit-identical, no allocations. Next candidate (T034b): pack once per output size, est. 1.5 % of a core, decided after live numbers.
 
 **Checkpoint**: SC-007 met.
 
