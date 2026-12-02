@@ -377,15 +377,21 @@ in {
           slots = {
             "1" = {
               fed = false;
+              label = "OBS Virtual Camera";
             };
+            "2".label = "Webcam - Zoom";
+            "3".label = "Webcam - Spare";
+            "4".label = "Webcam - opentrack";
             "5" = {
               width = 1920;
               height = 1080;
               framerate = 60;
               pipewire = true;
+              label = "Webcam 1080p60 - OBS";
             };
             "6" = {
               pipewire = true;
+              label = "Webcam - Browser";
             };
           };
         };
