@@ -88,3 +88,48 @@ The input is the synthetic fixtures in `pkgs/camera-fanout/tests/fixtures/`.
 Reading: about half a core is the baseline for SC-005.
 It is a lower bound: the fixtures are about 121 KB a frame against about 239 KB from the webcam, and decode cost grows with entropy-coded data.
 camera-fanout decodes once, so its figure should sit near one pipeline's decode cost, not two.
+
+## camera-fanout iterations (T034)
+
+Rule: change the widest non-decode bar, re-run the benches, keep the change only if it saves at least 1 % of one core.
+
+### Iteration 0: live daemon, no readers (2026-12-02T20:31:25Z start)
+
+| Measure | Value |
+|---|---|
+| %CPU (one core) | 47.88 |
+| VmRSS | 43.5 MB |
+| RssAnon | 9.1 MB |
+| RssFile | 34.3 MB (mmapped loopback buffers) |
+
+perf shares of daemon samples:
+
+| Function | Share |
+|---|---|
+| `PlaneScaler::scale` | 41.94 % |
+| `decode_mcu` (libjpeg-turbo) | 26.41 % |
+| `pack_yuyv` | 14.93 % |
+| `jsimd_idct` AVX2 | ~12 % |
+| `decompress_onepass` | 3.58 % |
+
+Reading: the scaler is the widest bar, wider than decode.
+SC-006 (under 30 MB) holds for anonymous memory; file-backed RSS is the loopback buffers the kernel owns.
+
+### Iteration 1: flat fixed-width scaler kernels
+
+Change: one flat kernel table padded to the widest kernel, and a horizontal pass specialised on the tap count.
+Output is bit-identical to the previous scaler; the frame path still allocates nothing.
+
+| Bench | Before | After | Change |
+|---|---|---|---|
+| `scale_y_1080_to_720` | 3.09 ms | 2.16 ms | -30 % |
+| `scale_frame_1080_to_720` | 6.17 ms | 4.30 ms | -30 % |
+| `pipeline_720p` | 9.03 ms | 7.06 ms | -22 % |
+| `fast_image_resize` reference | 1.31 ms | 1.28 ms | n/a |
+
+Saving: about 5.6 % of one core at 30 scaled frames a second. Kept.
+
+Rejected first attempt: swapping the scaler for `fast_image_resize` failed the no-allocation test (about 2400 allocations a frame), the reason T030a replaced it.
+
+Next candidate: pack YUYV once per distinct output size and copy it to other slots of that size.
+Estimated saving is about 1.5 % of one core; live numbers after the switch decide whether it is worth doing.
