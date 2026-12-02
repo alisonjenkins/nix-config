@@ -18,7 +18,7 @@ The desktop app's own logs on ali-desktop show four kinds of gap:
 | Folder-access stream ended by the server (`the device's stream is not open (CCR ended it)`) | about every 25-30 min, ~155 times since 2026-11-29T19:44Z | redial in 1-10 s; a few took 67-98 s after `no bytes for 45 s` |
 | Tool bridge websocket closed (`socket closed: 1006`) | 34 times in the same window | reconnect in 1.5-3.4 s |
 | Remote Control session idles between turns, then is redispatched | every turn | until the next message |
-| Tool call stalls with heartbeats (`stalled turn moving again after Ns (tool heartbeats: yes)`) | several a day | 91-531 s |
+| Tool call stalls with heartbeats (`stalled turn moving again after Ns (tool heartbeats: yes)`) | 397 times 2026-11-21 to 2026-12-02, 9-143 a day | 90-597 s, median 161 s |
 
 From 2026-11-07 to 2026-11-21 Remote Control also logged a `folder_taken`
 registration failure every minute (19,017 lines). That has stopped.
@@ -38,8 +38,8 @@ a dropped connection until shown otherwise:
 2. **Skill.** A "Remote devices and agent connections" section in the
    `debugging` skill's `false-signals.md`, with the retry and re-check
    steps and the reporting wording ("the connection dropped").
-3. **Project instructions.** Agents in claude.ai projects and chats load
-   neither of the above. Alison pastes this into each project's
+3. **Project instructions.** claude.ai chats, and cloud sessions whose
+   environment does not run the cloud kit, load neither of the above. Alison pastes this into each project's
    instructions (and, if wanted, her claude.ai personal preferences):
 
    > ali-desktop's Remote Control and folder-access connections drop and
@@ -52,9 +52,10 @@ a dropped connection until shown otherwise:
 
 ## Alternatives rejected
 
-- **Skill only.** Cloud coordinators, project threads and claude.ai chats
-  never load `~/.claude/skills`, and those are the agents seen making the
-  mistake.
+- **Skill only.** claude.ai chats never load the skills or mandates. Cloud
+  Claude Code sessions get both only when their environment runs
+  `cloud-kit-bootstrap`; whether the Claude projects' cloud environment
+  does was not checked. The paste-in text covers both gaps.
 - **A hook that retries device calls.** The device tools run in the
   product's harness, outside anything home-manager configures.
 - **Keeping the desktop app awake or restarting it on a timer.** The
