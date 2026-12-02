@@ -727,6 +727,7 @@ in {
           restartUserUnits = [
             "obsbot-raw-camera.service"
             "obsbot-raw-camera-720p.service"
+            "camera-fanout.service"
           ];
         };
 
