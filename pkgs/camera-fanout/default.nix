@@ -13,7 +13,7 @@ rustPlatform.buildRustPackage {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./src ./tests ];
+    fileset = lib.fileset.unions [ ./Cargo.toml ./Cargo.lock ./src ./tests ./benches ];
   };
   cargoLock.lockFile = ./Cargo.lock;
 

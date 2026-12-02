@@ -18,6 +18,10 @@ criterion = "0.5"
 fast_image_resize = "6.2"
 proptest = "1"
 
+[[bench]]
+name = "pipeline"
+harness = false
+
 [profile.release]
 debug = "line-tables-only"
 
