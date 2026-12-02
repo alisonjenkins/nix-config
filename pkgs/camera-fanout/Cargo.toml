@@ -5,7 +5,6 @@ edition = "2021"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-fast_image_resize = "6.2"
 rustix = { version = "1.1", features = ["fs", "mm", "event", "process", "stdio"] }
 sd-notify = "0.5"
 thiserror = "2"
@@ -16,6 +15,7 @@ turbojpeg = { version = "1.5", default-features = false, features = ["pkg-config
 
 [dev-dependencies]
 criterion = "0.5"
+fast_image_resize = "6.2"
 proptest = "1"
 
 [profile.release]

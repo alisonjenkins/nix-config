@@ -122,7 +122,6 @@ fn one_frame(
 }
 
 #[test]
-#[ignore = "allocates in PlaneScaler::scale (fast_image_resize Resizer::resize, ~2378 allocs per frame); see T030"]
 fn frame_path_does_not_allocate() {
     let jpeg = gradient_jpeg();
     let mut decoder = Decoder::new(SRC_W as u32, SRC_H as u32).unwrap();
