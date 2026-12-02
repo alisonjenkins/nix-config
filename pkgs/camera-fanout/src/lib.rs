@@ -6,4 +6,5 @@ pub mod pack;
 pub mod run;
 pub mod scale;
 pub mod stats;
+pub mod supervisor;
 pub mod v4l2;
