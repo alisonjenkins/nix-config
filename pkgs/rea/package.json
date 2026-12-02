@@ -32,7 +32,7 @@
     "cross-spawn": "7.1.0",
     "diff": "9.0.0",
     "har-schema": "2.0.0",
-    "ignore": "7.0.16",
+    "ignore": "7.0.17",
     "incur": "0.10.0",
     "isomorphic-git": "1.44.19",
     "jsonc-parser": "3.3.1",
