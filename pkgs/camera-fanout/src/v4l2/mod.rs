@@ -1,3 +1,5 @@
+#[cfg(test)]
+pub mod fake;
 pub mod sys;
 
 use core::ffi::c_void;
