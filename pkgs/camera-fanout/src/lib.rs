@@ -2,4 +2,5 @@
 pub mod config;
 pub mod decode;
 pub mod pack;
+pub mod scale;
 pub mod v4l2;
