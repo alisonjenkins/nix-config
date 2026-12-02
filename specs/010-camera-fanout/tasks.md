@@ -55,11 +55,11 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 ### Tests
 
-- [ ] T013 [P] [US1] Failing tests in `pkgs/camera-fanout/src/fanout.rs`: 30 fps slots take every second frame; a slot returning `EAGAIN` on dequeue is skipped and counted while other slots are written that same frame (FR-006); buffers are queued back after pack.
+- [X] T013 [P] [US1] Failing tests in `pkgs/camera-fanout/src/fanout.rs`: 30 fps slots take every second frame; a slot returning `EAGAIN` on dequeue is skipped and counted while other slots are written that same frame (FR-006); buffers are queued back after pack.
 
 ### Implementation
 
-- [ ] T014 [US1] Implement slot scheduling, per-slot free buffer lists on `O_NONBLOCK` loopbacks, skip logic and written/skipped counters in `pkgs/camera-fanout/src/fanout.rs`.
+- [X] T014 [US1] Implement slot scheduling, per-slot free buffer lists on `O_NONBLOCK` loopbacks, skip logic and written/skipped counters in `pkgs/camera-fanout/src/fanout.rs`.
 - [ ] T015 [US1] Wire `main.rs`: clap flags per contracts/daemon.md, open and format loopbacks (exit 3 on failure), open the camera, the single-threaded loop poll → DQBUF → decode → QBUF → scale per size → fan out; exit 2 on bad flags; `tracing-journald` logging. In `pkgs/camera-fanout/src/main.rs`.
 - [X] T016 [US1] Add module options `source`, `device`, `input`, `slots.<N>.{width,height,framerate,exclusiveCaps,pipewire,fed}` to `modules/virtual-cameras/default.nix`, with unset slot fields falling back to the globals; render per-slot `exclusive_caps` in the modprobe line. No behaviour change when `source = "pipewire"`.
 - [X] T017 [US1] In device mode in `modules/virtual-cameras/default.nix`: render `systemd.user.services.camera-fanout` per contracts/daemon.md with `--output` flags from fed slots; skip the `virtual-camera@` template; make `vcam` act on `camera-fanout.service` (FR-023).
