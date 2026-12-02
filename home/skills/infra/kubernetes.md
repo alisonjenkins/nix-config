@@ -46,3 +46,17 @@ pair rather than tracking either at latest.
 
 On a GitOps-managed cluster a `kubectl` fix is lost on the next reconcile.
 Land it in the repo; use direct apply only to test a hypothesis, and say so.
+
+## Changing config
+
+Prefer config that reloads live (a mounted ConfigMap or Secret the app
+re-reads, or a reloader annotation) over a pod restart. Propose a restart
+only when the app cannot reload, and say why.
+
+## Reporting and cleanup
+
+- Re-check live state (the pod's image or Flux revision, the DB row) right
+  before reporting something as done, not done, or not deployed.
+- Stop every `kubectl port-forward` or watcher you start, and confirm by its
+  PID or `pgrep -af port-forward` that yours are gone. Leave any you did not
+  start alone.
