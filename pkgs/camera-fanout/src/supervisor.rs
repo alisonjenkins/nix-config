@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use rustix::io::Errno;
+
 // Starts small so a camera that re-enumerates after a USB hiccup is back within a frame or two.
 pub const BACKOFF_START: Duration = Duration::from_millis(250);
 // Caps the doubling so a long outage still probes the camera every 5 s.
@@ -35,18 +37,62 @@ impl Supervisor {
         self.state
     }
 
-    pub fn on_opened(&mut self, _now: Instant) {}
-
-    pub fn on_frame(&mut self, _now: Instant) {}
-
-    pub fn on_failure(&mut self, now: Instant) -> Option<Duration> {
-        if self.failing_since.is_none() {
-            self.failing_since = Some(now);
-        }
-        Some(self.next_backoff)
+    pub fn on_opened(&mut self, _now: Instant) {
+        self.state = State::Streaming;
     }
 
-    pub fn poll_backoff(&mut self, _now: Instant) {}
+    pub fn on_frame(&mut self, _now: Instant) {
+        self.failing_since = None;
+        self.next_backoff = BACKOFF_START;
+    }
+
+    // Returns the backoff chosen for the next open, or None when the failures have lasted GIVE_UP.
+    pub fn on_failure(&mut self, now: Instant) -> Option<Duration> {
+        let since = *self.failing_since.get_or_insert(now);
+        if now.saturating_duration_since(since) >= GIVE_UP {
+            self.state = State::Exit(1);
+            return None;
+        }
+        let backoff = self.next_backoff;
+        self.next_backoff = backoff.saturating_mul(2).min(BACKOFF_CAP);
+        self.state = State::Backoff {
+            until: now.checked_add(backoff).unwrap_or(now),
+        };
+        Some(backoff)
+    }
+
+    pub fn poll_backoff(&mut self, now: Instant) {
+        if matches!(self.state, State::Backoff { until } if now >= until) {
+            self.state = State::Opening;
+        }
+    }
+
+    pub fn failing_for(&self, now: Instant) -> Duration {
+        self.failing_since
+            .map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
+    }
+}
+
+pub fn errno_name(errno: Errno) -> String {
+    let name = match errno {
+        Errno::NODEV => "ENODEV",
+        Errno::NOENT => "ENOENT",
+        Errno::IO => "EIO",
+        Errno::INVAL => "EINVAL",
+        Errno::BUSY => "EBUSY",
+        Errno::AGAIN => "EAGAIN",
+        Errno::NOMEM => "ENOMEM",
+        Errno::BADF => "EBADF",
+        Errno::INTR => "EINTR",
+        Errno::NOTTY => "ENOTTY",
+        Errno::PIPE => "EPIPE",
+        Errno::NXIO => "ENXIO",
+        Errno::ACCESS => "EACCES",
+        Errno::PERM => "EPERM",
+        Errno::TIMEDOUT => "ETIMEDOUT",
+        _ => return format!("errno{}", errno.raw_os_error()),
+    };
+    name.to_owned()
 }
 
 impl Default for Supervisor {
@@ -179,6 +225,20 @@ mod tests {
         assert_eq!(sup.on_failure(open), None);
         assert_eq!(sup.state(), State::Exit(1));
         assert!(open.saturating_duration_since(t0) >= secs(60));
+    }
+
+    #[test]
+    fn errno_name_maps_the_logged_codes() {
+        assert_eq!(errno_name(Errno::NODEV), "ENODEV");
+        assert_eq!(errno_name(Errno::TIMEDOUT), "ETIMEDOUT");
+    }
+
+    #[test]
+    fn errno_name_falls_back_to_the_number() {
+        assert_eq!(
+            errno_name(Errno::LOOP),
+            format!("errno{}", Errno::LOOP.raw_os_error())
+        );
     }
 
     #[test]
