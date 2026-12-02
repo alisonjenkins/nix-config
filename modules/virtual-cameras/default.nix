@@ -9,6 +9,35 @@ with lib; let
   indices = range 1 cfg.count;
   deviceNr = i: cfg.firstVideoNr + i - 1;
 
+  # Per-slot settings with the global fallbacks filled in. A slot with no
+  # entry in `slots` gets every fallback.
+  slotDefaults = {
+    width = null;
+    height = null;
+    framerate = null;
+    exclusiveCaps = null;
+    pipewire = null;
+    fed = true;
+  };
+  slot = i:
+    let
+      s = slotDefaults // (cfg.slots.${toString i} or { });
+      pipewire = if s.pipewire != null then s.pipewire else !cfg.hideFromPipewire;
+    in
+    {
+      width = if s.width != null then s.width else cfg.width;
+      height = if s.height != null then s.height else cfg.height;
+      framerate = if s.framerate != null then s.framerate else cfg.framerate;
+      # WirePlumber probes a device before any writer exists; with
+      # exclusive_caps=1 it sees output-only and never makes a source node.
+      exclusiveCaps =
+        if s.exclusiveCaps != null then s.exclusiveCaps
+        else if cfg.source == "device" && pipewire then false
+        else cfg.exclusiveCaps;
+      inherit pipewire;
+      fed = s.fed;
+    };
+
   # video_nr, card_label and exclusive_caps are per-device arrays; a single
   # value only applies to device 0, so those have to be spelled out in full.
   # max_buffers is NOT an array -- `modinfo -p v4l2loopback` reports it as a
@@ -20,7 +49,7 @@ with lib; let
   # only strips the outermost quoting, so per-label quotes end up inside the
   # value and the card reports itself as `Virtual Camera 1"`.
   cardLabels = ''"${commaList (i: "${cfg.labelPrefix}${toString i}")}"'';
-  exclusiveCaps = commaList (_: if cfg.exclusiveCaps then "1" else "0");
+  exclusiveCaps = commaList (i: if (slot i).exclusiveCaps then "1" else "0");
   maxBuffers = toString cfg.maxBuffers;
 
   gstPlugins = [
@@ -221,9 +250,114 @@ in
         feeding a loopback from itself.
       '';
     };
+
+    source = mkOption {
+      type = types.enum [ "pipewire" "device" ];
+      default = "pipewire";
+      description = ''
+        "pipewire": PipeWire owns the physical camera and gst feeders copy it
+        into each loopback (`virtual-camera@N`). "device": camera-fanout opens
+        `device` itself and writes every loopback.
+      '';
+    };
+
+    device = mkOption {
+      type = types.str;
+      default = "/dev/webcam";
+      description = "Camera node camera-fanout captures from (device mode).";
+    };
+
+    cameraCard = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "OBSBOT Tiny 2 Lite: OBSBOT Tiny";
+      description = ''
+        The physical camera's V4L2 card name (`v4l2-ctl --info`, "Card type").
+        Required in device mode; hidden from PipeWire there.
+      '';
+    };
+
+    input = mkOption {
+      type = types.submodule {
+        options = {
+          width = mkOption {
+            type = types.ints.positive;
+            default = 1920;
+          };
+          height = mkOption {
+            type = types.ints.positive;
+            default = 1080;
+          };
+          framerate = mkOption {
+            type = types.ints.positive;
+            default = 60;
+          };
+        };
+      };
+      default = { };
+      description = "Capture mode of the physical camera (device mode).";
+    };
+
+    slots = mkOption {
+      type = types.attrsOf (types.submodule {
+        options = {
+          width = mkOption {
+            type = types.nullOr types.ints.positive;
+            default = null;
+            description = "Null uses the global width.";
+          };
+          height = mkOption {
+            type = types.nullOr types.ints.positive;
+            default = null;
+            description = "Null uses the global height.";
+          };
+          framerate = mkOption {
+            type = types.nullOr types.ints.positive;
+            default = null;
+            description = "Null uses the global framerate.";
+          };
+          exclusiveCaps = mkOption {
+            type = types.nullOr types.bool;
+            default = null;
+            description = "Null uses the global exclusiveCaps, except a device-mode slot with pipewire = true, which gets false.";
+          };
+          pipewire = mkOption {
+            type = types.nullOr types.bool;
+            default = null;
+            description = "Whether PipeWire sees this slot. Null means !hideFromPipewire.";
+          };
+          fed = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Device mode: whether camera-fanout writes this slot.";
+          };
+        };
+      });
+      default = { };
+      example = { "5" = { framerate = 60; pipewire = true; }; };
+      description = "Per-slot overrides, keyed by slot number 1..count.";
+    };
   };
 
   config = mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = all
+          (k: builtins.match "[0-9]+" k != null && toInt k >= 1 && toInt k <= cfg.count)
+          (attrNames cfg.slots);
+        message = "modules.virtual-cameras.slots keys must be slot numbers 1..${toString cfg.count}.";
+      }
+      {
+        assertion = cfg.source != "device" || cfg.cameraCard != null;
+        message = "modules.virtual-cameras.cameraCard must be set when source = \"device\".";
+      }
+      {
+        assertion = cfg.source != "device"
+          || all (i: !((slot i).pipewire && (slot i).exclusiveCaps)) indices;
+        message = "modules.virtual-cameras: a device-mode slot with pipewire = true needs exclusiveCaps = false, or WirePlumber never creates its node.";
+      }
+    ];
+
     boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
     boot.kernelModules = [ "v4l2loopback" ];
 
