@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use rustix::event::{poll, PollFd, PollFlags, Timespec};
 use rustix::io::Errno;
+use sd_notify::NotifyState;
 use thiserror::Error;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::config::{ConfigError, Mode, Output};
 use crate::decode::{DecodeError, DecodedFrame, Decoder};
@@ -12,6 +14,7 @@ use crate::fanout::{FanoutError, Slot, WriteOutcome};
 use crate::pack::{Planes, Subsampling};
 use crate::scale::{FrameScaler, ScaleError};
 use crate::stats::{Stats, StatsError};
+use crate::supervisor::{errno_name, State, Supervisor};
 use crate::v4l2::sys::V4L2_PIX_FMT_MJPEG;
 use crate::v4l2::{Dequeued, Device, DeviceError, Direction, V4l2Device};
 
@@ -21,6 +24,8 @@ const BUFFERS_PER_SLOT: u32 = 2;
 const CAMERA_BUFFERS: u32 = 4;
 const CAMERA_SILENCE: Duration = Duration::from_secs(2);
 const STATS_INTERVAL: Duration = Duration::from_secs(60);
+// WatchdogSec is 5 s and the longest backoff is 5 s, so one long sleep could let the watchdog lapse.
+const WATCHDOG_SLICE: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Error)]
 pub enum RunError {
@@ -34,6 +39,8 @@ pub enum RunError {
     CameraBuffer { index: u32, bytes_used: u32 },
     #[error("camera {} sent no frame for {after_ms} ms", path.display())]
     CameraSilent { path: PathBuf, after_ms: u64 },
+    #[error("camera {} gave up after {after_ms} ms of failed reopens", path.display())]
+    CameraGaveUp { path: PathBuf, after_ms: u64 },
     #[error("decoder could not be created: {0}")]
     DecoderInit(DecodeError),
     #[error("frame decode failed: {0}")]
@@ -94,7 +101,7 @@ fn build_scalers(
 fn log_slot_error(path: &Path, error: &FanoutError) {
     match error {
         FanoutError::Device(DeviceError::Ioctl { op, errno, .. }) => {
-            warn!(device = %path.display(), op = %op, errno = %errno, "slot error");
+            warn!(device = %path.display(), op = %op, errno = %errno_name(*errno), "slot error");
         }
         other => warn!(device = %path.display(), error = %other, "slot error"),
     }
@@ -301,6 +308,10 @@ impl<O: Device> Pipeline<O> {
     pub fn reset_stats(&mut self) {
         self.fanout.stats.reset();
     }
+
+    pub fn record_reopen(&mut self) {
+        self.fanout.stats.record_reopen();
+    }
 }
 
 pub fn open_slots(outputs: &[Output], input: &Mode) -> Result<Vec<Slot<V4l2Device>>, RunError> {
@@ -369,21 +380,133 @@ fn wait_readable(camera: &Camera, path: &Path) -> Result<(), RunError> {
     }
 }
 
+fn notify(states: &[NotifyState<'_>]) {
+    if let Err(error) = sd_notify::notify(states) {
+        debug!(error = %error, "systemd notify failed");
+    }
+}
+
+fn millis(elapsed: Duration) -> u64 {
+    u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+}
+
+// Camera failures that trigger a reopen, with the operation and errno to log.
+fn reopen_cause(error: &RunError) -> Option<(&'static str, String)> {
+    match error {
+        RunError::CameraSilent { .. } => Some(("poll", errno_name(Errno::TIMEDOUT))),
+        RunError::Camera(DeviceError::Open { errno, .. }) => Some(("open", errno_name(*errno))),
+        RunError::Camera(DeviceError::Ioctl { op, errno, .. }) => Some((*op, errno_name(*errno))),
+        RunError::Camera(DeviceError::Mmap { errno, .. }) => Some(("mmap", errno_name(*errno))),
+        RunError::Camera(_) => Some(("none", String::from("none"))),
+        _ => None,
+    }
+}
+
+// Drops the camera and records the failure. Errors that are not camera failures are returned.
+fn camera_failed(
+    error: RunError,
+    device: &Path,
+    camera: &mut Option<Camera>,
+    supervisor: &mut Supervisor,
+    pipeline: &mut Pipeline<V4l2Device>,
+) -> Result<(), RunError> {
+    let Some((op, errno)) = reopen_cause(&error) else {
+        return Err(error);
+    };
+    *camera = None;
+    let now = Instant::now();
+    let backoff = supervisor.on_failure(now);
+    pipeline.record_reopen();
+    warn!(
+        device = %device.display(),
+        op = %op,
+        errno = %errno,
+        backoff_ms = millis(backoff.unwrap_or(Duration::ZERO)),
+        "camera reopen"
+    );
+    Ok(())
+}
+
+// One wakeup: wait for the camera, then drain every buffer it has ready. Camera errors are returned to the caller.
+fn stream_batch(
+    open: &mut Camera,
+    device: &Path,
+    pipeline: &mut Pipeline<V4l2Device>,
+    supervisor: &mut Supervisor,
+    ready_sent: &mut bool,
+) -> Result<(), RunError> {
+    wait_readable(open, device)?;
+    let mut processed = false;
+    while let Some(dequeued) = open.dev.dequeue().map_err(RunError::Camera)? {
+        match pipeline.process_dequeued(&mut open.dev, dequeued) {
+            Ok(()) => {
+                supervisor.on_frame(Instant::now());
+                processed = true;
+                if !*ready_sent {
+                    notify(&[NotifyState::Ready]);
+                    *ready_sent = true;
+                }
+            }
+            Err(error @ RunError::Decode(_)) => warn!(error = %error, "decode error"),
+            Err(error @ (RunError::CameraBuffer { .. } | RunError::Scale { .. })) => {
+                warn!(error = %error, "frame dropped");
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    if processed {
+        notify(&[NotifyState::Watchdog]);
+    }
+    Ok(())
+}
+
 pub fn run(input: Mode, device: PathBuf, outputs: Vec<Output>) -> Result<(), RunError> {
     let slots = open_slots(&outputs, &input)?;
-    let mut camera = Camera::open(&device, &input)?;
-    let mut pipeline = Pipeline::new(input, slots)?;
+    let mut pipeline = Pipeline::new(input.clone(), slots)?;
+    let mut supervisor = Supervisor::new();
+    let mut camera: Option<Camera> = None;
+    let mut ready_sent = false;
     let mut window_started = Instant::now();
     loop {
-        wait_readable(&camera, &device)?;
-        while let Some(dequeued) = camera.dev.dequeue().map_err(RunError::Camera)? {
-            match pipeline.process_dequeued(&mut camera.dev, dequeued) {
-                Ok(()) => {}
-                Err(error @ RunError::Decode(_)) => warn!(error = %error, "decode error"),
-                Err(error @ (RunError::CameraBuffer { .. } | RunError::Scale { .. })) => {
-                    warn!(error = %error, "frame dropped");
+        match supervisor.state() {
+            State::Opening => match Camera::open(&device, &input) {
+                Ok(opened) => {
+                    camera = Some(opened);
+                    supervisor.on_opened(Instant::now());
                 }
-                Err(error) => return Err(error),
+                Err(error) => {
+                    camera_failed(error, &device, &mut camera, &mut supervisor, &mut pipeline)?
+                }
+            },
+            State::Streaming => {
+                // Streaming is only entered right after a successful open, so the camera is present.
+                let Some(open) = camera.as_mut() else {
+                    return Err(RunError::Poll(Errno::BADF));
+                };
+                if let Err(error) = stream_batch(
+                    open,
+                    &device,
+                    &mut pipeline,
+                    &mut supervisor,
+                    &mut ready_sent,
+                ) {
+                    camera_failed(error, &device, &mut camera, &mut supervisor, &mut pipeline)?;
+                }
+            }
+            State::Backoff { until } => {
+                notify(&[NotifyState::Watchdog]);
+                thread::sleep(
+                    until
+                        .saturating_duration_since(Instant::now())
+                        .min(WATCHDOG_SLICE),
+                );
+                supervisor.poll_backoff(Instant::now());
+            }
+            State::Exit(_) => {
+                return Err(RunError::CameraGaveUp {
+                    path: device.clone(),
+                    after_ms: millis(supervisor.failing_for(Instant::now())),
+                });
             }
         }
         if window_started.elapsed() >= STATS_INTERVAL {
@@ -524,9 +647,26 @@ mod tests {
             path: PathBuf::from("/dev/video0"),
             after_ms: 2000,
         };
+        let gave_up = RunError::CameraGaveUp {
+            path: PathBuf::from("/dev/webcam"),
+            after_ms: 60_000,
+        };
         assert_eq!(config.exit_code(), 2, "config");
         assert_eq!(loopback.exit_code(), 3, "loopback");
         assert_eq!(silent.exit_code(), 1, "camera silent");
+        assert_eq!(gave_up.exit_code(), 1, "camera gave up");
+    }
+
+    #[test]
+    fn record_reopen_shows_in_stats_line() {
+        let slots = vec![slot("/dev/video10", 64, 32, 60, vec![])];
+        let mut pipeline = Pipeline::new(INPUT, slots).unwrap();
+        pipeline.record_reopen();
+        assert!(
+            pipeline.stats_line(1000).contains(" reopens=1"),
+            "line: {}",
+            pipeline.stats_line(1000)
+        );
     }
 
     #[test]
