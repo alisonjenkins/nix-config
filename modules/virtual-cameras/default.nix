@@ -231,6 +231,25 @@ with lib; let
       }
     '')
     hiddenSlots;
+
+  # Device mode: visible slots get a fixed node.name, so consumers such as
+  # OBS can pin one without depending on WirePlumber's generated name.
+  visibleSlotRules = concatMapStrings
+    (i: ''
+      {
+        matches = [
+          {
+            api.v4l2.path = ${builtins.toJSON "/dev/video${toString (deviceNr i)}"}
+          }
+        ]
+        actions = {
+          update-props = {
+            node.name = ${builtins.toJSON "${cfg.nodeNamePrefix}${toString i}"}
+          }
+        }
+      }
+    '')
+    (filter (i: (slot i).pipewire) indices);
 in
 {
   options.modules.virtual-cameras = {
@@ -261,6 +280,15 @@ in
       type = types.str;
       default = "Virtual Camera ";
       description = "Card label prefix; the device index is appended.";
+    };
+
+    nodeNamePrefix = mkOption {
+      type = types.str;
+      default = "virtual-camera-";
+      description = ''
+        Device mode: PipeWire node.name prefix for slots with pipewire = true;
+        the slot number is appended.
+      '';
     };
 
     width = mkOption {
@@ -463,7 +491,7 @@ in
                 }
               }
             }
-          ${hiddenSlotRules}]
+          ${hiddenSlotRules}${visibleSlotRules}]
         '')
       ] else mkIf cfg.hideFromPipewire [
         (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/55-hide-v4l2loopback.conf" ''
