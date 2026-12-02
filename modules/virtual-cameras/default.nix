@@ -1,3 +1,10 @@
+# Virtual cameras: v4l2loopback devices fed from one physical webcam.
+#
+# source = "pipewire" (default): PipeWire owns the physical camera, and
+#   virtual-camera@N feeders copy it into each loopback.
+# source = "device": camera-fanout owns the camera (`device`) and writes the
+#   loopbacks itself. PipeWire does not own the camera; it sees only the
+#   slots with pipewire = true.
 { config
 , lib
 , pkgs
@@ -77,10 +84,11 @@ with lib; let
   # the class is what makes a camera capture resolve at all.
   streamProps = ''stream-properties="props,media.class=Stream/Input/Video"'';
 
-  # One feeder per loopback: PipeWire owns the physical camera, this pulls a
-  # stream off it and writes raw frames into /dev/video<N>. PipeWire fans the
-  # camera node out to as many consumers as ask for it, so several feeders
-  # plus a native PipeWire client all share the one physical device.
+  # One feeder per loopback, pipewire mode only: PipeWire owns the physical
+  # camera, this pulls a stream off it and writes raw frames into
+  # /dev/video<N>. PipeWire fans the camera node out to every consumer that
+  # asks for it, so several feeders plus a native PipeWire client share the
+  # one physical device. In device mode camera-fanout does this job instead.
   feeder = pkgs.writeShellScript "virtual-camera-feed" ''
     set -eu
     idx="$1"
@@ -201,13 +209,37 @@ with lib; let
   fanoutArgs = [ "${pkgs.camera-fanout}/bin/camera-fanout" "--device" cfg.device "--input" fanoutInput ]
     ++ concatMap (i: [ "--output" "/dev/video${toString (deviceNr i)}=${fmtMode (slot i)}" ])
       (filter (i: (slot i).fed) indices);
+
+  # Device mode: slots that must not be seen by PipeWire. Each one is matched
+  # by its loopback path and disabled the same way the pipewire-mode rule
+  # disables every loopback.
+  hiddenSlots = filter (i: !(slot i).pipewire) indices;
+  hiddenSlotRules = concatMapStrings
+    (i: ''
+      {
+        matches = [
+          {
+            api.v4l2.path = ${builtins.toJSON "/dev/video${toString (deviceNr i)}"}
+          }
+        ]
+        actions = {
+          update-props = {
+            device.disabled = true
+            node.disabled = true
+          }
+        }
+      }
+    '')
+    hiddenSlots;
 in
 {
   options.modules.virtual-cameras = {
     enable = mkEnableOption ''
-      virtual cameras (v4l2loopback) fed from the physical camera via PipeWire.
-      PipeWire keeps exclusive ownership of the real device; native PipeWire
-      clients use it directly, everything else uses a loopback
+      virtual cameras (v4l2loopback) fed from one physical camera.
+      In pipewire mode PipeWire owns the real device and native PipeWire
+      clients use it directly, while feeders copy it into the loopbacks.
+      In device mode camera-fanout owns the real device and writes the
+      loopbacks itself
     '';
 
     count = mkOption {
@@ -412,25 +444,46 @@ in
 
     environment.systemPackages = [ vcam pkgs.v4l-utils ];
 
-    services.pipewire.wireplumber.configPackages = mkIf cfg.hideFromPipewire [
-      (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/55-hide-v4l2loopback.conf" ''
-        monitor.v4l2.rules = [
-          {
-            matches = [
-              {
-                api.v4l2.cap.driver = "v4l2 loopback"
-              }
-            ]
-            actions = {
-              update-props = {
-                device.disabled = true
-                node.disabled = true
+    # Pipewire mode: hide every loopback by driver. Device mode: hide the
+    # physical camera by card name, and only the slots that ask for it.
+    services.pipewire.wireplumber.configPackages =
+      if cfg.source == "device" then [
+        (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/55-camera-fanout.conf" ''
+          monitor.v4l2.rules = [
+            {
+              matches = [
+                {
+                  api.v4l2.cap.card = ${builtins.toJSON cfg.cameraCard}
+                }
+              ]
+              actions = {
+                update-props = {
+                  device.disabled = true
+                  node.disabled = true
+                }
               }
             }
-          }
-        ]
-      '')
-    ];
+          ${hiddenSlotRules}]
+        '')
+      ] else mkIf cfg.hideFromPipewire [
+        (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/55-hide-v4l2loopback.conf" ''
+          monitor.v4l2.rules = [
+            {
+              matches = [
+                {
+                  api.v4l2.cap.driver = "v4l2 loopback"
+                }
+              ]
+              actions = {
+                update-props = {
+                  device.disabled = true
+                  node.disabled = true
+                }
+              }
+            }
+          ]
+        '')
+      ];
 
     systemd.user.services.camera-fanout = mkIf (cfg.source == "device") {
       description = "Fan the webcam out to v4l2loopback slots";
