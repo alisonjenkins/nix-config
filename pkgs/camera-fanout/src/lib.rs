@@ -3,6 +3,7 @@ pub mod config;
 pub mod decode;
 pub mod fanout;
 pub mod pack;
+pub mod run;
 pub mod scale;
 pub mod stats;
 pub mod v4l2;
