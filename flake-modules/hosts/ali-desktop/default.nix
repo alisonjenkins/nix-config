@@ -367,27 +367,27 @@ in {
           dockerCompat = false;
           dockerSocket = false;
         };
-        # Feed the loopbacks from the bridge's 720p YUY2 node, not the camera:
-        # the camera node has one fixed format the bridges already claim, so
-        # reading it would either fail to link or cost another MJPEG decode.
         modules.virtual-cameras = {
           enable = true;
-          target = config.home-manager.users.${username}.custom.obsbotRawCamera.nodeName720p;
-        };
-        # Zoom reads V4L2 directly and the bridges hold the camera, so it gets
-        # "Virtual Camera 2" instead. The bridges keep the camera on anyway,
-        # so running this feeder all the time costs no extra LED time.
-        systemd.user.services."virtual-camera@2" = {
-          overrideStrategy = "asDropin";
-          wantedBy = [ "graphical-session.target" ];
-          wants = [ "obsbot-raw-camera-720p.service" ];
-          after = [ "obsbot-raw-camera-720p.service" ];
-          # When the camera re-enumerates on USB, the bridge restarts with a
-          # new PipeWire node. pipewiresrc stays on the dead node without
-          # exiting, so Zoom shows a frozen frame. Restart with the bridge.
-          partOf = [ "obsbot-raw-camera-720p.service" ];
-          # The bridge may come up after the feeder, so keep retrying it.
-          startLimitIntervalSec = 0;
+          source = "device";
+          count = 6;
+          cameraCard = "OBSBOT Tiny 2 Lite: OBSBOT Tiny";
+          # Slot 1 is written by OBS, so camera-fanout skips it. Slots 5 and 6
+          # are the only ones PipeWire sees; the rest default to hidden.
+          slots = {
+            "1" = {
+              fed = false;
+            };
+            "5" = {
+              width = 1920;
+              height = 1080;
+              framerate = 60;
+              pipewire = true;
+            };
+            "6" = {
+              pipewire = true;
+            };
+          };
         };
         modules.opentrack = {
           enable = true;
