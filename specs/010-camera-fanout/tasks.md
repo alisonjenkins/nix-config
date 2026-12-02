@@ -64,7 +64,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 - [X] T016 [US1] Add module options `source`, `device`, `input`, `slots.<N>.{width,height,framerate,exclusiveCaps,pipewire,fed}` to `modules/virtual-cameras/default.nix`, with unset slot fields falling back to the globals; render per-slot `exclusive_caps` in the modprobe line. No behaviour change when `source = "pipewire"`.
 - [X] T017 [US1] In device mode in `modules/virtual-cameras/default.nix`: render `systemd.user.services.camera-fanout` per contracts/daemon.md with `--output` flags from fed slots; skip the `virtual-camera@` template; make `vcam` act on `camera-fanout.service` (FR-023).
 - [X] T018 [US1] In device mode, replace the "hide all loopbacks" WirePlumber rule (`55-hide-v4l2loopback.conf`) with: disable the device matching `api.v4l2.cap.card` of the physical camera, and hide slots with `pipewire = false` by `api.v4l2.path`, in `modules/virtual-cameras/default.nix`. Update the module's top comment (FR-026).
-- [ ] T019 [US1] Switch ali-desktop: `count = 6`, `source = "device"`, slot table from spec FR-005, in `flake-modules/hosts/ali-desktop/default.nix`. Keep `modules.opentrack.virtualCameraIndex = 4` (FR-024).
+- [X] T019 [US1] Switch ali-desktop: `count = 6`, `source = "device"`, slot table from spec FR-005, in `flake-modules/hosts/ali-desktop/default.nix`. Keep `modules.opentrack.virtualCameraIndex = 4` (FR-024).
 - [ ] T020 [US1] Remove `obsbot-raw-camera`, `obsbot-raw-camera-720p`, `custom.obsbotRawCamera.*` and the `virtual-camera@2` drop-in from `home/machines/ali-desktop/pipewire-camera-bridges/default.nix` (FR-022). Must follow T002. Build `nix build .#nixosConfigurations.ali-desktop.config.system.build.toplevel`.
 - [ ] T021 [US1] Hand the switch to the user (`just switch`), then run quickstart.md section 3 steps 1-4 and record output. Ask the user before removing the `vcam2-direct` stopgap. User repoints OBS to the slot 5 node and checks Zoom (step 7).
 
@@ -87,7 +87,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 - [ ] T023 [US2] Implement the supervisor state machine (Opening, Streaming, Backoff, Exit) from data-model.md in `pkgs/camera-fanout/src/supervisor.rs`, with an injectable clock for tests, and route `main.rs` through it.
 - [ ] T024 [US2] Add `sd-notify`: `READY=1` after the first frame written, `WATCHDOG=1` per frame batch, in `pkgs/camera-fanout/src/supervisor.rs`. Confirm the unit from T017 has `Type=notify`, `NotifyAccess=main`, `WatchdogSec=5`, `Restart=always`, `RestartSec=2`, `StartLimitIntervalSec=0`.
 - [ ] T025 [US2] Log every reopen and slot error with device, op and errno per contracts/daemon.md (FR-015), in `pkgs/camera-fanout/src/supervisor.rs` and `pkgs/camera-fanout/src/fanout.rs`.
-- [ ] T026 [US2] Set `services.camera-resume.restartUserUnits = [ "camera-fanout.service" ]` for ali-desktop in `flake-modules/hosts/ali-desktop/default.nix` (FR-013).
+- [X] T026 [US2] Set `services.camera-resume.restartUserUnits = [ "camera-fanout.service" ]` for ali-desktop in `flake-modules/hosts/ali-desktop/default.nix` (FR-013).
 - [ ] T027 [US2] Write the VM test in `flake-modules/camera-fanout-tests.nix` (pattern: `flake-modules/wifi-regdom-tests.nix`): v4l2loopback in the guest, an ffmpeg writer loops `tests/fixtures/frame-*.jpg` as MJPG into a "camera" loopback, the daemon fans out, four `v4l2-ctl --stream-mmap --stream-count=60` readers run together, then the writer is killed and restarted and readers get frames again. First confirm v4l2loopback accepts MJPG output (research R10 risk); if not, record that and fall back to a fake-only recovery test.
 - [ ] T028 [US2] User runs the USB unbind/rebind from quickstart.md section 3 step 5; record time to first frame (SC-003).
 
@@ -102,7 +102,8 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 **Independent test**: quickstart.md section 3 step 6; stats line in the journal.
 
 - [X] T029 [P] [US3] Failing tests for a fixed-bucket histogram (p50/p99 within one bucket of a sorted reference) and the stats line format from contracts/daemon.md, then implement in `pkgs/camera-fanout/src/stats.rs`. Emit one line per minute from the main loop (FR-014).
-- [ ] T030 [US3] Add a test that runs 600 frames through decode → scale → pack with a counting global allocator and asserts zero allocations after warm-up (FR-016), in `pkgs/camera-fanout/tests/no_alloc.rs`.
+- [X] T030 [US3] Add a test that runs 600 frames through decode → scale → pack with a counting global allocator and asserts zero allocations after warm-up (FR-016), in `pkgs/camera-fanout/tests/no_alloc.rs`. The test is `#[ignore]`d: `PlaneScaler::scale` allocates ~2378 times per frame inside fast_image_resize; T030a fixes it.
+- [ ] T030a [US3] Remove the per-frame allocations in `PlaneScaler::scale` (`pkgs/camera-fanout/src/scale.rs`), then drop the `#[ignore]` on `tests/no_alloc.rs` (FR-016).
 - [ ] T031 [US3] After one hour live, record RSS (`ps -o rss= -C camera-fanout`) and CPU (`pidstat -p $(pidof camera-fanout) 1 60`) in `docs/camera-fanout-profiling.md` against the T002 baseline (SC-005, SC-006).
 
 **Checkpoint**: SC-006 met; SC-005 measured.
