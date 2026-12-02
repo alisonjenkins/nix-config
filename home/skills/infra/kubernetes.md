@@ -49,14 +49,19 @@ Land it in the repo; use direct apply only to test a hypothesis, and say so.
 
 ## Changing config
 
-Prefer config that reloads live (a mounted ConfigMap or Secret the app
-re-reads, or a reloader annotation) over a pod restart. Propose a restart
-only when the app cannot reload, and say why.
+Prefer config the app reloads live over a pod restart. The kubelet updates a
+ConfigMap or Secret mounted as a volume in place (after a sync delay of up to
+about a minute); one mounted with `subPath` or read as env vars is not
+updated. The app still has to notice and re-read the file: check that it
+watches it or reloads on a signal. A reloader annotation (for example
+Stakater Reloader) is not a live reload: it rolls the pods, so use it only
+when the app cannot re-read its config, and say why.
 
 ## Reporting and cleanup
 
 - Re-check live state (the pod's image or Flux revision, the DB row) right
   before reporting something as done, not done, or not deployed.
-- Stop every `kubectl port-forward` or watcher you start, and confirm by its
-  PID or `pgrep -af port-forward` that yours are gone. Leave any you did not
-  start alone.
+- Record the PID of each `kubectl port-forward` or watcher (`kubectl logs
+  -f`, `--watch`) when you start it. Stop only those PIDs and confirm each
+  has exited. A `pgrep` match cannot tell yours from the user's, so leave
+  any you did not start alone.
