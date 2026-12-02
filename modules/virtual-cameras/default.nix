@@ -25,6 +25,7 @@ with lib; let
     exclusiveCaps = null;
     pipewire = null;
     fed = true;
+    label = null;
   };
   slot = i:
     let
@@ -43,6 +44,7 @@ with lib; let
         else cfg.exclusiveCaps;
       inherit pipewire;
       fed = s.fed;
+      label = if s.label != null then s.label else "${cfg.labelPrefix}${toString i}";
     };
 
   # video_nr, card_label and exclusive_caps are per-device arrays; a single
@@ -55,7 +57,7 @@ with lib; let
   # One pair of quotes around the whole list, not around each label: modprobe
   # only strips the outermost quoting, so per-label quotes end up inside the
   # value and the card reports itself as `Virtual Camera 1"`.
-  cardLabels = ''"${commaList (i: "${cfg.labelPrefix}${toString i}")}"'';
+  cardLabels = ''"${commaList (i: (slot i).label)}"'';
   exclusiveCaps = commaList (i: if (slot i).exclusiveCaps then "1" else "0");
   maxBuffers = toString cfg.maxBuffers;
 
@@ -436,6 +438,16 @@ in
             default = true;
             description = "Device mode: whether camera-fanout writes this slot.";
           };
+          label = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            example = "Webcam - Zoom";
+            description = ''
+              Card name apps show for this slot; PipeWire appends " (V4L2)".
+              Null uses labelPrefix and the slot number. A changed label
+              shows only after v4l2loopback is reloaded (a reboot).
+            '';
+          };
         };
       });
       default = { };
@@ -460,6 +472,13 @@ in
         assertion = cfg.source != "device"
           || all (i: !((slot i).pipewire && (slot i).exclusiveCaps)) indices;
         message = "modules.virtual-cameras: a device-mode slot with pipewire = true needs exclusiveCaps = false, or WirePlumber never creates its node.";
+      }
+      {
+        # card_label is a comma list, and v4l2loopback keeps 31 bytes of each.
+        assertion = all
+          (i: let l = (slot i).label; in l != "" && builtins.match ".*[,\"].*" l == null && builtins.stringLength l <= 31)
+          indices;
+        message = "modules.virtual-cameras: each slot label must be 1-31 bytes with no comma or double quote.";
       }
     ];
 
