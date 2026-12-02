@@ -101,10 +101,8 @@ with lib; let
       ! v4l2sink device="$dev" sync=false
   '';
 
-  vcam = pkgs.writeShellApplication {
-    name = "vcam";
-    runtimeInputs = [ pkgs.systemd pkgs.v4l-utils pkgs.coreutils ];
-    text = ''
+  # Pipewire mode: one virtual-camera@N feeder per loopback.
+  vcamPipewire = ''
       COUNT=${toString cfg.count}
       FIRST=${toString cfg.firstVideoNr}
 
@@ -154,8 +152,55 @@ with lib; let
         -h|--help|help) usage ;;
         *) usage; exit 1 ;;
       esac
-    '';
+  '';
+
+  # Device mode: one camera-fanout.service owns the camera and every slot.
+  fmtMode = s: "${toString s.width}x${toString s.height}@${toString s.framerate}";
+  slotLine = i:
+    let
+      s = slot i;
+    in
+    "slot ${toString i} -> /dev/video${toString (deviceNr i)} ${fmtMode s} ${if s.fed then "fed" else "unfed"}";
+  slotStatusLines = concatMapStrings (i: "echo ${escapeShellArg (slotLine i)}\n") indices;
+
+  vcamDevice = ''
+      usage() {
+        cat <<EOF
+      vcam - control the virtual cameras fed by camera-fanout
+
+        vcam start [N...]       start camera-fanout (N is ignored)
+        vcam stop  [N...]       stop camera-fanout
+        vcam restart [N...]
+        vcam status             show service state and each slot
+        vcam list               list all v4l2 devices
+      EOF
+      }
+
+      cmd="''${1-status}"
+      [ "$#" -gt 0 ] && shift || true
+
+      case "$cmd" in
+        start|stop|restart) systemctl --user "$cmd" camera-fanout.service ;;
+        status)
+          systemctl --user status camera-fanout --no-pager || true
+          ${slotStatusLines}
+          ;;
+        list) v4l2-ctl --list-devices ;;
+        -h|--help|help) usage ;;
+        *) usage; exit 1 ;;
+      esac
+  '';
+
+  vcam = pkgs.writeShellApplication {
+    name = "vcam";
+    runtimeInputs = [ pkgs.systemd pkgs.v4l-utils pkgs.coreutils ];
+    text = if cfg.source == "device" then vcamDevice else vcamPipewire;
   };
+
+  fanoutInput = fmtMode cfg.input;
+  fanoutArgs = [ "${pkgs.camera-fanout}/bin/camera-fanout" "--device" cfg.device "--input" fanoutInput ]
+    ++ concatMap (i: [ "--output" "/dev/video${toString (deviceNr i)}=${fmtMode (slot i)}" ])
+      (filter (i: (slot i).fed) indices);
 in
 {
   options.modules.virtual-cameras = {
@@ -387,7 +432,23 @@ in
       '')
     ];
 
-    systemd.user.services."virtual-camera@" = {
+    systemd.user.services.camera-fanout = mkIf (cfg.source == "device") {
+      description = "Fan the webcam out to v4l2loopback slots";
+      after = [ "pipewire.service" ];
+      partOf = [ "graphical-session.target" ];
+      unitConfig.StartLimitIntervalSec = 0;
+      wantedBy = [ "graphical-session.target" ];
+      serviceConfig = {
+        Type = "notify";
+        NotifyAccess = "main";
+        ExecStart = escapeShellArgs fanoutArgs;
+        WatchdogSec = 5;
+        Restart = "always";
+        RestartSec = 2;
+      };
+    };
+
+    systemd.user.services."virtual-camera@" = mkIf (cfg.source == "pipewire") {
       description = "Feed PipeWire camera into virtual camera %i";
       after = [ "pipewire.service" "wireplumber.service" ];
       wants = [ "pipewire.service" "wireplumber.service" ];
