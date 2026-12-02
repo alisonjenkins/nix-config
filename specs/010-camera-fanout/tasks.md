@@ -89,7 +89,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 - [X] T024 [US2] Add `sd-notify`: `READY=1` after the first frame written, `WATCHDOG=1` per frame batch, in `pkgs/camera-fanout/src/supervisor.rs`. Confirm the unit from T017 has `Type=notify`, `NotifyAccess=main`, `WatchdogSec=5`, `Restart=always`, `RestartSec=2`, `StartLimitIntervalSec=0`.
 - [X] T025 [US2] Log every reopen and slot error with device, op and errno per contracts/daemon.md (FR-015), in `pkgs/camera-fanout/src/supervisor.rs` and `pkgs/camera-fanout/src/fanout.rs`.
 - [X] T026 [US2] Set `services.camera-resume.restartUserUnits = [ "camera-fanout.service" ]` for ali-desktop in `flake-modules/hosts/ali-desktop/default.nix` (FR-013).
-- [ ] T027 [US2] Write the VM test in `flake-modules/camera-fanout-tests.nix` (pattern: `flake-modules/wifi-regdom-tests.nix`): v4l2loopback in the guest, an ffmpeg writer loops `tests/fixtures/frame-*.jpg` as MJPG into a "camera" loopback, the daemon fans out, four `v4l2-ctl --stream-mmap --stream-count=60` readers run together, then the writer is killed and restarted and readers get frames again. First confirm v4l2loopback accepts MJPG output (research R10 risk); if not, record that and fall back to a fake-only recovery test.
+- [X] T027 [US2] Write the VM test in `flake-modules/camera-fanout-tests.nix` (pattern: `flake-modules/wifi-regdom-tests.nix`): v4l2loopback in the guest, an ffmpeg writer loops `tests/fixtures/frame-*.jpg` as MJPG into a "camera" loopback, the daemon fans out, four `v4l2-ctl --stream-mmap --stream-count=60` readers run together, then the writer is killed and restarted and readers get frames again. First confirm v4l2loopback accepts MJPG output (research R10 risk); if not, record that and fall back to a fake-only recovery test. Done: v4l2loopback accepts MJPG; all four subtests pass (`nix build .#camera-fanout-vm`).
 - [ ] T028 [US2] User runs the USB unbind/rebind from quickstart.md section 3 step 5; record time to first frame (SC-003).
 
 **Checkpoint**: SC-003 met; recovery tests and VM test green.
@@ -117,7 +117,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 **Independent test**: `docs/camera-fanout-profiling.md` has one entry per iteration with both SVGs and numbers.
 
-- [ ] T032 [P] [US4] Add criterion benches for decode, scale and pack on the fixtures in `pkgs/camera-fanout/benches/pipeline.rs`.
+- [X] T032 [P] [US4] Add criterion benches for decode, scale and pack on the fixtures in `pkgs/camera-fanout/benches/pipeline.rs`. Done: own Y scaler 3.56 ms vs fast_image_resize 1.40 ms (`--quick` runs, noisy).
 - [ ] T033 [US4] Record the first daemon flamegraph under live load (every slot read, 60 s): `cargo flamegraph --pid $(pidof camera-fanout)` on-CPU, and `offcputime-bpfcc -p <pid> 30` off-CPU. Add both to `docs/camera-fanout-profiling.md` under "Iteration 0". Kernel stacks need the user's temporary sysctl (FR-019).
 - [ ] T034 [US4] Iterate: pick the widest non-decode bar, make one change in the owning file under `pkgs/camera-fanout/src/`, rerun T032 benches and T033 graphs, record before/after in `docs/camera-fanout-profiling.md`, commit only if it gains ≥1% of one core. Repeat as T034a, T034b, ... Stop when the remaining time is libjpeg-turbo decode or gains fall under 1% (FR-018).
 
@@ -140,7 +140,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T037 [P] Write `docs/adr/0072-one-decoder-owns-the-webcam.md`: the `EBUSY` finding, the client-node stall, options A/B/C/eBPF and why A, VA-API reset, final CPU and RSS numbers (FR-025). Link it from `docs/subsystems.md` and the module's top comment.
+- [X] T037 [P] Write `docs/adr/0072-one-decoder-owns-the-webcam.md`: the `EBUSY` finding, the client-node stall, options A/B/C/eBPF and why A, VA-API reset, final CPU and RSS numbers (FR-025). Link it from `docs/subsystems.md` and the module's top comment. Done except final CPU and RSS, which T031 fills in.
 - [X] T038 [P] Add a `camera-fanout` entry to `docs/subsystems.md` and a one-line pointer under Subsystems in `AGENTS.md`.
 - [ ] T039 Run `just check`, `nix build .#camera-fanout`, `nix build .#checks.x86_64-linux.camera-fanout-vm`, `nix build .#checks.x86_64-linux.virtual-cameras-eval`, `prek run --all-files`; fix failures.
 - [ ] T040 Discard the `nix-config-wt-watchdog` worktree after asking the user.
