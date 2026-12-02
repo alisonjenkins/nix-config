@@ -80,13 +80,14 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 ### Tests
 
-- [ ] T022 [P] [US2] Failing tests in `pkgs/camera-fanout/tests/recovery.rs` against the fake device: 2 s silence → reopen; `ENODEV` → backoff 250, 500, 1000 ... capped at 5000 ms; success resets the 60 s give-up timer; 60 s of failures → exit code 1; loopbacks are not reopened during camera reopen.
+- [X] T022 [P] [US2] Failing tests in `pkgs/camera-fanout/tests/recovery.rs` against the fake device: 2 s silence → reopen; `ENODEV` → backoff 250, 500, 1000 ... capped at 5000 ms; success resets the 60 s give-up timer; 60 s of failures → exit code 1; loopbacks are not reopened during camera reopen.
+  Tests landed as unit tests in `src/supervisor.rs` (pure state machine, clock passed in). Loopbacks stay open by construction: the `Pipeline` that owns them lives across camera reopens.
 
 ### Implementation
 
-- [ ] T023 [US2] Implement the supervisor state machine (Opening, Streaming, Backoff, Exit) from data-model.md in `pkgs/camera-fanout/src/supervisor.rs`, with an injectable clock for tests, and route `main.rs` through it.
-- [ ] T024 [US2] Add `sd-notify`: `READY=1` after the first frame written, `WATCHDOG=1` per frame batch, in `pkgs/camera-fanout/src/supervisor.rs`. Confirm the unit from T017 has `Type=notify`, `NotifyAccess=main`, `WatchdogSec=5`, `Restart=always`, `RestartSec=2`, `StartLimitIntervalSec=0`.
-- [ ] T025 [US2] Log every reopen and slot error with device, op and errno per contracts/daemon.md (FR-015), in `pkgs/camera-fanout/src/supervisor.rs` and `pkgs/camera-fanout/src/fanout.rs`.
+- [X] T023 [US2] Implement the supervisor state machine (Opening, Streaming, Backoff, Exit) from data-model.md in `pkgs/camera-fanout/src/supervisor.rs`, with an injectable clock for tests, and route `main.rs` through it.
+- [X] T024 [US2] Add `sd-notify`: `READY=1` after the first frame written, `WATCHDOG=1` per frame batch, in `pkgs/camera-fanout/src/supervisor.rs`. Confirm the unit from T017 has `Type=notify`, `NotifyAccess=main`, `WatchdogSec=5`, `Restart=always`, `RestartSec=2`, `StartLimitIntervalSec=0`.
+- [X] T025 [US2] Log every reopen and slot error with device, op and errno per contracts/daemon.md (FR-015), in `pkgs/camera-fanout/src/supervisor.rs` and `pkgs/camera-fanout/src/fanout.rs`.
 - [X] T026 [US2] Set `services.camera-resume.restartUserUnits = [ "camera-fanout.service" ]` for ali-desktop in `flake-modules/hosts/ali-desktop/default.nix` (FR-013).
 - [ ] T027 [US2] Write the VM test in `flake-modules/camera-fanout-tests.nix` (pattern: `flake-modules/wifi-regdom-tests.nix`): v4l2loopback in the guest, an ffmpeg writer loops `tests/fixtures/frame-*.jpg` as MJPG into a "camera" loopback, the daemon fans out, four `v4l2-ctl --stream-mmap --stream-count=60` readers run together, then the writer is killed and restarted and readers get frames again. First confirm v4l2loopback accepts MJPG output (research R10 risk); if not, record that and fall back to a fake-only recovery test.
 - [ ] T028 [US2] User runs the USB unbind/rebind from quickstart.md section 3 step 5; record time to first frame (SC-003).
