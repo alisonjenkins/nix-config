@@ -143,7 +143,7 @@ Writes never block, so nobody reading cannot trigger the stall timer.
 - Remove `obsbot-raw-camera`, `obsbot-raw-camera-720p`, `custom.obsbotRawCamera.*`, the `virtual-camera@2` drop-in.
 - `services.camera-resume.restartUserUnits = [ "camera-fanout.service" ]`.
 - `modules.opentrack.virtualCameraIndex` stays 4.
-- One-time manual step after switch: repoint OBS's camera source to the slot 5 node.
+- OBS's camera source is pinned declaratively to slot 5's node (`virtual-camera-5`), so no manual repoint is needed after switch.
 
 ### Profiling loop
 
