@@ -9,7 +9,7 @@ paths:
 # nix-config workflows
 
 ## Before changing anything
-- Run repo scripts from this checkout (`scripts/`, `pkgs/`), never a deployed copy on `PATH` or in another clone: the deployed one lags the source.
+- A deployed script on `PATH` lags the repo until the next switch. When the script has changed since then, or you are testing a change to it, run the copy from the worktree or branch that holds the change (`scripts/`, `pkgs/`), not the deployed one or a copy in another clone. Say which copy you ran.
 - Find how the target host installs a package before overriding it: grep `flake-modules/hosts/<hostname>/` and `modules/` as well as `home/`. A home-manager override does nothing when a system module installs it. Put version overrides in a shared overlay (`overlays/`) so both paths get them.
 - Before recommending a packaged tool, compare the pinned version with the latest upstream release and check for known bugs. If the pin is stale, use `pkgs.master` or an overlay, and register the pin (`pins` skill).
 
