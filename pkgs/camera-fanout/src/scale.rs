@@ -64,6 +64,58 @@ fn kernels(in_size: u32, out_size: u32) -> Vec<Kernel> {
         .collect()
 }
 
+struct KernelTable {
+    taps: usize,
+    starts: Vec<usize>,
+    weights: Vec<i32>,
+}
+
+impl KernelTable {
+    fn new(in_size: u32, out_size: u32) -> Result<Self, ScaleError> {
+        let in_len = in_size as usize;
+        if in_len == 0 {
+            return Err(ScaleError::PlaneTooLarge {
+                width: in_size,
+                height: out_size,
+            });
+        }
+        let raw = kernels(in_size, out_size);
+        let taps = raw
+            .iter()
+            .map(|k| k.weights.len())
+            .max()
+            .unwrap_or(1)
+            .clamp(1, in_len);
+        let total_weights = raw
+            .len()
+            .checked_mul(taps)
+            .ok_or(ScaleError::PlaneTooLarge {
+                width: in_size,
+                height: out_size,
+            })?;
+        let mut starts = Vec::with_capacity(raw.len());
+        let mut weights = Vec::with_capacity(total_weights);
+        let max_start = in_len.saturating_sub(taps);
+        // Zero-padded taps add 0 to the integer accumulator, keeping every output bit-identical.
+        for kernel in raw {
+            let start = kernel.start.min(max_start);
+            let shift = kernel.start.saturating_sub(start);
+            let trailing = taps
+                .saturating_sub(shift)
+                .saturating_sub(kernel.weights.len());
+            starts.push(start);
+            weights.extend(std::iter::repeat_n(0, shift));
+            weights.extend_from_slice(&kernel.weights);
+            weights.extend(std::iter::repeat_n(0, trailing));
+        }
+        Ok(Self {
+            taps,
+            starts,
+            weights,
+        })
+    }
+}
+
 fn plane_len(width: u32, height: u32) -> Result<usize, ScaleError> {
     (width as usize)
         .checked_mul(height as usize)
@@ -75,36 +127,112 @@ fn to_u8(acc: i32) -> u8 {
 }
 
 // Weights are non-negative and sum to about 2^PRECISION_BITS, so every accumulator stays below
-// 255 * (2^22 + taps) + 2^21, well under i32::MAX for any tap count a real scale ratio produces.
+// 255 * (2^22 + taps) + 2^21, well under i32::MAX; start + T <= src_row.len() by KernelTable::new.
 #[allow(clippy::arithmetic_side_effects)]
-fn horizontal_pass(src: &[u8], src_w: usize, kernels: &[Kernel], out: &mut [u8], out_w: usize) {
-    for (src_row, out_row) in src.chunks_exact(src_w).zip(out.chunks_exact_mut(out_w)) {
-        for (dst, kernel) in out_row.iter_mut().zip(kernels) {
-            let acc = src_row
-                .iter()
-                .skip(kernel.start)
-                .zip(&kernel.weights)
-                .fold(ROUNDING, |acc, (&p, &w)| acc + i32::from(p) * w);
-            *dst = to_u8(acc);
+fn horizontal_row<const T: usize>(
+    src_row: &[u8],
+    starts: &[usize],
+    weights: &[i32],
+    out_row: &mut [u8],
+) {
+    let (weights, _) = weights.as_chunks::<T>();
+    for ((dst, &start), w_arr) in out_row.iter_mut().zip(starts).zip(weights) {
+        let Some(src_arr) = src_row
+            .get(start..start + T)
+            .and_then(|win| <&[u8; T]>::try_from(win).ok())
+        else {
+            continue;
+        };
+        let mut acc = ROUNDING;
+        for (&p, &w) in src_arr.iter().zip(w_arr) {
+            acc += i32::from(p) * w;
+        }
+        *dst = to_u8(acc);
+    }
+}
+
+// Weights are non-negative and sum to about 2^PRECISION_BITS, so every accumulator stays below
+// 255 * (2^22 + taps) + 2^21, well under i32::MAX; start + taps <= src_row.len() by KernelTable::new.
+#[allow(clippy::arithmetic_side_effects)]
+fn horizontal_row_generic(
+    src_row: &[u8],
+    taps: usize,
+    starts: &[usize],
+    weights: &[i32],
+    out_row: &mut [u8],
+) {
+    for ((dst, &start), ws) in out_row
+        .iter_mut()
+        .zip(starts)
+        .zip(weights.chunks_exact(taps))
+    {
+        let Some(src_win) = src_row.get(start..start + taps) else {
+            continue;
+        };
+        let mut acc = ROUNDING;
+        for (&p, &w) in src_win.iter().zip(ws) {
+            acc += i32::from(p) * w;
+        }
+        *dst = to_u8(acc);
+    }
+}
+
+fn horizontal_pass(src: &[u8], src_w: usize, table: &KernelTable, out: &mut [u8], out_w: usize) {
+    let rows = src.chunks_exact(src_w).zip(out.chunks_exact_mut(out_w));
+    match table.taps {
+        2 => {
+            for (src_row, out_row) in rows {
+                horizontal_row::<2>(src_row, &table.starts, &table.weights, out_row);
+            }
+        }
+        3 => {
+            for (src_row, out_row) in rows {
+                horizontal_row::<3>(src_row, &table.starts, &table.weights, out_row);
+            }
+        }
+        4 => {
+            for (src_row, out_row) in rows {
+                horizontal_row::<4>(src_row, &table.starts, &table.weights, out_row);
+            }
+        }
+        5 => {
+            for (src_row, out_row) in rows {
+                horizontal_row::<5>(src_row, &table.starts, &table.weights, out_row);
+            }
+        }
+        6 => {
+            for (src_row, out_row) in rows {
+                horizontal_row::<6>(src_row, &table.starts, &table.weights, out_row);
+            }
+        }
+        taps => {
+            for (src_row, out_row) in rows {
+                horizontal_row_generic(src_row, taps, &table.starts, &table.weights, out_row);
+            }
         }
     }
 }
 
+// Weights are non-negative and sum to about 2^PRECISION_BITS, so every accumulator stays below
+// 255 * (2^22 + taps) + 2^21, well under i32::MAX for any tap count a real scale ratio produces.
 #[allow(clippy::arithmetic_side_effects)]
 fn vertical_pass(
     intermediate: &[u8],
     width: usize,
-    kernels: &[Kernel],
+    table: &KernelTable,
     acc: &mut [i32],
     out: &mut [u8],
 ) {
-    for (out_row, kernel) in out.chunks_exact_mut(width).zip(kernels) {
+    for ((out_row, &start), ws) in out
+        .chunks_exact_mut(width)
+        .zip(&table.starts)
+        .zip(table.weights.chunks_exact(table.taps))
+    {
         acc.fill(ROUNDING);
-        for (row, &w) in intermediate
-            .chunks_exact(width)
-            .skip(kernel.start)
-            .zip(&kernel.weights)
-        {
+        for (row, &w) in intermediate.chunks_exact(width).skip(start).zip(ws) {
+            if w == 0 {
+                continue;
+            }
             for (a, &p) in acc.iter_mut().zip(row) {
                 *a += i32::from(p) * w;
             }
@@ -116,8 +244,8 @@ fn vertical_pass(
 }
 
 pub struct PlaneScaler {
-    horizontal: Vec<Kernel>,
-    vertical: Vec<Kernel>,
+    horizontal: KernelTable,
+    vertical: KernelTable,
     src_w: u32,
     dst_w: u32,
     src_len: usize,
@@ -140,8 +268,8 @@ impl PlaneScaler {
         let dst_len = plane_len(dst_w, dst_h)?;
         let intermediate_len = plane_len(dst_w, src_h)?;
         Ok(Self {
-            horizontal: kernels(src_w, dst_w),
-            vertical: kernels(src_h, dst_h),
+            horizontal: KernelTable::new(src_w, dst_w)?,
+            vertical: KernelTable::new(src_h, dst_h)?,
             src_w,
             dst_w,
             src_len,
@@ -424,5 +552,131 @@ mod tests {
                 at / dst_w as usize
             );
         }
+    }
+
+    mod old {
+        use super::{to_u8, triangle, ONE, ROUNDING};
+
+        struct Kernel {
+            start: usize,
+            weights: Vec<i32>,
+        }
+
+        fn kernels(in_size: u32, out_size: u32) -> Vec<Kernel> {
+            let scale = f64::from(in_size) / f64::from(out_size);
+            let filter_scale = scale.max(1.0);
+            let recip = 1.0 / filter_scale;
+            (0..out_size)
+                .map(|i| {
+                    let center = (f64::from(i) + 0.5) * scale;
+                    let first = (center - filter_scale + 0.5).floor().max(0.0) as usize;
+                    let end = (center + filter_scale + 0.5)
+                        .floor()
+                        .min(f64::from(in_size)) as usize;
+                    let raw: Vec<f64> = (first..end)
+                        .map(|x| triangle((x as f64 + 0.5 - center) * recip))
+                        .collect();
+                    let total: f64 = raw.iter().sum();
+                    Kernel {
+                        start: first,
+                        weights: raw
+                            .iter()
+                            .map(|w| (w / total * ONE).round() as i32)
+                            .collect(),
+                    }
+                })
+                .collect()
+        }
+
+        fn horizontal_pass(
+            src: &[u8],
+            src_w: usize,
+            kernels: &[Kernel],
+            out: &mut [u8],
+            out_w: usize,
+        ) {
+            for (src_row, out_row) in src.chunks_exact(src_w).zip(out.chunks_exact_mut(out_w)) {
+                for (dst, kernel) in out_row.iter_mut().zip(kernels) {
+                    let acc = src_row
+                        .iter()
+                        .skip(kernel.start)
+                        .zip(&kernel.weights)
+                        .fold(ROUNDING, |acc, (&p, &w)| acc + i32::from(p) * w);
+                    *dst = to_u8(acc);
+                }
+            }
+        }
+
+        fn vertical_pass(
+            intermediate: &[u8],
+            width: usize,
+            kernels: &[Kernel],
+            acc: &mut [i32],
+            out: &mut [u8],
+        ) {
+            for (out_row, kernel) in out.chunks_exact_mut(width).zip(kernels) {
+                acc.fill(ROUNDING);
+                for (row, &w) in intermediate
+                    .chunks_exact(width)
+                    .skip(kernel.start)
+                    .zip(&kernel.weights)
+                {
+                    for (a, &p) in acc.iter_mut().zip(row) {
+                        *a += i32::from(p) * w;
+                    }
+                }
+                for (d, &a) in out_row.iter_mut().zip(acc.iter()) {
+                    *d = to_u8(a);
+                }
+            }
+        }
+
+        pub(super) fn scale(src: &[u8], src_w: u32, src_h: u32, dst_w: u32, dst_h: u32) -> Vec<u8> {
+            let horizontal = kernels(src_w, dst_w);
+            let vertical = kernels(src_h, dst_h);
+            let mut intermediate = vec![0u8; dst_w as usize * src_h as usize];
+            let mut acc = vec![0i32; dst_w as usize];
+            let mut dst = vec![0u8; dst_w as usize * dst_h as usize];
+            horizontal_pass(
+                src,
+                src_w as usize,
+                &horizontal,
+                &mut intermediate,
+                dst_w as usize,
+            );
+            vertical_pass(&intermediate, dst_w as usize, &vertical, &mut acc, &mut dst);
+            dst
+        }
+    }
+
+    #[test]
+    fn matches_previous_scaler_bit_for_bit() {
+        let sizes = [
+            (1920, 1080, 1280, 720),
+            (960, 1080, 640, 720),
+            (960, 540, 640, 360),
+            (1001, 777, 640, 480),
+        ];
+        for (src_w, src_h, dst_w, dst_h) in sizes {
+            let src = lcg_plane((src_w * src_h) as usize, 0x5eed_0000 + u64::from(src_w));
+            let mut scaler = PlaneScaler::new(src_w, src_h, dst_w, dst_h).unwrap();
+            let current = scaler.scale(&src, src_w as usize).unwrap();
+            let previous = old::scale(&src, src_w, src_h, dst_w, dst_h);
+            assert_eq!(current, previous, "{src_w}x{src_h}->{dst_w}x{dst_h}");
+        }
+    }
+
+    #[test]
+    fn kernel_table_1920_to_1280_taps_and_bounds() -> Result<(), ScaleError> {
+        let table = KernelTable::new(1920, 1280)?;
+        assert!(
+            matches!(table.taps, 3 | 4),
+            "expected 3 or 4 taps, got {}",
+            table.taps
+        );
+        assert_eq!(table.starts.len(), 1280);
+        assert_eq!(table.weights.len(), 1280 * table.taps);
+        assert!(table.starts.iter().all(|&s| s + table.taps <= 1920));
+        Ok(())
     }
 }
