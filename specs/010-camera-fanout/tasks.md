@@ -131,7 +131,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 **Independent test**: quickstart.md section 4.
 
-- [ ] T035 [P] [US5] Add a module eval check `checks.<system>.virtual-cameras-eval` in `flake-modules/camera-fanout-tests.nix`: evaluate `modules/virtual-cameras` with default options and compare `boot.extraModprobeConfig`, the rendered WirePlumber file and the `virtual-camera@` unit text against golden strings captured from `main` before T016.
+- [X] T035 [P] [US5] Add a module eval check `checks.<system>.virtual-cameras-eval` in `flake-modules/camera-fanout-tests.nix`: evaluate `modules/virtual-cameras` with default options and compare `boot.extraModprobeConfig`, the rendered WirePlumber file and the `virtual-camera@` unit text against golden strings captured from `main` before T016.
 - [X] T036 [US5] Compare `nix eval --raw .#nixosConfigurations.ali-framework-laptop.config.boot.extraModprobeConfig` (and `ali-work-laptop`) on this branch against `main`; record the identical output in the PR description (SC-008).
 
 **Checkpoint**: SC-008 met.
@@ -141,7 +141,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 ## Phase 8: Polish and cross-cutting
 
 - [ ] T037 [P] Write `docs/adr/0072-one-decoder-owns-the-webcam.md`: the `EBUSY` finding, the client-node stall, options A/B/C/eBPF and why A, VA-API reset, final CPU and RSS numbers (FR-025). Link it from `docs/subsystems.md` and the module's top comment.
-- [ ] T038 [P] Add a `camera-fanout` entry to `docs/subsystems.md` and a one-line pointer under Subsystems in `AGENTS.md`.
+- [X] T038 [P] Add a `camera-fanout` entry to `docs/subsystems.md` and a one-line pointer under Subsystems in `AGENTS.md`.
 - [ ] T039 Run `just check`, `nix build .#camera-fanout`, `nix build .#checks.x86_64-linux.camera-fanout-vm`, `nix build .#checks.x86_64-linux.virtual-cameras-eval`, `prek run --all-files`; fix failures.
 - [ ] T040 Discard the `nix-config-wt-watchdog` worktree after asking the user.
 - [ ] T041 One week after deploy, check the journal for reopens and any manual restarts; record the result in the ADR (SC-004).
