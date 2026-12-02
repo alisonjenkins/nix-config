@@ -60,7 +60,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 ### Implementation
 
 - [X] T014 [US1] Implement slot scheduling, per-slot free buffer lists on `O_NONBLOCK` loopbacks, skip logic and written/skipped counters in `pkgs/camera-fanout/src/fanout.rs`.
-- [ ] T015 [US1] Wire `main.rs`: clap flags per contracts/daemon.md, open and format loopbacks (exit 3 on failure), open the camera, the single-threaded loop poll → DQBUF → decode → QBUF → scale per size → fan out; exit 2 on bad flags; `tracing-journald` logging. In `pkgs/camera-fanout/src/main.rs`.
+- [X] T015 [US1] Wire `main.rs`: clap flags per contracts/daemon.md, open and format loopbacks (exit 3 on failure), open the camera, the single-threaded loop poll → DQBUF → decode → QBUF → scale per size → fan out; exit 2 on bad flags; `tracing-journald` logging. In `pkgs/camera-fanout/src/main.rs`.
 - [X] T016 [US1] Add module options `source`, `device`, `input`, `slots.<N>.{width,height,framerate,exclusiveCaps,pipewire,fed}` to `modules/virtual-cameras/default.nix`, with unset slot fields falling back to the globals; render per-slot `exclusive_caps` in the modprobe line. No behaviour change when `source = "pipewire"`.
 - [X] T017 [US1] In device mode in `modules/virtual-cameras/default.nix`: render `systemd.user.services.camera-fanout` per contracts/daemon.md with `--output` flags from fed slots; skip the `virtual-camera@` template; make `vcam` act on `camera-fanout.service` (FR-023).
 - [X] T018 [US1] In device mode, replace the "hide all loopbacks" WirePlumber rule (`55-hide-v4l2loopback.conf`) with: disable the device matching `api.v4l2.cap.card` of the physical camera, and hide slots with `pipewire = false` by `api.v4l2.path`, in `modules/virtual-cameras/default.nix`. Update the module's top comment (FR-026).
@@ -101,7 +101,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 **Independent test**: quickstart.md section 3 step 6; stats line in the journal.
 
-- [ ] T029 [P] [US3] Failing tests for a fixed-bucket histogram (p50/p99 within one bucket of a sorted reference) and the stats line format from contracts/daemon.md, then implement in `pkgs/camera-fanout/src/stats.rs`. Emit one line per minute from the main loop (FR-014).
+- [X] T029 [P] [US3] Failing tests for a fixed-bucket histogram (p50/p99 within one bucket of a sorted reference) and the stats line format from contracts/daemon.md, then implement in `pkgs/camera-fanout/src/stats.rs`. Emit one line per minute from the main loop (FR-014).
 - [ ] T030 [US3] Add a test that runs 600 frames through decode → scale → pack with a counting global allocator and asserts zero allocations after warm-up (FR-016), in `pkgs/camera-fanout/tests/no_alloc.rs`.
 - [ ] T031 [US3] After one hour live, record RSS (`ps -o rss= -C camera-fanout`) and CPU (`pidstat -p $(pidof camera-fanout) 1 60`) in `docs/camera-fanout-profiling.md` against the T002 baseline (SC-005, SC-006).
 
