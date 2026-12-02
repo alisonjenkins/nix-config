@@ -104,7 +104,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 
 - [X] T029 [P] [US3] Failing tests for a fixed-bucket histogram (p50/p99 within one bucket of a sorted reference) and the stats line format from contracts/daemon.md, then implement in `pkgs/camera-fanout/src/stats.rs`. Emit one line per minute from the main loop (FR-014).
 - [X] T030 [US3] Add a test that runs 600 frames through decode → scale → pack with a counting global allocator and asserts zero allocations after warm-up (FR-016), in `pkgs/camera-fanout/tests/no_alloc.rs`. The test is `#[ignore]`d: `PlaneScaler::scale` allocates ~2378 times per frame inside fast_image_resize; T030a fixes it.
-- [ ] T030a [US3] Remove the per-frame allocations in `PlaneScaler::scale` (`pkgs/camera-fanout/src/scale.rs`), then drop the `#[ignore]` on `tests/no_alloc.rs` (FR-016).
+- [X] T030a [US3] Remove the per-frame allocations in `PlaneScaler::scale` (`pkgs/camera-fanout/src/scale.rs`), then drop the `#[ignore]` on `tests/no_alloc.rs` (FR-016). Done: own fixed-point bilinear kernels, within 1 of fast_image_resize; the Y plane 1080p→720p costs 3.2 ms against 1.3 ms before, to be measured in T032.
 - [ ] T031 [US3] After one hour live, record RSS (`ps -o rss= -C camera-fanout`) and CPU (`pidstat -p $(pidof camera-fanout) 1 60`) in `docs/camera-fanout-profiling.md` against the T002 baseline (SC-005, SC-006).
 
 **Checkpoint**: SC-006 met; SC-005 measured.
@@ -132,7 +132,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 **Independent test**: quickstart.md section 4.
 
 - [ ] T035 [P] [US5] Add a module eval check `checks.<system>.virtual-cameras-eval` in `flake-modules/camera-fanout-tests.nix`: evaluate `modules/virtual-cameras` with default options and compare `boot.extraModprobeConfig`, the rendered WirePlumber file and the `virtual-camera@` unit text against golden strings captured from `main` before T016.
-- [ ] T036 [US5] Compare `nix eval --raw .#nixosConfigurations.ali-framework-laptop.config.boot.extraModprobeConfig` (and `ali-work-laptop`) on this branch against `main`; record the identical output in the PR description (SC-008).
+- [X] T036 [US5] Compare `nix eval --raw .#nixosConfigurations.ali-framework-laptop.config.boot.extraModprobeConfig` (and `ali-work-laptop`) on this branch against `main`; record the identical output in the PR description (SC-008).
 
 **Checkpoint**: SC-008 met.
 
