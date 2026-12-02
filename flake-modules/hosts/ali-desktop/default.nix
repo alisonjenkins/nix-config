@@ -722,11 +722,9 @@ in {
               controls.power_line_frequency = 1;
             }
           ];
-          # The hub also drops on its own (no suspend), leaving the bridges
-          # linked to a dead node and the picture blank.
+          # The hub also drops on its own (no suspend), leaving the daemon
+          # holding a dead device and the picture blank.
           restartUserUnits = [
-            "obsbot-raw-camera.service"
-            "obsbot-raw-camera-720p.service"
             "camera-fanout.service"
           ];
         };

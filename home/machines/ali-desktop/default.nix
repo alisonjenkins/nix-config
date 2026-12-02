@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, ... }: {
+{ config, lib, osConfig, pkgs, inputs, ... }: {
   imports = [
     ./audio-mode
     ./easyeffects
@@ -254,11 +254,11 @@
       };
     };
 
-    # device_id is the raw node published by the obsbot-raw-camera service;
+    # device_id is camera-fanout slot 5's fixed node name (1080p60 raw);
     # OBS's PipeWire camera source cannot use the camera's MJPEG.
     sceneCollections.Untitled.sources."Webcam source" = {
       id = "pipewire-camera-source";
-      settings.device_id = config.custom.obsbotRawCamera.nodeName;
+      settings.device_id = "${osConfig.modules.virtual-cameras.nodeNamePrefix}5";
     };
 
     # The default "Desktop Audio" slot records the whole default sink; capture
