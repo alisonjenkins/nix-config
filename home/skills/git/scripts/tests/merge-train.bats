@@ -1164,3 +1164,21 @@ enable_sandbox_signing() {
   [[ "$output" == *"main moved during CI more than QUEUE_MAX_REBUILDS (0) times; the next run starts a fresh train"* ]]
   ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
 }
+
+@test "49. a run that dies on a failed command logs the command and its line" {
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/gh-404"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" =~ merge-train:\ error:\ exit\ 1\ at\ line\ [0-9]+:\ .*gh\ pr\ list ]]
+}
+
+@test "50. a skipped PR and a clean exit log no error line" {
+  echo "bad-own.txt" >"$MT_FIX/bad-files"
+  make_pr 1 feat-bad bad-own.txt
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"error: exit"* ]]
+}
