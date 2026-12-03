@@ -52,6 +52,10 @@
         {
           "rev": "f79d1bfad7ce11d39bc0e66c3a2fe94f788888e3",
           "first_seen": "2026-12-03"
+        },
+        {
+          "rev": "8bc3ec25bb61eef2e540d15fd62e5c690b0fbcc5",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -145,6 +149,10 @@
         {
           "rev": "4c6448693c6aa45850e98cb42a7e47e08b8bfd84",
           "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "188b3e721ce8385991be5e9f69f7f47b3ca4e8c2",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -196,6 +204,10 @@
         },
         {
           "rev": "143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440",
+          "first_seen": "2026-12-03"
+        },
+        {
+          "rev": "2804134ce5809d705ea299e4f98ad4552b065788",
           "first_seen": "2026-12-03"
         }
       ]
@@ -460,6 +472,10 @@
         {
           "rev": "6f5d02825e4fec676cb4aa9ad952b4e93b93c7f1",
           "first_seen": "2026-12-03"
+        },
+        {
+          "rev": "92a8d6dc261441f976dd2b971d8dae9d53cde375",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -569,6 +585,10 @@
         {
           "rev": "576f711710992a11e85f601cdc32ccc5897bd472",
           "first_seen": "2026-12-03"
+        },
+        {
+          "rev": "3ac0dd640471bd564a74237705241140cbabf91b",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -622,6 +642,10 @@
         {
           "rev": "eab79f647ef64e68c683abd580a7fdae0c0e56cb",
           "first_seen": "2026-12-03"
+        },
+        {
+          "rev": "d4bec4a5b41f75d9fe4d840aeaa877291d0f7975",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -651,6 +675,10 @@
         },
         {
           "rev": "2ebbc414f56aa213d87f3de766abca8bd16dca72",
+          "first_seen": "2026-12-03"
+        },
+        {
+          "rev": "3d9603e4216b21cc6ff6791c0bd40f4e3e6edf77",
           "first_seen": "2026-12-03"
         }
       ]
@@ -692,6 +720,10 @@
         {
           "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
           "first_seen": "2026-11-24"
+        },
+        {
+          "rev": "3ff784e2712f4eb94d8f4525710008c73e050f2d",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -773,6 +805,10 @@
         {
           "rev": "97727b732476f0eb8a4b92a40f95beea8089ccfc",
           "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "bcbb543bca0470d9da9125d5626d7a67be4a928a",
+          "first_seen": "2026-12-03"
         }
       ]
     }
