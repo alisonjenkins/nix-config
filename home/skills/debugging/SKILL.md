@@ -61,7 +61,7 @@ that were never broken, because the first green signal was believed.
 
 | Situation | Read |
 |---|---|
-| Everything reports healthy but the system is not | [false-signals.md](false-signals.md) |
+| Everything reports healthy but the system is not, or a remote device looks offline | [false-signals.md](false-signals.md) |
 | Deciding where to measure, in a stack or across a boundary | [layers.md](layers.md) |
 | Confirming a fix actually applied, before claiming it works | [verifying-a-fix.md](verifying-a-fix.md) |
 

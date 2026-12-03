@@ -24,6 +24,22 @@ your only evidence, get better evidence.
   everything after ARP succeeds. Test with the protocol you care about, not
   `ping`.
 
+## Remote devices and agent connections
+
+- **A failed device tool call is not an offline device.** Remote Control,
+  folder access and their bridges drop and redial on their own: one stream
+  is ended by the server about every 25 minutes and is back in 1-10 s,
+  sometimes ~100 s. A call that lands in that gap errors while the device
+  is fine (decision 0072).
+- **A stalled turn with heartbeats is a live device.** A long tool call can
+  sit silent for several minutes and then finish. Wait it out; do not
+  restart it or report the device gone.
+- **Before saying a device is offline,** retry with backoff for at least
+  2 minutes, then re-check with `get_device_info` or `list_devices` and one
+  cheap read such as `device_list_dir`. Only several failures spread across
+  that window count. When reporting, quote the error and say "the
+  connection dropped", not "the device went offline".
+
 ## Storage and mounts
 
 - **A subpath resolving does not mean the mount is alive.** Cached lookups and
