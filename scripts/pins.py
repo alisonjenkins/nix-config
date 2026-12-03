@@ -110,16 +110,33 @@ def detect_flake_pins(text: str) -> dict[str, str]:
     return found
 
 
+# The shared permit list: a bare Nix list that permittedInsecurePackages
+# declarations import, so the inline pattern below never sees its names.
+SHARED_INSECURE_LIST = Path("lib/permitted-insecure-packages.nix")
+
+
+def _strip_nix_comments(text: str) -> str:
+    return re.sub(r"#[^\n]*", "", text)
+
+
 def detect_insecure(repo: Path) -> dict[str, list[str]]:
-    """Map each permitted insecure package name to the files that permit it."""
+    """Map each permitted insecure package name to the files that permit it.
+
+    Reads literal `permittedInsecurePackages = [ ... ]` lists and the shared
+    list in SHARED_INSECURE_LIST."""
     pattern = re.compile(r"permittedInsecurePackages\s*=\s*\[(.*?)\]", re.DOTALL)
     found: dict[str, list[str]] = {}
     for path in repo.rglob("*.nix"):
         rel = path.relative_to(repo)
         if any(part in SKIP_DIRS or part.startswith("result") for part in rel.parts):
             continue
-        for match in pattern.finditer(path.read_text(encoding="utf-8")):
-            for name in re.findall(r'"([^"]+)"', match.group(1)):
+        text = path.read_text(encoding="utf-8")
+        if rel == SHARED_INSECURE_LIST:
+            lists = re.findall(r"\[(.*?)\]", _strip_nix_comments(text), re.DOTALL)
+        else:
+            lists = [m.group(1) for m in pattern.finditer(text)]
+        for body in lists:
+            for name in re.findall(r'"([^"]+)"', body):
                 found.setdefault(name, []).append(str(rel))
     return found
 

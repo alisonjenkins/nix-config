@@ -4,7 +4,7 @@ let
   command = pkgs.writeShellApplication {
     name = "nix-pull-build";
     runtimeInputs = [ pkgs.git pkgs.nix pkgs.coreutils pkgs.jq ]
-      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.inetutils pkgs.libnotify ];
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.hostname-debian pkgs.libnotify ];
     text = ''
       configured_repository=${lib.escapeShellArg (toString cfg.repository)}
       expected_origin=${lib.escapeShellArg cfg.origin}

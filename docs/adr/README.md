@@ -40,6 +40,8 @@ something is wrong.
 | [0054](0054-link-desktop-streams-to-an-obs-sink-by-title.md) | Link desktop streams to an OBS sink by title, not by app | Accepted, pending live test in OBS |
 | [0067](0067-steam-frame-vr-stream-size-restart-and-idle.md) | Size VR streams for a headset's virtual screen, resume them after a restart, hold off idle while streaming | Accepted, pending live test |
 | [0068](0068-extest-for-64-bit-steam.md) | Preload extest for the 64-bit Steam client as well as the 32-bit one | Accepted |
+| [0069](0069-headset-launches-before-its-stream.md) | Take the game workspace when a client connects, and read a Frame's stated resolution | Accepted, pending live test |
+| [0070](0070-free-the-pc-for-a-vr-session.md) | Free the GPU and CPU for a SteamVR session, from one session watcher | Accepted, pending live test |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)
@@ -91,6 +93,7 @@ for the live-maintenance runbook.
 | # | Decision | Status |
 |---|---|---|
 | [0063](0063-unlock-homelab-luks-over-initrd-ssh-with-static-addresses.md) | Unlock homelab LUKS over initrd SSH, with static addresses and an on-host key | Accepted, pending live test |
+| [0071](0071-run-homelab-vms-under-cloud-hypervisor.md) | Run homelab VMs under cloud-hypervisor, from an in-repo module | Proposed |
 
 ## CI
 
@@ -143,6 +146,7 @@ works, how to enable it, and the benchmark results.
 | [0038](0038-shorten-the-skill-listing-at-install-and-cap-injected-tokens.md) | Shorten the skill listing at install, and cap injected tokens | Proposed; built, off by default |
 | [0039](0039-do-not-add-more-retrieval-machinery-to-the-memory-hook.md) | Do not add more retrieval machinery to the memory hook | Accepted; research closed |
 | [0055](0055-hide-user-typed-and-unused-skills-from-the-listing.md) | Hide user-typed and unused skills from the model's listing | Accepted |
+| [0072](0072-treat-a-failed-device-call-as-a-dropped-connection.md) | Treat a failed device call as a dropped connection, not an offline device | Accepted |
 
 ## Skills
 

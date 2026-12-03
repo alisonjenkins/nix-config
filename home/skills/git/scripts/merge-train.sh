@@ -34,6 +34,12 @@ poll_interval="${QUEUE_POLL_INTERVAL:-30}"
 checks_register_timeout="${QUEUE_CHECKS_REGISTER_TIMEOUT:-600}"
 ci_timeout="${QUEUE_CI_TIMEOUT:-10800}"
 max_rebuilds="${QUEUE_MAX_REBUILDS:-3}"
+gh_retries="${QUEUE_GH_RETRIES:-4}"
+gh_retry_delay="${QUEUE_GH_RETRY_DELAY:-15}"
+# "true": every PR commit must carry a signature. "false": no signature
+# check. Unset: follow commit.gpgsign, as on a workstation where the same
+# setting signs the train's own merge commits.
+require_signed="${QUEUE_REQUIRE_SIGNED:-}"
 
 readonly required_owner="alisonjenkins"
 readonly ready_label="queue:ready"
@@ -50,10 +56,36 @@ die() {
   exit 1
 }
 
+# GitHub answers 502/503/504 now and then. Under set -e one of those kills a
+# train that may have waited hours on CI, so retry gh calls that fail with a
+# server-side error. Any other failure (4xx, bad args) still stops the run.
+gh() {
+  local attempt=1 rc err_file
+  err_file="$(mktemp)"
+  while :; do
+    rc=0
+    command gh "$@" 2>"$err_file" || rc=$?
+    if ((rc == 0)); then
+      cat "$err_file" >&2
+      rm -f "$err_file"
+      return 0
+    fi
+    if ((attempt > gh_retries)) ||
+      ! grep -Eq 'HTTP 5[0-9][0-9]|status code: 5[0-9][0-9]|Gateway Timeout|Bad Gateway|Service Unavailable' "$err_file"; then
+      cat "$err_file" >&2
+      rm -f "$err_file"
+      return "$rc"
+    fi
+    log "gh $1 ${2:-}: transient GitHub error (attempt $attempt/$gh_retries); retrying in $((gh_retry_delay * attempt))s: $(head -c 200 "$err_file" | tr '\n' ' ')" >&2
+    sleep $((gh_retry_delay * attempt))
+    attempt=$((attempt + 1))
+  done
+}
+
 # 1. Work-safety guards
 # The PR gates run these helpers and read only their exit status, so a
 # missing one would read as "this PR has fixups" for every PR. Stop instead.
-for helper in check-no-fixups.sh verify-signed.sh; do
+for helper in merge-train-gate.sh check-no-fixups.sh verify-signed.sh; do
   if [[ ! -x "$script_dir/$helper" ]]; then
     die "helper script missing or not executable: $script_dir/$helper (install merge-train.sh together with its scripts directory)"
   fi
@@ -79,6 +111,12 @@ fi
 if [[ -z "$allowed_repos" ]]; then
   die "QUEUE_ALLOWED_REPOS is empty; refusing to run"
 fi
+
+case "$require_signed" in
+  true | false) ;;
+  "") require_signed="$(git config --type=bool --get commit.gpgsign || echo false)" ;;
+  *) die "QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got '$require_signed'" ;;
+esac
 
 repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 owner="$(gh repo view --json owner --jq .owner.login)"
@@ -106,13 +144,16 @@ if ! flock --nonblock "$lock_fd"; then
 fi
 
 # Print "ok", "pending", "failing" or "none" for the checks on a commit.
+# Only the newest run of each check counts: a run that a later push or
+# retarget cancelled (workflow concurrency) is superseded by its rerun,
+# and must not mark the commit failing once that rerun passes.
 checks_state() {
   local sha="$1"
   if [[ -z "$required_checks" ]]; then
     # shellcheck disable=SC2016 # jq variables, not shell ones
     gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" \
       --jq '
-        .check_runs as $runs
+        (.check_runs | group_by(.name) | map(max_by(.id))) as $runs
         | if ($runs | length) == 0 then "none"
           elif any($runs[]; .status != "completed") then "pending"
           elif all($runs[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") then "ok"
@@ -124,7 +165,7 @@ checks_state() {
     req_json="$(jq -n '$ARGS.positional' --args "${req[@]}")"
     # shellcheck disable=SC2016 # jq variables, not shell ones
     gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" | jq -r --argjson req "$req_json" '
-      .check_runs as $runs
+      (.check_runs | group_by(.name) | map(max_by(.id))) as $runs
       | if ($runs | length) == 0 then "none"
         else
           ($runs | map(select(.name as $n | ($req | index($n) != null)))) as $rel
@@ -153,6 +194,15 @@ eligible() {
     return 1
   fi
 
+  # Who may put a PR on the train (decision git/0005). A failed lookup
+  # skips the PR this run rather than landing it unchecked.
+  local verdict
+  if ! verdict="$("$script_dir/merge-train-gate.sh" "$number" "$head" 2>&1)"; then
+    log "$verdict; skipping"
+    return 1
+  fi
+  log "$verdict"
+
   state="$(checks_state "$head")"
   if [[ "$state" != "ok" ]]; then
     log "PR #$number: checks state is '$state' on $head; skipping"
@@ -164,7 +214,7 @@ eligible() {
     return 1
   fi
 
-  if [[ "$(git config --get commit.gpgsign || echo false)" == "true" ]]; then
+  if [[ "$require_signed" == "true" ]]; then
     if ! "$script_dir/verify-signed.sh" "$remote/$base..$head" >/dev/null 2>&1; then
       log "PR #$number: contains unsigned commits; skipping"
       return 1
@@ -178,11 +228,10 @@ eligible() {
 git fetch --quiet --prune "$remote"
 
 raw_prs="$(gh pr list --base "$base" --state open --label "$ready_label" --limit 100 \
-  --json number,title,headRefName,headRefOid,isDraft,labels,isCrossRepository,author)"
+  --json number,title,headRefName,headRefOid,isDraft,labels,isCrossRepository)"
 
 # shellcheck disable=SC2016 # jq expressions
 candidate_rows="$(jq -r \
-  --arg owner "$required_owner" \
   --arg hold "$hold_label" \
   --arg conflict "$conflict_label" \
   --arg failed "$failed_label" '
@@ -190,12 +239,6 @@ candidate_rows="$(jq -r \
   | .[]
   | select(.isDraft | not)
   | select(.isCrossRepository | not)
-  | select(
-      .author.login == $owner
-      or (.author.is_bot == true)
-      or (.author.login | endswith("[bot]"))
-      or (.author.login | startswith("app/"))
-    )
   | [.labels[]?.name] as $names
   | select(($names | index($hold)) == null
       and ($names | index($conflict)) == null
@@ -301,6 +344,16 @@ format_train_body() {
   for num in "$@"; do
     printf -- '- #%s: %s\n' "$num" "${pr_title[$num]}"
   done
+  printf '\nOpened by the merge train. Do not push to this branch or press "Update branch": that cancels its CI and the train rebuilds.\n'
+}
+
+# True when the default branch on the remote is no longer the commit this
+# train was built on (a nightly lock update or another merge landed).
+base_moved() {
+  local line sha
+  line="$(git ls-remote "$remote" "refs/heads/$base")"
+  sha="${line%%[[:space:]]*}"
+  [[ -n "$sha" && "$sha" != "$train_base" ]]
 }
 
 wait_for_train_checks() {
@@ -312,11 +365,17 @@ wait_for_train_checks() {
 
   while :; do
     state="$(checks_state "$sha")"
+    if [[ "$state" == "ok" ]]; then
+      echo "ok"
+      return 0
+    fi
+    # The train fell behind: a result against the old base is stale either
+    # way, so stop waiting and let the caller rebuild on the new base.
+    if base_moved; then
+      echo "base-moved"
+      return 0
+    fi
     case "$state" in
-      ok)
-        echo "ok"
-        return 0
-        ;;
       failing)
         echo "failing"
         return 0
@@ -334,6 +393,16 @@ wait_for_train_checks() {
     esac
     sleep "$poll_interval"
   done
+}
+
+# True when the remote train branch no longer points at the train this run
+# pushed: someone pressed "Update branch" on the train PR or pushed to it.
+# That push cancels the train's CI, which must not be blamed on its PRs.
+train_branch_moved() {
+  local line sha
+  line="$(git ls-remote "$remote" "refs/heads/$train_branch")"
+  sha="${line%%[[:space:]]*}"
+  [[ "$sha" != "$train_head" ]]
 }
 
 # 4. Test the train once (with flaky retry)
@@ -367,6 +436,14 @@ test_train() {
 
   local result
   result="$(wait_for_train_checks "$train_head")"
+  if [[ "$result" == "failing" ]] && train_branch_moved; then
+    train_test_result="moved"
+    return 0
+  fi
+  if [[ "$result" == "base-moved" ]]; then
+    train_test_result="base-moved"
+    return 0
+  fi
   if [[ "$result" == "failing" ]]; then
     log "train #$train_pr_num failed on first attempt ($train_head); rerunning failed workflows once"
     local run_id
@@ -376,6 +453,9 @@ test_train() {
       gh run rerun "$run_id" --failed
     done < <(gh run list --commit "$train_head" --json databaseId,conclusion --jq '.[] | select(.conclusion=="failure") | .databaseId')
     result="$(wait_for_train_checks "$train_head")"
+    if [[ "$result" == "failing" ]] && train_branch_moved; then
+      result="moved"
+    fi
   fi
 
   train_test_result="$result"
@@ -480,6 +560,22 @@ while ((${#pending[@]} > 0)); do
       # Keep a halved cap after a green half lands: the culprit is still queued.
       land_train
       break
+    elif [[ "$train_test_result" == "base-moved" ]]; then
+      rebuilds=$((rebuilds + 1))
+      if ((rebuilds > max_rebuilds)); then
+        die "$base moved during CI more than QUEUE_MAX_REBUILDS ($max_rebuilds) times; the next run starts a fresh train"
+      fi
+      git fetch --quiet "$remote"
+      log "$base moved to $(git rev-parse --short "refs/remotes/$remote/$base") before train #$train_pr_num finished CI; its result would be stale, so no PR is blamed; rebuilding on the new $base (rebuild $rebuilds/$max_rebuilds)"
+      continue
+    elif [[ "$train_test_result" == "moved" ]]; then
+      rebuilds=$((rebuilds + 1))
+      if ((rebuilds > max_rebuilds)); then
+        die "$train_branch was changed outside the train more than QUEUE_MAX_REBUILDS ($max_rebuilds) times; do not push to it or press \"Update branch\" on the train PR"
+      fi
+      log "$train_branch was changed outside the train while CI ran (no longer $train_head); its CI result does not count against the PRs; rebuilding (rebuild $rebuilds/$max_rebuilds)"
+      git fetch --quiet "$remote"
+      continue
     else
       if ((${#members[@]} == 1)); then
         bad_num="${members[0]}"

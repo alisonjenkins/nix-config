@@ -2,6 +2,7 @@
 , inputs
 , lib
 , username
+, osConfig ? null
 , ...
 }: {
   imports = [
@@ -47,14 +48,14 @@
   home = {
     inherit username;
     homeDirectory = lib.mkForce (
-      if pkgs.stdenv.isDarwin
+      if pkgs.stdenv.hostPlatform.isDarwin
       then "/Users/${username}"
       else "/home/${username}"
     );
   };
 
   fonts = {
-    fontconfig.enable = pkgs.stdenv.isLinux;
+    fontconfig.enable = pkgs.stdenv.hostPlatform.isLinux;
   };
 
   home.sessionVariables = import ./environmentVariables.nix { inherit pkgs; };
@@ -64,7 +65,7 @@
     [
       pkgs.nix-flake-template-init
     ]
-    ++ (if pkgs.stdenv.isLinux
+    ++ (if pkgs.stdenv.hostPlatform.isLinux
     then
       (with pkgs;
       [
@@ -74,7 +75,37 @@
         # unigine-heaven  # commented out due to hash mismatch
         # vesktop
         appimage-run
-        audacity
+        # services.pipewire.jack.enable is gone (deprecated in 26.11 for its
+        # global LD_LIBRARY_PATH). Audacity's own wrapper prefixes
+        # LD_LIBRARY_PATH with libjack2, which would shadow PipeWire's libjack
+        # even under `pw-jack` (the inner prefix lands first). So rebuild that
+        # wrapper pointing at pipewire.jack's lib dir, the same one pw-jack
+        # uses, so the "JACK Audio Connection Kit" host talks to PipeWire.
+        #
+        # bin/audacity is a makeBinaryWrapper ELF, so it cannot be edited as
+        # text. It embeds the makeCWrapper call that generated it; re-run
+        # that call with the jack dir swapped. No Audacity rebuild needed.
+        # The grep breaks the build if nixpkgs changes the wrapper.
+        (symlinkJoin {
+          name = "audacity-pw-jack-${audacity.version}";
+          inherit (audacity) version meta;
+          paths = [ audacity ];
+          nativeBuildInputs = [ binutils makeBinaryWrapper ];
+          postBuild = ''
+            rm $out/bin/audacity
+            strings ${audacity}/bin/audacity \
+              | sed -n '/^makeCWrapper /,/^# (Use /p' | sed '$d' > wrapper.sh
+            if ! grep -qF '${libjack2}/lib' wrapper.sh; then
+              echo "audacity-pw-jack: ${audacity}/bin/audacity no longer embeds a makeCWrapper call prefixing ${libjack2}/lib; update home/home-common.nix" >&2
+              exit 1
+            fi
+            sed -i \
+              -e 's|${libjack2}/lib|${pipewire.jack}/lib|g' \
+              -e "1s|^makeCWrapper \('[^']*'\)|makeBinaryWrapper \1 $out/bin/audacity|" \
+              wrapper.sh
+            source wrapper.sh
+          '';
+        })
         aws-vault
         awscli2
         bc
@@ -90,7 +121,6 @@
         dive
         eog
         # eza
-        freeplane
         git
         gnumake
         grim
@@ -133,13 +163,11 @@
     else [ ]);
 
   programs.home-manager.enable =
-    if pkgs.stdenv.isLinux
+    if pkgs.stdenv.hostPlatform.isLinux
     then true
     else false;
-  targets.genericLinux.enable =
-    if pkgs.stdenv.isLinux
-    then true
-    else false;
+  # osConfig is set only when home-manager runs as a NixOS or nix-darwin module.
+  targets.genericLinux.enable = pkgs.stdenv.hostPlatform.isLinux && osConfig == null;
 
   services = {
     # ssh-agent disabled in favour of 1Password's SSH agent (see
@@ -147,7 +175,7 @@
     ssh-agent.enable = false;
 
     gpg-agent = {
-      enable = lib.mkIf pkgs.stdenv.isLinux true;
+      enable = lib.mkIf pkgs.stdenv.hostPlatform.isLinux true;
       enableBashIntegration = true;
       enableZshIntegration = true;
       # kwalletcli was removed in nixpkgs 26.05 (Plasma 5 EOL) with no Qt6

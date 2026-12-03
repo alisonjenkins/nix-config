@@ -4,6 +4,8 @@ home-k8s-master-1 is a VM on home-kvm-hypervisor-1. Its GitHub Actions runner po
 
 The fix is a dedicated 2 TB NVMe in the hypervisor, used for nix build scratch first and for CSI cache volumes later.
 
+Until the NVMe is fitted, vdb is an interim 150G sparse qcow2 on the hypervisor root (`/var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2`). The guest side (mount, `build-dir`, mount check) is the same for both, so switching only changes the hypervisor.
+
 ## Layout
 
 ```
@@ -55,7 +57,7 @@ Do these in order. Deploying the config before the disk is set up would leave ma
 
    Optional: also add a passphrase from your password manager as a recovery key, with `sudo cryptsetup luksAddKey --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data`.
 
-4. Make the VG and the builds LV, and put the filesystem on it from the host (the guest sees the LV as a bare disk):
+4. Make the VG and the builds LV. The mkfs is optional, because the guest's `autoFormat` makes the ext4 on first boot, but doing it here lets you check the LV before the VM uses it:
 
    ```bash
    sudo pvcreate /dev/mapper/k8s_master_1_data_crypt
@@ -73,7 +75,8 @@ Do these in order. Deploying the config before the disk is set up would leave ma
    nix config show build-dir        # /var/lib/nix-builds/build
    ```
 
-7. Reboot the hypervisor once while you are there, to check that the disk opens on its own after the remote unlock.
+7. Delete the interim image on the hypervisor once master-1 runs on the LV: `sudo rm /var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2`. Its contents are throwaway build scratch.
+8. Reboot the hypervisor once while you are there, to check that the disk opens on its own after the remote unlock.
 
 ## Growing the builds LV
 

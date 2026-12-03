@@ -360,13 +360,12 @@ in {
 
           systemPackages = with pkgs; [
             amdgpu_top
-            antigravity
+            antigravity-ide
             calibre
             citron
             fw-ectool
             framework-tool
             framework-tool-tui
-            freeplane
             fuzzel
             gnome-keyring
             inputs.framework-inputmodule-rs-flake.packages.${pkgs.stdenv.hostPlatform.system}.inputmodule-control
@@ -405,7 +404,7 @@ in {
 
           fw-fanctrl = {
             enable = true;
-            config = {
+            settings = {
               defaultStrategy = "agile";
               strategies = {
                 "agile" = {

@@ -310,6 +310,40 @@ in {
           };
       })
 
+      # home-storage-server-1's mergerfs pool over NFS at /media/storage.
+      # Automounted on first access and unmounted after 10 idle minutes, so
+      # boot never waits on hss1 and a down server only blocks the processes
+      # that touch the mount. The export side, by this host's homeLan
+      # address with root_squash, is in home-storage-server-1/default.nix.
+      ({ outputs, username, ... }:
+        let
+          homeStorage = outputs.lib.homeStorage;
+          hss1 = outputs.lib.homeLan.hosts.home-storage-server-1;
+        in
+        {
+          fileSystems."/media/storage" = {
+            device = "${hss1.ip}:/media/storage";
+            fsType = "nfs";
+            options = homeStorage.poolClientOptions ++ [
+              "noauto"
+              "_netdev"
+              "x-systemd.automount"
+              "x-systemd.idle-timeout=600"
+              # Give up mounting after 30 s instead of the default 90, so a
+              # file manager opening the path while hss1 is down fails fast.
+              "x-systemd.mount-timeout=30"
+              "x-systemd.after=network-online.target"
+              "x-systemd.requires=network-online.target"
+            ];
+          };
+
+          # NFS AUTH_SYS sends the client's gid list, so Alison needs the
+          # same gids here as on hss1 to write where hss1 lets her (e.g.
+          # Movies is radarr:movies 2775).
+          users.groups = builtins.mapAttrs (_: gid: { inherit gid; }) homeStorage.aliGroups;
+          users.users.${username}.extraGroups = builtins.attrNames homeStorage.aliGroups;
+        })
+
       ({ config, pkgs, lib, outputs, username, ... }: {
         modules.niks3CachePush = {
           enable = true;
@@ -533,9 +567,20 @@ in {
             }
           ];
           extraRelinkPorts = binauralLinks;
+          # Element Call's surround stream is pinned to the binaural chain,
+          # so friends on a call are only heard in the Frame if its output
+          # is also linked to the headset.
+          steamLinkAudio.links = map (ch: {
+            output = "effect_output.binaural71:output_${ch}";
+            input = "vrlink-sink:playback_${ch}";
+          }) [ "FL" "FR" ];
           # This host's SteamVR install lives on the second Steam library,
           # not ~/.local/share/Steam (see programs.steam.package below).
           steamLibraryRoots = [ "/media/steam-games-1/Steam" ];
+          # GameMode does both of these for flat games, but VR games aren't
+          # launched through gamemoderun. Same 80% cap GameMode uses.
+          session.nixDaemonCpuQuota = "80%";
+          session.gpuProfile = "VR";
         };
 
         modules.desktop = {
@@ -772,13 +817,11 @@ in {
             unstable.antigravity-ide
             blender
             cifs-utils
-            citron
             cpu-x
             drawio
             # Wayland build: this host's default session is niri, and the plain
             # `freecad` attr is the X11/XWayland one.
             freecad-wayland
-            freeplane
             gcc
             geekbench
             handbrake
@@ -818,9 +861,9 @@ in {
             stable.ananicy-cpp
             stress
             sunshine
-            sweethome3d.application
-            sweethome3d.furniture-editor
-            sweethome3d.textures-editor
+            sweethome3d
+            sweethome3d-furniture-editor
+            sweethome3d-textures-editor
             sysbench
             tiny4linux
             unixtools.xxd
@@ -1262,11 +1305,10 @@ in {
         # };
 
         services = {
-          avahi = {
-            publish = {
-              enable = true;
-              userServices = true;
-            };
+          avahi.settings.publish = {
+            disable-publishing = false;
+            disable-user-service-publishing = false;
+            publish-addresses = true;
           };
 
           btrfs = {
@@ -1335,7 +1377,14 @@ in {
             '';
           };
 
-          lact = {
+          lact = let
+            gpuSettings = {
+              fan_control_enabled = false;
+              performance_level = "auto";
+              power_cap = 374.0;
+              voltage_offset = -40;
+            };
+          in {
             enable = true;
             package = pkgs.unstable.lact;
 
@@ -1357,11 +1406,17 @@ in {
                 disable_clocks_cleanup = false;
                 log_level = "info";
               };
-              gpus."1002:7550-1DA2:E489-0000:03:00.0" = {
-                fan_control_enabled = false;
-                performance_level = "auto";
-                power_cap = 374.0;
-                voltage_offset = -40;
+              gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings;
+              # Held by modules.vr.session.gpuProfile while SteamVR runs.
+              # AMD's VR workload profile ramps clocks up faster and keeps
+              # them up between frames, so a frame doesn't start on clocks
+              # the firmware dropped during the idle gap before it. The
+              # profile replaces the GPU's whole config, so it starts from
+              # the same settings. Index 4 is PP_SMC_POWER_PROFILE_VR, the
+              # VR row of pp_power_profile_mode; it needs the manual level.
+              profiles.VR.gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings // {
+                performance_level = "manual";
+                power_profile_mode_index = 4;
               };
             };
           };

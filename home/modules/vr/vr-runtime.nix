@@ -20,6 +20,8 @@ let
       OPENCOMPOSITE_ROOT="''${VR_RUNTIME_OPENCOMPOSITE_ROOT:-${pkgs.opencomposite}/lib/opencomposite}"
 
       OPENXR_FILE="$HOME/.config/openxr/1/active_runtime.json"
+      # The 32-bit runtime, which the OpenXR loader reads for i686 apps.
+      OPENXR_I686_FILE="$HOME/.config/openxr/1/active_runtime.i686.json"
       OPENVR_FILE="$HOME/.config/openvr/openvrpaths.vrpath"
 
       # Skipped during home-manager activation, which re-applies the current
@@ -111,6 +113,9 @@ PY
         wivrn)
           mkdir -p "$(dirname "$OPENXR_FILE")"
           install_openxr "$WIVRN_JSON"
+          # WiVRn has no 32-bit runtime. A SteamVR link left here would
+          # still send 32-bit apps to SteamVR.
+          rm -f "$OPENXR_I686_FILE"
           # wivrn-server rewrites openvrpaths.vrpath at every startup from its
           # built-in OVR_COMPAT_SEARCH_PATH, so OpenComposite is written here
           # only as a sane resting state — wivrn owns the file while running.
@@ -146,6 +151,15 @@ PY
 }
 EOF
             mv -f "$OPENXR_FILE.new" "$OPENXR_FILE"
+          fi
+          # SteamVR 2.19 also checks the 32-bit runtime: unless
+          # active_runtime.i686.json links to <runtime>/steamxr_linux32.json,
+          # vrmonitor reports "not set" for 32-bit and shows the "SteamVR
+          # isn't set as the default OpenXR runtime" prompt, with an empty
+          # reason, on every launch. Its "Set as default" writes both links.
+          if [ -f "$STEAMVR_ROOT/steamxr_linux32.json" ]; then
+            ln -sfn "$(realpath "$STEAMVR_ROOT/steamxr_linux32.json")" "$OPENXR_I686_FILE.new"
+            mv -fT "$OPENXR_I686_FILE.new" "$OPENXR_I686_FILE"
           fi
           write_openvrpaths "$STEAMVR_ROOT" "$OPENCOMPOSITE_ROOT"
           echo "vr-runtime: now steamvr"
@@ -204,7 +218,7 @@ in
     };
   };
 
-  config = lib.mkIf pkgs.stdenv.isLinux {
+  config = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     home.packages = [ vr-runtime ];
   };
 }

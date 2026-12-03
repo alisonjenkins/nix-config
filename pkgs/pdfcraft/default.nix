@@ -14,6 +14,7 @@
   libxrandr,
   libxi,
   libxcb,
+  aws-lc,
 }:
 
 let
@@ -51,7 +52,7 @@ rustPlatform.buildRustPackage rec {
     makeWrapper
   ];
 
-  buildInputs = runtimeLibs;
+  buildInputs = runtimeLibs ++ [ aws-lc ];
 
   postFixup = ''
     wrapProgram $out/bin/pdfcraft \

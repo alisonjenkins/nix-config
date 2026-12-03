@@ -3,48 +3,6 @@
 , ...
 }:
 let
-  # Shared openldap override applied across every channel (top-level
-  # nixpkgs + master/unstable/stable). Multiple openldap derivations
-  # land in the closure (different versions across channels), so the
-  # override has to ride along with each channel's `import nixpkgs`
-  # — overriding only top-level `pkgs.openldap` leaves `pkgs.master`'s
-  # own openldap (2.6.13) un-patched and the build still fails the
-  # same flaky `test018-syncreplication-persist` mdb test.
-  openldapOverlay = _final: prev:
-    let
-      # Patch applied to every openldap derivation. Consumers
-      # (apr-util, libreoffice, kldap, lutris, gnupg, nfs-utils,
-      # cyrus_sasl, ...) often call `openldap.override { withCyrus
-      # = true; }` which re-runs the package function and bypasses
-      # a plain `overrideAttrs`. We re-apply the patch on .override
-      # so EVERY descendant derivation inherits it too.
-      patch = drv: drv.overrideAttrs (oldAttrs: {
-        doCheck = false;
-        preCheck = (oldAttrs.preCheck or "") + ''
-          rm -f tests/scripts/test017-syncreplication-refresh
-          rm -f tests/scripts/test018-syncreplication-persist
-          rm -f tests/scripts/test019-syncreplication-cascade
-          rm -f tests/scripts/test020-proxycache
-          rm -f tests/scripts/test058-syncrepl-asymmetric
-          rm -f tests/scripts/test059-slave-config
-          rm -f tests/scripts/test061-syncreplication-initiation
-          rm -f tests/scripts/test065-syncreplication-distributed
-          rm -f tests/scripts/test067-2master
-          rm -f tests/scripts/test074-multiprovider
-        '';
-      });
-      origOverride = prev.openldap.override;
-      patched = patch prev.openldap;
-    in {
-      openldap = patched // {
-        # Wrap .override so consumer-driven overrides still get the
-        # test deletions baked back in. Important: must wrap the
-        # RESULT of origOverride too, so chained .override.override
-        # paths keep the patch.
-        override = args: patch (origOverride args);
-      };
-    };
-
   # Narrow source scoped to patches/ only: `self + "/path"` points into the
   # single store path Nix copies for the WHOLE flake tree, so any commit
   # anywhere in the repo changes that path's hash and invalidates every
@@ -177,13 +135,6 @@ in
       then prev.zsh.overrideAttrs (_: { doCheck = false; })
       else prev.zsh;
 
-    # openldap flaky syncreplication tests: consumers like lutris call
-    # `openldap.override { withCyrus = true; }` which re-runs the package
-    # function and produces an uncached variant that runs the test suite.
-    # The wrapped .override ensures the patch sticks across consumer
-    # overrides.
-    inherit (openldapOverlay null prev) openldap;
-
     # fastmcp's pytest suite takes 2+ hours and is uncached upstream
     # (cache.nixos.org has no narinfo for it), so disabling doCheck
     # costs no cache hits and unblocks anything depending on fastmcp
@@ -274,6 +225,13 @@ in
       env = (old.env or { }) // { NX_DAEMON = "false"; };
     });
 
+    # awscli (v1) is only a test input here, and on nixpkgs 26.11 it fails its
+    # own runtime-deps check (pins botocore 1.42.31, nixpkgs has 1.43.x).
+    git-remote-codecommit = prev.git-remote-codecommit.overridePythonAttrs (old: {
+      nativeCheckInputs = final.lib.remove final.awscli (old.nativeCheckInputs or [ ]);
+      doCheck = false;
+    });
+
     # obs-do 0.1.13 only exposes toggle-stream, so a which-key "start
     # streaming" binding has no way to avoid toggling the wrong direction
     # if a stream is already live. Pull in start-stream/stop-stream, plus
@@ -324,7 +282,6 @@ in
     stable = import inputs.nixpkgs_stable {
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
-      overlays = [ openldapOverlay ];
     };
   };
 
@@ -333,7 +290,6 @@ in
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
       overlays = [
-        openldapOverlay
         (mfinal: mprev: {
           # `programs.gamescope.capSysNice` puts CAP_SYS_NICE in gamescope's
           # *ambient* set so the game it wraps inherits RT scheduling. Every
@@ -503,7 +459,6 @@ in
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
       overlays = [
-        openldapOverlay
         (mfinal: mprev: {
           # fastmcp pytest takes 2+ hours, uncached upstream — skip checks
           pythonPackagesExtensions = mprev.pythonPackagesExtensions ++ [
@@ -629,6 +584,23 @@ in
   # tagged release had it; unstable's release (20260916) has since passed it.
   linux-firmware = final: _prev: {
     inherit (final.unstable) linux-firmware;
+  };
+
+  # The virtualisation stack, all from one nixpkgs set so libvirtd, the QEMU
+  # it probes and the virt-manager client never skew. libvirt 10.9.0 driving
+  # a newer QEMU segfaulted in virQEMUCapsProbeQMPCPUDefinitions. Change
+  # `from` to move every piece together. NixVirt's nixpkgs follows
+  # (flake.nix) must name the same input; modules/libvirtd asserts it.
+  virt-stack = final: _prev: let
+    from = final;
+  in {
+    virtStack = {
+      inherit (from) libvirt swtpm virtiofsd virt-manager;
+      qemu = from.qemu_kvm;
+      # Secure boot and TPM, prebuilt on cache.nixos.org. Guests boot QEMU's
+      # own edk2 copies (/run/libvirt/nix-ovmf), not this package.
+      OVMF = from.OVMFFull;
+    };
   };
 
   tmux-sessionizer = final: _prev: {

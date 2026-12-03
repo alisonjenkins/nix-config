@@ -71,6 +71,7 @@
     vfio-isolate = import ../modules/vfio-isolate;
 
     # Server modules
+    cloud-hypervisor-vms = import ../modules/cloud-hypervisor-vms;
     k8s-master = import ../modules/k8s-master;
     storage-server = import ../modules/storage-server;
     disk-evacuation = import ../modules/disk-evacuation;

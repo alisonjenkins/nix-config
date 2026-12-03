@@ -45,6 +45,14 @@ in {
           (builtins.filter (lib.hasPrefix "/media/disks/")
             (builtins.attrNames config.fileSystems));
 
+        # Read-only map of front drive slots to disks (vault: hss1 Drive Bay
+        # Map). The shebang is dropped because writeShellApplication adds its own.
+        driveBaysScript = pkgs.writeShellApplication {
+          name = "drive-bays";
+          runtimeInputs = [ pkgs.coreutils pkgs.findutils pkgs.util-linux pkgs.attr ];
+          text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./drive-bays.sh);
+        };
+
         # Self-healing watchdog for ghost dentries / stale mergerfs views (see
         # the media-storage-watchdog systemd unit below for the incident this
         # guards against). shellcheck-clean via writeShellApplication; every
@@ -439,9 +447,7 @@ in {
 
         # An HBA discovery-error storm (mpt3sas, ~20 lines/s) grew the journal to
         # 3 GB and kept I/O busy; cap it so a repeat cannot fill the root volume.
-        services.journald.extraConfig = ''
-          SystemMaxUse=1G
-        '';
+        services.journald.settings.Journal.SystemMaxUse = "1G";
 
         # smartd starts before passthrough disks are available; retry until they appear
         systemd.services.smartd.serviceConfig = {
@@ -718,6 +724,7 @@ in {
           pathsToLink = [ "/share/zsh" ];
 
           systemPackages = with pkgs; [
+            driveBaysScript
             parted
             xfsprogs
           ];
@@ -847,7 +854,12 @@ in {
             # over-drive the 16 spindles. Check /proc/net/rpc/nfsd 'th' line.
             nproc = 32;
 
-            exports = ''
+            exports =
+              let
+                inherit (outputs.lib.homeStorage) poolFsid;
+                aliDesktopIp = outputs.lib.homeLan.hosts.ali-desktop.ip;
+              in
+              ''
               # Downloads share - optimized for qBittorrent on download-server
               # no_root_squash: Allow root access from client
               # no_subtree_check: Better performance, safe for dedicated exports
@@ -879,7 +891,14 @@ in {
               # 10.10.10.1 = download-server-1's jumbo IP, 10.10.10.3 =
               # home-k8s-master-1's jumbo IP (Jellyfin mounts the media/ subdir
               # over this off the LAN br0), plus download's LAN FQDN as a fallback.
-              /media/storage  10.10.10.1(rw,sync,no_subtree_check,no_root_squash,fsid=e3fdacb1-c2cf-472d-b686-b53f12e8639f) 10.10.10.3(rw,sync,no_subtree_check,no_root_squash,fsid=e3fdacb1-c2cf-472d-b686-b53f12e8639f) download-server-1.lan(rw,sync,no_subtree_check,no_root_squash,fsid=e3fdacb1-c2cf-472d-b686-b53f12e8639f)
+              #
+              # ali-desktop gets the same pool root, by its fixed LAN address
+              # (homeLan, a UniFi DHCP reservation) rather than a name, so a
+              # DNS answer cannot widen it. root_squash (the default) unlike
+              # the service clients: root on the desktop maps to nobody, and
+              # Alison's own uid/gids give her exactly her hss1 access.
+              # sec=sys only: no Kerberos realm exists on the LAN yet.
+              /media/storage  10.10.10.1(rw,sync,no_subtree_check,no_root_squash,fsid=${poolFsid}) 10.10.10.3(rw,sync,no_subtree_check,no_root_squash,fsid=${poolFsid}) download-server-1.lan(rw,sync,no_subtree_check,no_root_squash,fsid=${poolFsid}) ${aliDesktopIp}(rw,sync,no_subtree_check,root_squash,sec=sys,fsid=${poolFsid})
             '';
           };
 
@@ -1138,16 +1157,16 @@ in {
             # Fixed GIDs to match download-server-1
             bazarr = { gid = 5007; };
             download-server = { gid = 5004; };
-            games = { gid = 5014; };
+            games = { gid = outputs.lib.homeStorage.aliGroups.games; };
             jellyfin = { gid = 5005; };
             media = { gid = 5000; };  # Shared group for all media services
-            movies = { gid = 5011; };
-            music = { gid = 5012; };
+            movies = { gid = outputs.lib.homeStorage.aliGroups.movies; };
+            music = { gid = outputs.lib.homeStorage.aliGroups.music; };
             privoxy = { gid = 5006; };
             qbittorrent = { gid = 5001; };
             radarr = { gid = 5002; };
             sonarr = { gid = 5003; };
-            tv = { gid = 5013; };
+            tv = { gid = outputs.lib.homeStorage.aliGroups.tv; };
             deluge = { gid = 5010; };
             monitoring = { gid = 5015; };
           };

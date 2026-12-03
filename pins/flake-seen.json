@@ -32,6 +32,26 @@
         {
           "rev": "66f2fda472e77d5ed383d06d4165039e312babc7",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "0a4a3ad8d67627a4c34f4966c3b48e153e607fbf",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "794287cb0e8e6b7c5997c2231989abfff4207cac",
+          "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "61a2f28e2b26616d2f65c0ef1a1f6c7043cc0822",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "cd7ae950a13b7239e5d0b8c04921390b2a713a41",
+          "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "f79d1bfad7ce11d39bc0e66c3a2fe94f788888e3",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -45,11 +65,15 @@
       ]
     },
     "darwin": {
-      "source": "github:lnl7/nix-darwin@nix-darwin-26.05",
+      "source": "github:lnl7/nix-darwin",
       "seen": [
         {
-          "rev": "d31953cf55f9027a56e9be938daf5db8c5655663",
-          "first_seen": "2026-11-23"
+          "rev": "594c680c429be020d7130cc2b17d43c4760d17c7",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "1722c669c27ac41528d73e4933f4bbede026f34b",
+          "first_seen": "2026-12-01"
         }
       ]
     },
@@ -59,6 +83,10 @@
         {
           "rev": "1cec0527bd09074bbee6d4461900ce5d58267217",
           "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "dcc5dde3edaccd5accc6d1e99f1cccd8718fffc3",
+          "first_seen": "2026-12-01"
         }
       ]
     },
@@ -68,6 +96,10 @@
         {
           "rev": "44761d4f745b95e037458a0e57133c5700c8e320",
           "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "b4b178f363e2e301a6137d734414b1c0182690aa",
+          "first_seen": "2026-11-30"
         }
       ]
     },
@@ -101,6 +133,18 @@
         {
           "rev": "609e13405ef28bce28bde1715bed15f6585e8ef5",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "fed19e07073ae5abc0ca2a9f8e23581c7e9b0884",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "749fc5aba1d77d304ef39288b12a3d9a426babfc",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "4c6448693c6aa45850e98cb42a7e47e08b8bfd84",
+          "first_seen": "2026-12-02"
         }
       ]
     },
@@ -110,6 +154,10 @@
         {
           "rev": "ea2630b7470978622c7689a1ff75d2b389175399",
           "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "63bf28d1422cb81de4e64a29cb4c7b92ca5d97fc",
+          "first_seen": "2026-12-02"
         }
       ]
     },
@@ -132,11 +180,23 @@
       ]
     },
     "home-manager": {
-      "source": "github:nix-community/home-manager@release-26.05",
+      "source": "github:nix-community/home-manager",
       "seen": [
         {
-          "rev": "6480d7d8533b88c78cc6dcda395ab89cd546e450",
-          "first_seen": "2026-11-23"
+          "rev": "5f5abf5eb8de62d954232f3797b5bf4505656b91",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "84b10ba48b25ae0e8a87867684e5f025f550db58",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "f50c9da029f0f2329fafc4425ee50d6c91d3165a",
+          "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -263,6 +323,14 @@
         {
           "rev": "905f3e6f1e78165e79457c0bbe7ec4b885a5fce1",
           "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "c0407c1190fdae51c48d00ee363f04966700007d",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "dc814325a5da6712f1eaa5f99cfa5f9ce4aa3cb5",
+          "first_seen": "2026-11-30"
         }
       ]
     },
@@ -289,6 +357,10 @@
         {
           "rev": "b170a074d766c8d0b670c7df763af5b93d0ede09",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "3c5a7d36339857966124a0d72af3e00a7580875f",
+          "first_seen": "2026-12-01"
         }
       ]
     },
@@ -310,27 +382,31 @@
         {
           "rev": "ec39df522f291a1da3bee80d3ff67d99c57a17b0",
           "first_seen": "2026-11-27"
+        },
+        {
+          "rev": "ea392e95934155edf72f1caece1d6ba4d05cbcbb",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "274a526859231d19c0de183ffb3b97857461b6c8",
+          "first_seen": "2026-12-01"
         }
       ]
     },
     "nixpkgs": {
-      "source": "github:nixos/nixpkgs@nixos-26.05",
+      "source": "github:nixos/nixpkgs@nixos-26.11",
       "seen": [
         {
-          "rev": "94c3211b0ee8ba969a3f12eb4aff8ba0f72971dd",
-          "first_seen": "2026-11-23"
-        },
-        {
-          "rev": "0dc498bfe49baeb18b0f9891e800b53bb2603193",
-          "first_seen": "2026-11-24"
-        },
-        {
-          "rev": "5b31ff946309736077f0c4ee23bb85d0a0a1c181",
-          "first_seen": "2026-11-28"
-        },
-        {
-          "rev": "2ced669bc364aaadc953d5891c0d3edb6f521a00",
+          "rev": "113c61690ba6e41a3ad5d24e97c0e34f87667543",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "3fa8acbc070dd90e4fca0ddf94ed5d7a891c889b",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
+          "first_seen": "2026-12-02"
         }
       ]
     },
@@ -364,36 +440,43 @@
         {
           "rev": "aa01c060f9911cad6dbd3bbd84d7490528089df5",
           "first_seen": "2026-11-29"
-        }
-      ]
-    },
-    "nixpkgs_old": {
-      "source": "github:nixos/nixpkgs@nixos-24.11",
-      "seen": [
+        },
         {
-          "rev": "50ab793786d9de88ee30ec4e4c24fb4236fc2674",
-          "first_seen": "2026-11-23"
+          "rev": "f08165cc7ec25ad452e67b109de747a606e9bfca",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "c8c425ac8c9a1b7fe78e6bedd4dff2dc167a841a",
+          "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "8c68dc6e2bd93a9057b77823ddbd660a0b81dece",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "18714cc6e00b76360f8b2e57cfb0640fb2e9a3d9",
+          "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "6f5d02825e4fec676cb4aa9ad952b4e93b93c7f1",
+          "first_seen": "2026-12-03"
         }
       ]
     },
     "nixpkgs_stable": {
-      "source": "github:nixos/nixpkgs@nixos-26.05",
+      "source": "github:nixos/nixpkgs@nixos-26.11",
       "seen": [
         {
-          "rev": "94c3211b0ee8ba969a3f12eb4aff8ba0f72971dd",
-          "first_seen": "2026-11-23"
-        },
-        {
-          "rev": "0dc498bfe49baeb18b0f9891e800b53bb2603193",
-          "first_seen": "2026-11-24"
-        },
-        {
-          "rev": "5b31ff946309736077f0c4ee23bb85d0a0a1c181",
-          "first_seen": "2026-11-28"
-        },
-        {
-          "rev": "2ced669bc364aaadc953d5891c0d3edb6f521a00",
+          "rev": "113c61690ba6e41a3ad5d24e97c0e34f87667543",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "3fa8acbc070dd90e4fca0ddf94ed5d7a891c889b",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
+          "first_seen": "2026-12-02"
         }
       ]
     },
@@ -420,6 +503,14 @@
         {
           "rev": "78cc855faf4382e44b781c23bf9f456b924ef0e2",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+          "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+          "first_seen": "2026-12-02"
         }
       ]
     },
@@ -462,6 +553,22 @@
         {
           "rev": "4ac6ff8189fb8db4d23157a411176153412194c7",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "893de52608b2e913592b4189e0aac52ef7a8fc14",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "9821cc37407a6e74579c0dd99533aa8d6d11740e",
+          "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "08c4d509483e66b83da15a3db511307bb5b8ffad",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "576f711710992a11e85f601cdc32ccc5897bd472",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -495,6 +602,26 @@
         {
           "rev": "3f532e8ca594d4d3decc7c5eaa4603b844b4c67f",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "a053cef66935adb4a4aa892eae5cd44d730363e0",
+          "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "478e6d0a89c1daf1be9f17186bf7cfd2f243de30",
+          "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "a22e46e5641a863b1ed6b41ba96e77d6bf6dae35",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "1cecb1ab288913afa039148bc1519786d798e090",
+          "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "eab79f647ef64e68c683abd580a7fdae0c0e56cb",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -508,6 +635,23 @@
         {
           "rev": "d856b3d238ec7a0a7c7b29d634bc0adfb36afd97",
           "first_seen": "2026-11-24"
+        }
+      ]
+    },
+    "photon": {
+      "source": "github:alisonjenkins/photon",
+      "seen": [
+        {
+          "rev": "ed3aaae12c6e6977ffe4ef6b6ebd22e9eb508375",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "ec3e81f3dbcacf4f9f82b353486c894695f88715",
+          "first_seen": "2026-12-02"
+        },
+        {
+          "rev": "2ebbc414f56aa213d87f3de766abca8bd16dca72",
+          "first_seen": "2026-12-03"
         }
       ]
     },
@@ -570,10 +714,10 @@
       ]
     },
     "stylix": {
-      "source": "github:danth/stylix@release-26.05",
+      "source": "github:danth/stylix",
       "seen": [
         {
-          "rev": "dfb8f93ee16d817811363b26c64d9e59bec03c5b",
+          "rev": "3482216365d1a373c31b5d500a8671ff78f66a10",
           "first_seen": "2026-11-29"
         }
       ]
@@ -617,6 +761,18 @@
         {
           "rev": "ed08e41d9a627fa6cf1152533ce68bc396a9b984",
           "first_seen": "2026-11-29"
+        },
+        {
+          "rev": "54a98d626fb68287179643074839db22c169bae7",
+          "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "837e3a1bc8229981aa912bfaf1b90c797687150d",
+          "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "97727b732476f0eb8a4b92a40f95beea8089ccfc",
+          "first_seen": "2026-12-02"
         }
       ]
     }

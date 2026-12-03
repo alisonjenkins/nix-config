@@ -105,11 +105,21 @@ An update auto-merges only when all of these pass:
 4. **Scan.** No new CVE that is high or critical, or known or likely to be
    exploited, introduced, by vulnix (closures) and Trivy (images).
    nix-config: the `cve-scan` job in `pr-check.yaml` runs
-   `scripts/cve-scan.sh` on every PR that changes more than `.github/` and
-   the top-level Markdown files (a module or host change can swap package
-   versions as surely as a lock bump). It evaluates every NixOS host on the PR's base and head (nothing is built),
+   `scripts/cve-scan.sh` on every change that reaches main and alters more
+   than `.github/` and the top-level Markdown files (a module or host change
+   can swap package versions as surely as a lock bump). Where it runs is
+   decided by `scripts/cve-scan-needed.sh`: a human PR lands through the
+   merge train, whose `queue/train` PR is scanned on the merged result, so
+   the PR's own branch is only scanned when it changes `flake.lock`,
+   `overlays/`, `pins/` or the scanner. A bot's PR (nightly update,
+   Renovate, CVE fix PRs) merges without the train and is always scanned.
+   A PR merged by hand outside the train is not scanned before it lands; the
+   daily scan of main catches what it brought. It evaluates every NixOS host on the PR's base and head (nothing is built),
    leaves out each host whose derivation is the same on both sides, and runs
-   vulnix from the base's nixpkgs over the rest. A (package, CVE) pair that
+   vulnix from the base's nixpkgs over the rest. vulnix starts from the NVD
+   database the daily scan of main last saved to the Actions cache (only a
+   run on main can write it, so a PR cannot plant one for another PR) and
+   refreshes it from NVD before scanning. A (package, CVE) pair that
    a host has on the head and did not have on the base fails when any of
    these hold (judged per host, so a CVE another host already had still
    counts as new on a host it reaches for the first time):

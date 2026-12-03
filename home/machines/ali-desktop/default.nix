@@ -54,6 +54,8 @@
   };
 
   modules.vr.enableOpenSourceVR = true;
+  # The quality and fast profiles take nearly all 16 GiB of VRAM.
+  modules.vr.session.stopLocalLlm = true;
   modules.vr.steamvrSettings = {
     driver_vrlink = {
       # SteamVR's own default is false for both -- re-enabled here because
@@ -71,8 +73,12 @@
       # Lets SteamVR run with no HMD attached -- this host runs it that way
       # often (Steam Frame streaming, WiVRn as the alternate OpenXR runtime).
       allowDisplayLockedMode = true;
-      # Compositor async reprojection off; affects frame timing, not cosmetic.
-      disableAsync = true;
+      # Async reprojection on (SteamVR's default). It was off from when it
+      # didn't work on Linux; vrcompositor-launcher has had cap_sys_nice
+      # (steamvr-setcap) for the high-priority queue it needs since, and
+      # SteamVR's Linux async support has been reworked. Set back to true
+      # if frame timing or stability gets worse.
+      disableAsync = false;
       mirrorViewDisplayMode = 0;
       showMirrorView = true;
       showAdvancedSettings = true;
@@ -171,6 +177,11 @@
     repo = "alisonjenkins/photon";
     worktree = "${config.home.homeDirectory}/git/merge-trains/photon";
     sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
+    # Every 3 min instead of the 15 min default, so a PR labelled queue:ready
+    # waits minutes, not a quarter hour. Runs cannot overlap: the service is a
+    # oneshot, so a timer tick while a train is still waiting on CI starts
+    # nothing, and the script's run lock covers a manual start.
+    frequency = "*:0/3";
   };
 
   modules.helldivers2Mods = {
@@ -206,6 +217,9 @@
 
   home.packages = [
     pkgs.nbt-studio
+    # VR games' launch options: `steamvr-ready %command%`, so SteamVR is up
+    # before the game's OpenXR loader looks for it.
+    pkgs.steamvr-ready
     # Provides uhk-switch-keymap, used by the pre_launch/post_exit hooks
     # below. The gamescope shim below is symlinked separately by name
     # rather than exposed via this package, so this doesn't duplicate it.
@@ -242,15 +256,9 @@
 
     # device_id is the raw node published by the obsbot-raw-camera service;
     # OBS's PipeWire camera source cannot use the camera's MJPEG.
-    # "Webcam source BG" is the same camera with the Background Removal filter.
-    sceneCollections.Untitled.sources = let
-      webcam = {
-        id = "pipewire-camera-source";
-        settings.device_id = config.custom.obsbotRawCamera.nodeName;
-      };
-    in {
-      "Webcam source" = webcam;
-      "Webcam source BG" = webcam;
+    sceneCollections.Untitled.sources."Webcam source" = {
+      id = "pipewire-camera-source";
+      settings.device_id = config.custom.obsbotRawCamera.nodeName;
     };
 
     # The default "Desktop Audio" slot records the whole default sink; capture
@@ -328,6 +336,17 @@
         replacement = "\${1}{width}\${2}{height}";
       }];
     };
+
+    # Road Rash (1995 DirectDraw, DW-Proton) needs gamescope even while
+    # streaming. Launched directly on the streamed output it asks for an
+    # exclusive fullscreen mode at the whole X screen's size (5120x1440),
+    # niri tiles it back to the output's size, and it draws only black
+    # (seen live from a Steam Frame, 2026-11-29: three streamed launches
+    # black, the same game through gamescope on DP-2 drawing its menu).
+    # gamescope fakes the mode change, and the shim still sizes it to the
+    # stream target. Steam then captures the desktop rather than the game
+    # window (steam-command-runner ADR 0007), which suits a 2D game.
+    games."2448570".stream_bypass_gamescope = false;
 
     # Forza Horizon 6: ForzaTech takes no resolution argument either, and
     # left at its saved 1024x768 it drew a small corner of the streamed

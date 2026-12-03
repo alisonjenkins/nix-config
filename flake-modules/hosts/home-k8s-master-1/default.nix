@@ -220,19 +220,24 @@ in {
           "d /nix/var/nix/gcroots/gha 1777 root root -"
         ];
 
-        # Nix build scratch on its own disk (vdb, an LV on the hypervisor's
-        # 2 TB NVMe; docs/home-k8s-master-1-build-disk.md). CI builds run in
-        # this host's nix-daemon, so their sandbox trees used to land in
-        # /nix/var/nix/builds on / and push kubelet into DiskPressure
-        # (~50 GB in 10 min on 2026-11-29, evicting runners and CNPG DBs).
-        # A burst can now fill only this volume.
+        # Nix build scratch on its own disk (vdb, LV nix-builds on the
+        # hypervisor's 2 TB NVMe; see
+        # docs/home-k8s-master-1-build-disk.md). CI builds run in this
+        # host's nix-daemon, so their
+        # sandbox trees used to land in /nix/var/nix/builds on / and
+        # push kubelet into DiskPressure: free space dropped by up to
+        # ~70 GB per burst and evicted Pharos and the CNPG databases 9
+        # times between 2026-11-29 and 2026-12-03. A burst can now
+        # fill only this disk.
         #
+        # autoFormat: makes the ext4 on first boot if the LV has none.
         # nofail + short timeout: a missing disk must not block boot or
         # deploys. Nix then falls back to the directory on /, and
         # nix-builds-mount-check fails loudly so `systemctl --failed` shows it.
         fileSystems."/var/lib/nix-builds" = {
           device = "/dev/disk/by-id/virtio-nix-builds";
           fsType = "ext4";
+          autoFormat = true;
           options = [ "noatime" "discard" "nofail" "x-systemd.device-timeout=30s" ];
         };
 
@@ -247,7 +252,7 @@ in {
           script = ''
             if ! ${pkgs.util-linux}/bin/mountpoint -q /var/lib/nix-builds; then
               echo "/var/lib/nix-builds is not mounted: nix builds are using the root disk again." >&2
-              echo "Check the vdb disk (virtio-nix-builds) and the host LV k8s_master_1_data/nix-builds." >&2
+              echo "Check vdb (virtio-nix-builds) and the host LV k8s_master_1_data/nix-builds." >&2
               exit 1
             fi
           '';
