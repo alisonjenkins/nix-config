@@ -1,4 +1,4 @@
-# 0072. Try a PR on the host before it merges
+# 0073. Try a PR on the host before it merges
 
 - Status: Accepted
 - Date: 2026-11-30

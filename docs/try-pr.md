@@ -3,7 +3,7 @@
 `just try-pr <number>` builds a nix-config pull request for the machine you
 run it on and activates it, without waiting for the merge train. Use it when
 a machine is broken and the fix is sitting in a PR, or to prove a change on
-real hardware before queueing it. Decision: [ADR 0072](adr/0072-try-a-pr-on-the-host-before-it-merges.md).
+real hardware before queueing it. Decision: [ADR 0073](adr/0073-try-a-pr-on-the-host-before-it-merges.md).
 
 ```bash
 just try-pr 1208              # build, merge onto main, activate until reboot
