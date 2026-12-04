@@ -34,6 +34,12 @@ history.
 |---|---|---|
 | [0001](nix/adr/0001-detect-input-system-and-gate-tack.md) | A nix family skill whose inputs workflow detects flake.lock or tack before acting | Accepted |
 
+## programming
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](programming/adr/0001-derive-the-dev-shell-from-the-package.md) | Derive the dev shell from the package, not a second input list | Accepted |
+
 ## testing
 
 | # | Decision | Status |

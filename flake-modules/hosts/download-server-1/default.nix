@@ -17,6 +17,15 @@ let
   # home-kvm-hypervisor-1, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.home-kvm-hypervisor-1; [ ip plannedIp ]));
+  # The same admin devices over Tailscale, by their tailnet addresses (IPv4
+  # and IPv6, lib/tailnet.nix). On ali-desktop the bare name
+  # download-server-1 resolves (MagicDNS) to this host's tailnet address, so
+  # without these the web UIs time out by name. Allowed on tailscale0 only:
+  # there a source address is bound to the peer's WireGuard key.
+  qbittorrentAllowedTailnetIPs = self.lib.tailnet.addressesOf [
+    "ali-desktop"
+    "ali-framework-laptop"
+  ];
   # LAN IPs of the home-cluster-1 k8s nodes. Pod traffic leaving the cluster
   # is masqueraded to the IP of the node the pod runs on, so in-cluster
   # clients (Prometheus, the Jellyseerr WAF) arrive from one of these.
@@ -52,7 +61,9 @@ let
   # 127.0.0.1 was whitelisted. Shared by serverConfig and the config-merger
   # enforcer below so they can't drift.
   qbtAuthWhitelist = lib.concatStringsSep ", "
-    ([ "127.0.0.1/32" "::1/128" ] ++ map (ip: "${ip}/32") qbittorrentAllowedIPs);
+    ([ "127.0.0.1/32" "::1/128" ]
+      ++ map (ip: "${ip}/${if lib.hasInfix ":" ip then "128" else "32"}")
+        (qbittorrentAllowedIPs ++ qbittorrentAllowedTailnetIPs));
 
   # Cap the .NET ThreadPool so a blocked download-client / indexer poll can't
   # trigger runaway worker injection. On 2026-06-20 Sonarr's ThreadPool ran
@@ -2304,7 +2315,13 @@ EOF
               { port = 9708; sources = monitoringSources; }  # exportarr sonarr
               { port = 9709; sources = monitoringSources; }  # exportarr bazarr
               { port = 9710; sources = monitoringSources; }  # exportarr prowlarr
-            ];
+            ]
+            # The web UIs above, from the admin devices over Tailscale.
+            ++ map (port: {
+              inherit port;
+              sources = qbittorrentAllowedTailnetIPs;
+              interfaces = [ "tailscale0" ];
+            }) [ 443 6767 8080 8112 5055 7878 8989 9696 ];
 
             vpnIncomingPorts = {
               tcp = [ "10000-65535" ];

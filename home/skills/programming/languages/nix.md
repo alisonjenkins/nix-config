@@ -55,6 +55,18 @@ convention. Common patterns:
   declares. A name resolved inside a `buildFHSEnv` `targetPkgs`/`multiPkgs`
   callback comes from that callback's `pkgs`, so an override argument never
   arrives. Check the package's `package.nix` before promising an override.
+- **Derive the dev shell from the package; never keep a second input list.**
+  When the flake already builds the project, a `mkShell` that repeats its
+  `buildInputs`/`nativeBuildInputs` is the DRY rule broken: the two drift and
+  the shell stops matching the build. A package already works as a shell
+  (`mkShell` is a thin wrapper over `mkDerivation`), and `nix develop` with no
+  `devShells.<system>.default` falls back to `packages.<system>.default`.
+  Add dev-only tools on a derived copy, kept out of `packages`:
+  `devShells.default = pkg.overrideAttrs (old: { nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.rust-analyzer ]; });`
+  or, where `mkShell`'s own attributes are wanted,
+  `pkgs.mkShell { inputsFrom = [ pkg ]; packages = [ pkgs.rust-analyzer ]; }`.
+  A plain `mkShell` with its own list is right only when no package exists
+  (a tools-only shell) (decision programming/0001).
 - Avoid IFD. Prefer `source`-linked store paths over `builtins.readFile` into
   a text option when the thing is a whole directory.
 - Overlays here take only `{ inputs }` and branch on

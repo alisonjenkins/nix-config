@@ -47,6 +47,6 @@ it waited for 19:45 although the train was idle from 19:38.
 
 ## Evidence
 
-- `home/skills/git/scripts/tests/merge-train.bats` 49 to 53. A hand mutation
+- `home/skills/git/scripts/tests/merge-train.bats` 54 to 58. A hand mutation
   run over the new guards (re-read, pass limit, landed counter, ancestor
   skip, option check) killed every mutant.
