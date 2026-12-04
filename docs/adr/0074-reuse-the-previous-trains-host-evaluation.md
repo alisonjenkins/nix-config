@@ -1,4 +1,4 @@
-# 0073. Reuse the previous train's host evaluation as the next train's base
+# 0074. Reuse the previous train's host evaluation as the next train's base
 
 - Status: Accepted
 - Date: 2026-11-30
