@@ -241,7 +241,10 @@ in {
         systemd.services.nix-builds-mount-check = {
           description = "Check nix build-dir is on its own disk";
           wantedBy = [ "multi-user.target" ];
-          after = [ "local-fs.target" ];
+          # Order after the mount too: on a live switch local-fs.target is
+          # already active, so it alone does not wait for a new mount.
+          wants = [ "var-lib-nix\\x2dbuilds.mount" ];
+          after = [ "local-fs.target" "var-lib-nix\\x2dbuilds.mount" ];
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
