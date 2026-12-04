@@ -119,6 +119,11 @@ case "\$cmd:\$sub" in
     ;;
 
   pr:view)
+    if [[ " \$* " == *" --json comments "* ]]; then
+      json="\$(jq -Rs '{comments: (split("\u0000") | map(select(. != "") | {body: .}))}' "\$MT_FIX/comments-\$3" 2>/dev/null || echo '{"comments": []}')"
+      apply_jq "\$json" "\$jq_expr"
+      exit 0
+    fi
     target="\${3:-}"
     if [[ "\$target" == "--json" || -z "\$target" ]]; then
       tnum="\$(cat "\$MT_FIX/train-pr" 2>/dev/null || echo 100)"
@@ -165,6 +170,11 @@ case "\$cmd:\$sub" in
     ;;
 
   pr:comment)
+    if [[ -f "\$MT_FIX/comment-403" && "\${5:-}" == "<!-- merge-train-skip"* ]]; then
+      echo "HTTP 403: Resource not accessible (https://api.github.com/graphql)" >&2
+      exit 1
+    fi
+    printf '%s\0' "\${5:-}" >>"\$MT_FIX/comments-\$3"
     # Mimics GitHub's "delete head branch on merge" setting.
     if [[ -f "\$MT_FIX/auto-delete-branches" && "\${5:-}" == "Merged in train"* ]]; then
       gone="\$(jq -r --argjson n "\$3" '.[] | select(.number == \$n) | .headRefName' "\$MT_FIX/prs.json")"
@@ -1174,6 +1184,97 @@ enable_sandbox_signing() {
   ! grep -q -- '--add-label queue:failed' "$MT_FIX/calls.log"
 }
 
+skip_notices() {
+  grep -c "^gh pr comment $1 --body <!-- merge-train-skip" "$MT_FIX/calls.log" || true
+}
+
+sign_new_commits() {
+  git -C "$MT_REPO" config commit.gpgsign true
+  git -C "$MT_REPO" config gpg.format ssh
+  ssh-keygen -t ed25519 -N "" -f "$BATS_TEST_TMPDIR/key" -q
+  git -C "$MT_REPO" config user.signingkey "$BATS_TEST_TMPDIR/key"
+  git -C "$MT_REPO" config gpg.ssh.program ssh-keygen
+}
+
+@test "49. an unsigned PR is told why it is skipped, once per head" {
+  make_pr 1 feat-unsigned f1.txt
+  sign_new_commits
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [ "$(skip_notices 1)" -eq 1 ]
+  grep -q "unsigned" "$MT_FIX/comments-1"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [ "$(skip_notices 1)" -eq 1 ]
+
+  git -C "$MT_REPO" config commit.gpgsign false
+  git -C "$MT_REPO" checkout -q feat-unsigned
+  git -C "$MT_REPO" commit -q --allow-empty -m "still unsigned"
+  git -C "$MT_REPO" push -q origin feat-unsigned
+  new_oid="$(git -C "$MT_REPO" rev-parse HEAD)"
+  git -C "$MT_REPO" checkout -q main
+  git -C "$MT_REPO" config commit.gpgsign true
+  tmp="$(jq --arg oid "$new_oid" 'map(if .number == 1 then .headRefOid = $oid | .commits += [{sha: $oid, author: .user}] else . end)' "$MT_FIX/prs.json")"
+  printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [ "$(skip_notices 1)" -eq 2 ]
+}
+
+@test "50. a PR with a fixup! commit is told why it is skipped" {
+  make_pr 1 feat-fixup f1.txt
+  git -C "$MT_REPO" checkout -q feat-fixup
+  git -C "$MT_REPO" commit -q --allow-empty --fixup=HEAD
+  git -C "$MT_REPO" push -q origin feat-fixup
+  fixup_oid="$(git -C "$MT_REPO" rev-parse HEAD)"
+  git -C "$MT_REPO" checkout -q main
+  tmp="$(jq --arg oid "$fixup_oid" 'map(if .number == 1 then .headRefOid = $oid | .commits += [{sha: $oid, author: .user}] else . end)' "$MT_FIX/prs.json")"
+  printf '%s\n' "$tmp" >"$MT_FIX/prs.json"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [ "$(skip_notices 1)" -eq 1 ]
+  grep -q "fixup" "$MT_FIX/comments-1"
+}
+
+@test "51. a PR with failing checks is told why; one with pending checks is not" {
+  echo "bad-own.txt" >"$MT_FIX/bad-files"
+  make_pr 1 feat-bad bad-own.txt
+  make_pr 2 feat-pending p.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  echo "$sha2 pending" >"$MT_FIX/forced-results"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [ "$(skip_notices 1)" -eq 1 ]
+  grep -q "failing" "$MT_FIX/comments-1"
+  [ "$(skip_notices 2)" -eq 0 ]
+}
+
+@test "52. --dry-run does not comment on a skipped PR" {
+  make_pr 1 feat-unsigned f1.txt
+  sign_new_commits
+
+  run bash "$script" --dry-run
+  [ "$status" -eq 0 ]
+  [ "$(skip_notices 1)" -eq 0 ]
+}
+
+@test "53. a skip notice that cannot be posted does not stop the train" {
+  make_pr 1 feat-unsigned f1.txt
+  sign_new_commits
+  make_pr 2 feat-signed f2.txt
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  touch "$MT_FIX/comment-403"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
+}
+
 # make_late_pr <make_pr args...>: like make_pr, but the PR only becomes
 # ready once the first train's CI is running.
 make_late_pr() {
@@ -1183,7 +1284,7 @@ make_late_pr() {
   mv "$MT_FIX/prs.json.new" "$MT_FIX/prs.json"
 }
 
-@test "49. a PR that becomes ready during a train's CI boards the next train in the same run" {
+@test "54. a PR that becomes ready during a train's CI boards the next train in the same run" {
   make_pr 1 feat-1 f1.txt
   make_late_pr 2 feat-2 f2.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
@@ -1203,7 +1304,7 @@ make_late_pr() {
   [ "$(grep -c '^gh pr comment 1 --body Merged in train' "$MT_FIX/calls.log")" -eq 1 ]
 }
 
-@test "50. QUEUE_MAX_PASSES=1 leaves a late PR for the next run" {
+@test "55. QUEUE_MAX_PASSES=1 leaves a late PR for the next run" {
   export QUEUE_MAX_PASSES=1
   make_pr 1 feat-1 f1.txt
   make_late_pr 2 feat-2 f2.txt
@@ -1219,7 +1320,7 @@ make_late_pr() {
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
 }
 
-@test "51. a run whose only pass lands nothing does not read the queue again" {
+@test "56. a run whose only pass lands nothing does not read the queue again" {
   # PR 1 edits base.txt, and so does main after it branched: a conflict.
   make_pr 1 feat-1 base.txt "pr side"
   echo "main side" >"$MT_REPO/base.txt"
@@ -1233,7 +1334,7 @@ make_late_pr() {
   [ "$(grep -c '^gh pr list --base main --state open --label queue:ready' "$MT_FIX/calls.log")" -eq 1 ]
 }
 
-@test "53. a ready PR whose head is already on main is skipped, not landed again" {
+@test "58. a ready PR whose head is already on main is skipped, not landed again" {
   # Landed earlier (by an earlier pass, or by hand) but GitHub has not yet
   # closed it or dropped its label, and its branch is still there.
   make_pr 1 feat-1 f1.txt
@@ -1247,7 +1348,7 @@ make_late_pr() {
   run ! grep -q '^gh pr comment 1' "$MT_FIX/calls.log"
 }
 
-@test "52. an invalid QUEUE_MAX_PASSES stops the run before any PR is read" {
+@test "57. an invalid QUEUE_MAX_PASSES stops the run before any PR is read" {
   export QUEUE_MAX_PASSES=0
   make_pr 1 feat-1 f1.txt
 
