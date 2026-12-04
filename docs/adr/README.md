@@ -146,6 +146,7 @@ works, how to enable it, and the benchmark results.
 | [0038](0038-shorten-the-skill-listing-at-install-and-cap-injected-tokens.md) | Shorten the skill listing at install, and cap injected tokens | Proposed; built, off by default |
 | [0039](0039-do-not-add-more-retrieval-machinery-to-the-memory-hook.md) | Do not add more retrieval machinery to the memory hook | Accepted; research closed |
 | [0055](0055-hide-user-typed-and-unused-skills-from-the-listing.md) | Hide user-typed and unused skills from the model's listing | Accepted |
+| [0072](0072-treat-a-failed-device-call-as-a-dropped-connection.md) | Treat a failed device call as a dropped connection, not an offline device | Accepted |
 
 ## Skills
 

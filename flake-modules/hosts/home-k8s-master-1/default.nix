@@ -220,6 +220,51 @@ in {
           "d /nix/var/nix/gcroots/gha 1777 root root -"
         ];
 
+        # Nix build scratch on its own disk (vdb, a sparse qcow2 on the
+        # hypervisor). CI builds run in this host's nix-daemon, so their
+        # sandbox trees used to land in /nix/var/nix/builds on / and push
+        # kubelet into DiskPressure: free space dropped by up to ~70 GB per
+        # burst and evicted Pharos and the CNPG databases 9 times between
+        # 2026-11-29 and 2026-12-03. A burst can now fill only this disk.
+        #
+        # autoFormat: the image starts empty, so the first boot makes the ext4.
+        # nofail + short timeout: a missing disk must not block boot or
+        # deploys. Nix then falls back to the directory on /, and
+        # nix-builds-mount-check fails loudly so `systemctl --failed` shows it.
+        fileSystems."/var/lib/nix-builds" = {
+          device = "/dev/disk/by-id/virtio-nix-builds";
+          fsType = "ext4";
+          autoFormat = true;
+          options = [ "noatime" "discard" "nofail" "x-systemd.device-timeout=30s" ];
+        };
+
+        systemd.services.nix-builds-mount-check = {
+          description = "Check nix build-dir is on its own disk";
+          wantedBy = [ "multi-user.target" ];
+          # Order after the mount too: on a live switch local-fs.target is
+          # already active, so it alone does not wait for a new mount.
+          wants = [ "var-lib-nix\\x2dbuilds.mount" ];
+          after = [ "local-fs.target" "var-lib-nix\\x2dbuilds.mount" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = ''
+            if ! ${pkgs.util-linux}/bin/mountpoint -q /var/lib/nix-builds; then
+              echo "/var/lib/nix-builds is not mounted: nix builds are using the root disk again." >&2
+              echo "Check vdb (virtio-nix-builds) and home-k8s-master-1-nix-builds-image.service on the hypervisor." >&2
+              exit 1
+            fi
+          '';
+        };
+
+        # Start the daemon after the mount (when the disk is there), and create
+        # build-dir on whichever filesystem ends up at the path. tmpfiles is
+        # not enough: with nofail the mount can land after tmpfiles has run
+        # and hide the directory it made.
+        systemd.services.nix-daemon.after = [ "var-lib-nix\\x2dbuilds.mount" ];
+        systemd.services.nix-daemon.preStart = "mkdir -p -m 0755 /var/lib/nix-builds/build";
+
         # Hosts the home-nix-builder-amd64 GHA runner scale-set; pods
         # hostPath-mount /nix/store + /nix/var and build via the host
         # daemon, so every desktop closure lands here. Outputs are pushed
@@ -247,6 +292,9 @@ in {
             # values so there is one number to reason about.
             max-jobs = 6;
             cores = 8;
+
+            # Sandbox build trees go to the dedicated disk mounted above.
+            build-dir = "/var/lib/nix-builds/build";
           };
         };
 
