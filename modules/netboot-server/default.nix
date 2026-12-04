@@ -28,6 +28,8 @@ let
   start = pkgs.writeShellApplication {
     name = "garage-netboot-server";
     runtimeInputs = [ pkgs.pixiecore pkgs.coreutils ];
+    # The cmdline is single-quoted on purpose: iPXE expands ${mac} itself.
+    excludeShellChecks = [ "SC2016" ];
     text = ''
       token="$(tr -d '[:space:]' < "$CREDENTIALS_DIRECTORY/k3s-token")"
       exec pixiecore boot \
