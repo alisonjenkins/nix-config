@@ -54,6 +54,8 @@ the script from the current home-manager generation.
 - Never start a second train for a repo that already has one (for example
   the ali-desktop timer for nix-config while the CronJob runs): both
   force-push `queue/train`.
-- To see why a PR is not landing, read the train's latest log (table
-  above). It names every skipped PR and the reason (`checks state is
-  'pending'`, `contains unsigned commits`, branch moved, conflict).
+- To see why a PR is not landing, read its comments first: the train
+  comments once per head commit when it skips a PR for failing checks,
+  fixup commits or unsigned commits. Other reasons are in the train's
+  latest log (table above) alone (`checks state is 'pending'`, branch
+  moved, not authorised).

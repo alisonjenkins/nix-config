@@ -187,6 +187,31 @@ declare -A pr_title=()
 declare -A pr_branch=()
 declare -A pr_head=()
 
+# Tell a PR why the train passes over it, once per head commit and reason.
+# Only for reasons that last until someone acts on the PR; without this the
+# reason is in the runner's log alone and the PR waits unseen.
+notify_skip() {
+  local number="$1" head="$2" reason="$3" message="$4"
+  local marker="<!-- merge-train-skip $reason $head -->"
+  if $dry_run; then
+    return 0
+  fi
+  local seen
+  if ! seen="$(gh pr view "$number" --json comments --jq '.comments[].body')"; then
+    log "PR #$number: could not read its comments; skip notice not posted"
+    return 0
+  fi
+  if grep -qF -- "$marker" <<<"$seen"; then
+    return 0
+  fi
+  local body
+  printf -v body '%s\nThe merge train is skipping this PR at %s: %s\n\nIt stays queued and boards once that is fixed.' \
+    "$marker" "${head:0:9}" "$message"
+  if ! gh pr comment "$number" --body "$body" >/dev/null; then
+    log "PR #$number: could not post the skip notice"
+  fi
+}
+
 eligible() {
   local number="$1"
   local branch="${pr_branch[$number]}"
@@ -211,17 +236,25 @@ eligible() {
   state="$(checks_state "$head")"
   if [[ "$state" != "ok" ]]; then
     log "PR #$number: checks state is '$state' on $head; skipping"
+    if [[ "$state" == "failing" ]]; then
+      notify_skip "$number" "$head" checks-failing \
+        "its checks are failing. Fix them, or rerun them if the failure was a flake."
+    fi
     return 1
   fi
 
   if ! "$script_dir/check-no-fixups.sh" "$remote/$base..$head" >/dev/null 2>&1; then
     log "PR #$number: contains fixup/squash/amend commits; skipping"
+    notify_skip "$number" "$head" fixups \
+      "it contains fixup!, squash! or amend! commits. Fold them in with \`git rebase -i --autosquash $remote/$base\` and force-push."
     return 1
   fi
 
   if [[ "$require_signed" == "true" ]]; then
     if ! "$script_dir/verify-signed.sh" "$remote/$base..$head" >/dev/null 2>&1; then
       log "PR #$number: contains unsigned commits; skipping"
+      notify_skip "$number" "$head" unsigned \
+        "it contains unsigned commits. Sign them with \`git rebase --exec 'git commit --amend --no-edit -S' $remote/$base\` and force-push."
       return 1
     fi
   fi

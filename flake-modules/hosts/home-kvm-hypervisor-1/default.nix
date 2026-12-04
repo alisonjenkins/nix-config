@@ -260,6 +260,31 @@ in {
 
         systemd = {
 
+          # Sparse qcow2 for home-k8s-master-1's nix build scratch (vdb in its
+          # domain XML). CI builds run in master-1's host nix-daemon, so their
+          # sandbox trees used to land on its only disk and push kubelet into
+          # DiskPressure, evicting Pharos and the databases (9 times from
+          # 2026-11-29 to 2026-12-03). The file lives on this host's root,
+          # which has room to spare, and only grows as builds use it;
+          # discard=unmap in the domain hands freed blocks back.
+          # Created once, before NixVirt starts the domain; never resized or
+          # replaced here. Interim until the NVMe LV of PR #1155 exists.
+          services.home-k8s-master-1-nix-builds-image = {
+            description = "Create home-k8s-master-1 nix build scratch image";
+            wantedBy = [ "multi-user.target" ];
+            before = [ "nixvirt.service" ];
+            requiredBy = [ "nixvirt.service" ];
+            unitConfig.ConditionPathExists = "!/var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2";
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+            };
+            script = ''
+              ${pkgs.qemu-utils}/bin/qemu-img create -f qcow2 \
+                /var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2 150G
+            '';
+          };
+
           network = {
             enable = true;
 
