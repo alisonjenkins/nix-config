@@ -19,11 +19,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1796349093,
-        "narHash": "sha256-uEFTkDJHmgGMP+r4BQM42phXM/V7oQ2USM1y/q/EWlw=",
+        "lastModified": 1796355549,
+        "narHash": "sha256-U4EzI1mqudO0y5kbWmG2vAEEvfxVQymRLqkIEWQ7Ffo=",
         "owner": "alisonjenkins",
         "repo": "neovim-nix-flake",
-        "rev": "e7c40a9841e70c1251d6189ef9e4223c39492d38",
+        "rev": "17e4c83d7e3034a1415afa108e74d87fa92639b6",
         "type": "github"
       },
       "original": {
