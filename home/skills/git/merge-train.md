@@ -11,8 +11,10 @@ The train picks open PRs labelled `queue:ready`, merges up to eight onto
 `queue/train`, tests them once through a train PR and fast-forwards the
 default branch to the tested commit. After a train lands, the same run reads
 the queue again while it has passes left (`QUEUE_MAX_PASSES`, default 5), so a
-PR labelled while CI ran boards the next train without waiting for the next
-run. A PR that becomes ready during the last pass waits for the next run.
+PR labelled while CI ran is picked up by the next pass without waiting for the
+next run. A pass first finishes the trains it already chose (more than eight
+ready PRs make more than one), so the late PR rides the train after those. A
+PR that becomes ready during the last pass waits for the next run.
 
 ## Which repos, and where the train runs
 
