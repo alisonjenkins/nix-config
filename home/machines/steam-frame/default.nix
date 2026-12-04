@@ -11,6 +11,13 @@
 # README.md next to this file.
 { config, lib, pkgs, inputs, ... }:
 let
+  # steam-frame-nix's patches to Steam's VR keyboard (extra keys, swipe,
+  # suggestions, F-keys). Off while the "Steam Frame full keyboard" app is in
+  # use, since both change the same keyboard. Turning them off stops the
+  # helper services and unpatches Steam's UI on the next switch; set to true
+  # to bring them back.
+  vrKeyboardTweaks = false;
+
   # Photon (alisonjenkins/photon), built from source on the headset. Nix-built
   # GUI apps get no GPU drivers here (targets.genericLinux.gpu is off), and the
   # host's Mesa can't be loaded into a Nix glibc process, so the wrapper points
@@ -181,16 +188,19 @@ in
     session.services.start = [ "ssh-agent.service" ];
 
     keyboard = {
+      # XKB layout for physical keyboards in the Steam session; separate from
+      # the VR keyboard patches below, so it stays on.
       layout = "gb";
       vr = {
         # Esc/Ctrl/Alt, arrows and real chords on the VR keyboard: needed
         # for nvim and tmux over SSH without a physical keyboard.
         extraKeys = {
-          enable = true;
+          enable = vrKeyboardTweaks;
           escInTopRow = true;
         };
-        enable = true;
-        functionKeys.enable = true;
+        # Swipe typing, suggestions and Backspace drag.
+        enable = vrKeyboardTweaks;
+        functionKeys.enable = vrKeyboardTweaks;
       };
     };
 
