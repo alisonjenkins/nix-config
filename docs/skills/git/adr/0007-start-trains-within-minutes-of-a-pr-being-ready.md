@@ -16,8 +16,10 @@ it waited for 19:45 although the train was idle from 19:38.
 ## Decision
 
 - **Read the queue again after landing.** When a pass lands a train,
-  `merge-train.sh` picks candidates again and runs another pass, so a PR
-  that became ready during CI boards the next train at once. A pass that
+  `merge-train.sh` picks candidates again and runs another pass while
+  passes remain, so a PR that became ready during CI boards a train in the
+  same run, after any trains the current pass already chose. A PR that
+  becomes ready during the last pass waits for the next run. A pass that
   lands nothing ends the run. `QUEUE_MAX_PASSES` (default 5) bounds one
   run; 1 restores the old single pass.
 - **Run every 2 minutes.** The ali-desktop timers' default becomes every 2
@@ -43,7 +45,8 @@ it waited for 19:45 although the train was idle from 19:38.
 
 - About 720 runs a day instead of 96. Each idle run is a fetch and a few
   API reads, far inside the token's 5,000 requests an hour.
-- A run can last up to five trains; the 4-hour job deadline still applies.
+- A run can last up to five passes (each one or more trains); the 4-hour
+  job deadline still applies.
 
 ## Evidence
 
