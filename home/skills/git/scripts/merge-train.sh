@@ -57,6 +57,11 @@ die() {
   exit 1
 }
 
+# set -e ends the run at the first failed command and says nothing. Name
+# the command and its line, so the log shows where a run died.
+set -E
+trap 'rc=$?; log "error: exit $rc at line $LINENO: $BASH_COMMAND" >&2' ERR
+
 # GitHub answers 502/503/504 now and then. Under set -e one of those kills a
 # train that may have waited hours on CI, so retry gh calls that fail with a
 # server-side error. Any other failure (4xx, bad args) still stops the run.

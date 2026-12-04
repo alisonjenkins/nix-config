@@ -1275,6 +1275,24 @@ sign_new_commits() {
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
 }
 
+@test "54. a run that dies on a failed command logs the command and its line" {
+  make_pr 1 feat-1 f1.txt
+  touch "$MT_FIX/gh-404"
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" =~ merge-train:\ error:\ exit\ 1\ at\ line\ [0-9]+:\ .*gh\ pr\ list ]]
+}
+
+@test "55. a skipped PR and a clean exit log no error line" {
+  echo "bad-own.txt" >"$MT_FIX/bad-files"
+  make_pr 1 feat-bad bad-own.txt
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"error: exit"* ]]
+}
+
 # make_late_pr <make_pr args...>: like make_pr, but the PR only becomes
 # ready once the first train's CI is running.
 make_late_pr() {
@@ -1284,7 +1302,7 @@ make_late_pr() {
   mv "$MT_FIX/prs.json.new" "$MT_FIX/prs.json"
 }
 
-@test "54. a PR that becomes ready during a train's CI boards the next train in the same run" {
+@test "56. a PR that becomes ready during a train's CI boards the next train in the same run" {
   make_pr 1 feat-1 f1.txt
   make_late_pr 2 feat-2 f2.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
@@ -1304,7 +1322,7 @@ make_late_pr() {
   [ "$(grep -c '^gh pr comment 1 --body Merged in train' "$MT_FIX/calls.log")" -eq 1 ]
 }
 
-@test "55. QUEUE_MAX_PASSES=1 leaves a late PR for the next run" {
+@test "57. QUEUE_MAX_PASSES=1 leaves a late PR for the next run" {
   export QUEUE_MAX_PASSES=1
   make_pr 1 feat-1 f1.txt
   make_late_pr 2 feat-2 f2.txt
@@ -1320,7 +1338,7 @@ make_late_pr() {
   git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
 }
 
-@test "56. a run whose only pass lands nothing does not read the queue again" {
+@test "58. a run whose only pass lands nothing does not read the queue again" {
   # PR 1 edits base.txt, and so does main after it branched: a conflict.
   make_pr 1 feat-1 base.txt "pr side"
   echo "main side" >"$MT_REPO/base.txt"
@@ -1334,7 +1352,7 @@ make_late_pr() {
   [ "$(grep -c '^gh pr list --base main --state open --label queue:ready' "$MT_FIX/calls.log")" -eq 1 ]
 }
 
-@test "58. a ready PR whose head is already on main is skipped, not landed again" {
+@test "60. a ready PR whose head is already on main is skipped, not landed again" {
   # Landed earlier (by an earlier pass, or by hand) but GitHub has not yet
   # closed it or dropped its label, and its branch is still there.
   make_pr 1 feat-1 f1.txt
@@ -1348,7 +1366,7 @@ make_late_pr() {
   run ! grep -q '^gh pr comment 1' "$MT_FIX/calls.log"
 }
 
-@test "57. an invalid QUEUE_MAX_PASSES stops the run before any PR is read" {
+@test "59. an invalid QUEUE_MAX_PASSES stops the run before any PR is read" {
   export QUEUE_MAX_PASSES=0
   make_pr 1 feat-1 f1.txt
 
