@@ -367,27 +367,39 @@ in {
           dockerCompat = false;
           dockerSocket = false;
         };
-        # Feed the loopbacks from the bridge's 720p YUY2 node, not the camera:
-        # the camera node has one fixed format the bridges already claim, so
-        # reading it would either fail to link or cost another MJPEG decode.
         modules.virtual-cameras = {
           enable = true;
-          target = config.home-manager.users.${username}.custom.obsbotRawCamera.nodeName720p;
-        };
-        # Zoom reads V4L2 directly and the bridges hold the camera, so it gets
-        # "Virtual Camera 2" instead. The bridges keep the camera on anyway,
-        # so running this feeder all the time costs no extra LED time.
-        systemd.user.services."virtual-camera@2" = {
-          overrideStrategy = "asDropin";
-          wantedBy = [ "graphical-session.target" ];
-          wants = [ "obsbot-raw-camera-720p.service" ];
-          after = [ "obsbot-raw-camera-720p.service" ];
-          # When the camera re-enumerates on USB, the bridge restarts with a
-          # new PipeWire node. pipewiresrc stays on the dead node without
-          # exiting, so Zoom shows a frozen frame. Restart with the bridge.
-          partOf = [ "obsbot-raw-camera-720p.service" ];
-          # The bridge may come up after the feeder, so keep retrying it.
-          startLimitIntervalSec = 0;
+          source = "device";
+          count = 7;
+          cameraCard = "OBSBOT Tiny 2 Lite: OBSBOT Tiny";
+          # Slot 1 is written by OBS, so camera-fanout skips it. Slots 5, 6 and
+          # 7 are the only ones PipeWire sees; the rest default to hidden.
+          # Slot 7 is the camera's own MJPEG for Photon, which decodes it.
+          slots = {
+            "1" = {
+              fed = false;
+              label = "OBS Virtual Camera";
+            };
+            "2".label = "Webcam - Zoom";
+            "3".label = "Webcam - Spare";
+            "4".label = "Webcam - opentrack";
+            "5" = {
+              width = 1920;
+              height = 1080;
+              framerate = 60;
+              pipewire = true;
+              label = "Webcam 1080p60 - OBS";
+            };
+            "6" = {
+              pipewire = true;
+              label = "Webcam - Browser";
+            };
+            "7" = {
+              format = "mjpeg";
+              pipewire = true;
+              label = "Webcam MJPEG - Photon";
+            };
+          };
         };
         modules.opentrack = {
           enable = true;
@@ -722,11 +734,10 @@ in {
               controls.power_line_frequency = 1;
             }
           ];
-          # The hub also drops on its own (no suspend), leaving the bridges
-          # linked to a dead node and the picture blank.
+          # The hub also drops on its own (no suspend), leaving the daemon
+          # holding a dead device and the picture blank.
           restartUserUnits = [
-            "obsbot-raw-camera.service"
-            "obsbot-raw-camera-720p.service"
+            "camera-fanout.service"
           ];
         };
 
@@ -799,6 +810,12 @@ in {
               user = "root";
               group = "root";
               mode = "0710";
+            }
+            {
+              directory = "/var/lib/clamav";
+              user = "clamav";
+              group = "clamav";
+              mode = "0755";
             }
           ];
 
@@ -1309,6 +1326,20 @@ in {
             disable-publishing = false;
             disable-user-service-publishing = false;
             publish-addresses = true;
+          };
+
+          # On-demand file checking only: run `clamdscan <path>` by hand.
+          # clamd keeps the signatures in RAM (~1.5G) so each scan starts
+          # instantly instead of reloading the DB like `clamscan` does.
+          # No clamonacc (on-access) and no scheduled scanner. The signature
+          # DB in /var/lib/clamav is in environment.persistence so freshclam doesn't
+          # redownload it on every boot of the tmpfs root.
+          clamav = {
+            daemon.enable = true;
+            updater.enable = true;
+            fangfrisch.enable = true;
+            clamonacc.enable = false;
+            scanner.enable = false;
           };
 
           btrfs = {

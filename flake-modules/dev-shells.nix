@@ -28,5 +28,24 @@
           (lazy "uplosi" "uplosi")
         ];
       };
+
+    # Profiling shell for pkgs/camera-fanout (perf needs kernel.perf_event_paranoid<=1, kptr_restrict=0).
+    devShells.camera-fanout = pkgs.mkShellNoCC {
+      packages = (with inputs.nixpkgs.legacyPackages.${system}; [
+        cargo
+        cargo-flamegraph
+        clippy
+        inferno
+        libjpeg_turbo
+        pkg-config
+        rust-analyzer
+        rustc
+        rustfmt
+        v4l-utils
+      ]) ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+        pkgs.bcc
+        pkgs.perf
+      ];
+    };
   };
 }

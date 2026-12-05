@@ -23,6 +23,7 @@ Documentation, runbooks, architecture decision records, specifications, and benc
 - [home-k8s-server-1](./home-k8s-server-1.md): Bare-metal fitlet2 k3s agent: hardware, LUKS unlock paths and the TPM plus Secure Boot runbook
 - [Homelab LUKS unlock](./homelab-luks-unlock.md): Unlock the hypervisor and its encrypted VMs over initrd SSH, in boot order
 - [Hardware video on ali-mba-linux](./ali-mba-linux-hardware-video.md): VA-API hardware video decode configuration on Asahi Linux
+- [Try a PR on this machine](./try-pr.md): Build and activate an open PR on the machine you run it on, before it merges
 - [Pull and build this system](./nix-pull-build.md): Shared workflow and skill to pull latest changes and rebuild system configurations
 
 ## Streaming and gaming

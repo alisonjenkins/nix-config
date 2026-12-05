@@ -33,3 +33,11 @@ Lives in the **`helldivers2-modding`** skill (`.claude/skills/helldivers2-moddin
 ## Cloud kit
 
 `packages.<linux>.cloud-kit` (`pkgs/cloud-kit`, `flake-modules/cloud-kit.nix`) carries the personal skills, the curated anthropics/skills subset, the user-level CLAUDE.md mandates, the agents and the skills' tools into Claude cloud sessions. CI pushes it to cache.nixcache.org and records its store path as the `cloud-kit` release asset; the cloud environment's setup script reads that path, substitutes it and runs its bootstrap. Setup, limits and how to change what it ships: `docs/cloud-kit.md`.
+
+## Camera fan-out
+
+`camera-fanout` (`pkgs/camera-fanout`, `modules/virtual-cameras`) is one Rust daemon that owns the OBSBOT Tiny 2 Lite webcam on ali-desktop. Only one process can open the camera, so the daemon is the single owner. It decodes each MJPG frame once on the CPU with libjpeg-turbo, scales it, packs YUYV and writes every v4l2loopback slot. The user unit `camera-fanout.service` exists when `modules.virtual-cameras.source = "device"`.
+
+Slots with `pipewire = true` get a fixed PipeWire node name, `virtual-camera-<slot>` (option `nodeNamePrefix`). Other slots stay hidden from PipeWire. Slot 1 is OBS's output, and OBS reads slot 5.
+
+The daemon replaced the gst `pipewiresink` bridges, which stalled. It reopens the camera with backoff after an unplug. It also uses systemd notify and a watchdog. Design, options weighed and measurements: `specs/010-camera-fanout/`, ADR 0072 (`docs/adr/0072-one-decoder-owns-the-webcam.md`).

@@ -35,7 +35,7 @@ in
       default = 1;
       description = ''
         Which modules.virtual-cameras loopback slot (1..count) opentrack
-        reads from. Select the matching "Virtual Camera N" as opentrack's
+        reads from. Select that slot's camera name as opentrack's
         camera, or just run opentrack-launch, which starts that feeder
         first and stops it on exit.
       '';
