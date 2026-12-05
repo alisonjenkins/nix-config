@@ -370,10 +370,11 @@ in {
         modules.virtual-cameras = {
           enable = true;
           source = "device";
-          count = 6;
+          count = 7;
           cameraCard = "OBSBOT Tiny 2 Lite: OBSBOT Tiny";
-          # Slot 1 is written by OBS, so camera-fanout skips it. Slots 5 and 6
-          # are the only ones PipeWire sees; the rest default to hidden.
+          # Slot 1 is written by OBS, so camera-fanout skips it. Slots 5, 6 and
+          # 7 are the only ones PipeWire sees; the rest default to hidden.
+          # Slot 7 is the camera's own MJPEG for Photon, which decodes it.
           slots = {
             "1" = {
               fed = false;
@@ -392,6 +393,11 @@ in {
             "6" = {
               pipewire = true;
               label = "Webcam - Browser";
+            };
+            "7" = {
+              format = "mjpeg";
+              pipewire = true;
+              label = "Webcam MJPEG - Photon";
             };
           };
         };
