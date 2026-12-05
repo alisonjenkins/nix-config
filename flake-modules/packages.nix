@@ -29,6 +29,8 @@ in
       rea = (pkgsFor system).rea;
       sift = (pkgsFor system).sift;
       update-policy = (pkgsFor system).update-policy;
+      # The Rust merge train. Built with doCheck, so a build runs its unit tests.
+      merge-train = (pkgsFor system).merge-train;
       memory-recall = (pkgsFor system).memory-recall;
       token-tools = (pkgsFor system).token-tools;
       rootly-cli = (pkgsFor system).rootly-cli;

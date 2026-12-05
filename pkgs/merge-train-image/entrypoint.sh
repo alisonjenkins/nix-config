@@ -11,7 +11,7 @@
 #   3. clones the repo into $TRAIN_CHECKOUT on first use, otherwise fetches
 #      and throws away anything a killed run left behind (the checkout is used
 #      by nothing else);
-#   4. execs merge-train.sh with QUEUE_REQUIRE_SIGNED=true.
+#   4. execs the merge train (binary, else merge-train.sh) with QUEUE_REQUIRE_SIGNED=true.
 #
 # Environment:
 #   GH_TOKEN                 fine-grained token for the one repo (required)
@@ -22,7 +22,9 @@
 #   TRAIN_GIT_EMAIL          commit author email (required)
 #   TRAIN_GIT_URL            clone URL (default https://github.com/$TRAIN_REPO.git;
 #                            tests point it at a local bare repo)
-#   MERGE_TRAIN_SCRIPT       merge-train.sh to exec (set by the image)
+#   MERGE_TRAIN_BIN          Rust merge-train binary to exec (set by the image;
+#                            wins over MERGE_TRAIN_SCRIPT)
+#   MERGE_TRAIN_SCRIPT       merge-train.sh to exec when no binary is set
 #   QUEUE_*                  passed through to merge-train.sh
 set -euo pipefail
 
@@ -36,11 +38,14 @@ die() {
 }
 
 missing=()
-for var in GH_TOKEN TRAIN_REPO TRAIN_CHECKOUT TRAIN_SIGNING_KEY TRAIN_GIT_NAME TRAIN_GIT_EMAIL MERGE_TRAIN_SCRIPT HOME; do
+for var in GH_TOKEN TRAIN_REPO TRAIN_CHECKOUT TRAIN_SIGNING_KEY TRAIN_GIT_NAME TRAIN_GIT_EMAIL HOME; do
   if [[ -z "${!var:-}" ]]; then
     missing+=("$var")
   fi
 done
+if [[ -z "${MERGE_TRAIN_BIN:-}" && -z "${MERGE_TRAIN_SCRIPT:-}" ]]; then
+  missing+=("MERGE_TRAIN_BIN or MERGE_TRAIN_SCRIPT")
+fi
 if ((${#missing[@]} > 0)); then
   die "missing environment: ${missing[*]} (see the CronJob in home-cluster clusters/home-cluster-1/flux-system/merge-train)"
 fi
@@ -59,7 +64,11 @@ fi
 if [[ ! -r "$TRAIN_SIGNING_KEY" ]]; then
   die "signing key not readable at $TRAIN_SIGNING_KEY (is the merge-train-github Secret mounted?)"
 fi
-if [[ ! -x "$MERGE_TRAIN_SCRIPT" ]]; then
+if [[ -n "${MERGE_TRAIN_BIN:-}" ]]; then
+  if [[ ! -x "$MERGE_TRAIN_BIN" ]]; then
+    die "merge-train binary missing or not executable: $MERGE_TRAIN_BIN"
+  fi
+elif [[ ! -x "$MERGE_TRAIN_SCRIPT" ]]; then
   die "merge-train script missing or not executable: $MERGE_TRAIN_SCRIPT"
 fi
 if [[ ! -d "$HOME" || ! -w "$HOME" ]]; then
@@ -126,4 +135,7 @@ export QUEUE_REQUIRE_SIGNED=true
 export GH_REPO="$TRAIN_REPO"
 
 log "starting merge train for $TRAIN_REPO"
+if [[ -n "${MERGE_TRAIN_BIN:-}" ]]; then
+  exec "$MERGE_TRAIN_BIN" "$@"
+fi
 exec bash "$MERGE_TRAIN_SCRIPT" "$@"
