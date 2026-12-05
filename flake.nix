@@ -125,9 +125,7 @@
         nixpkgs.follows = "nixpkgs";
         nixpkgs-master.follows = "nixpkgs_master";
         nixpkgs-stable.follows = "nixpkgs_stable";
-        # TODO(26.11): switch to nixos-26.11 once nixvim cuts it; main
-        # targets 26.11 until then.
-        nixvim.url = "github:nix-community/nixvim";
+        nixvim.url = "github:nix-community/nixvim/nixos-26.11";
         nixvim.inputs.nixpkgs.follows = "nixpkgs";
       };
     };
