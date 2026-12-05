@@ -3,4 +3,5 @@
 
 pub mod candidates;
 pub mod checks;
+pub mod eligibility;
 pub mod format;
