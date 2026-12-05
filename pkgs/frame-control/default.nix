@@ -64,9 +64,19 @@ appimageTools.wrapType2 {
   extraPreBwrapCmds = ''
     frame_control_ssh=()
     if [[ -L "$HOME/.ssh/config" && -r "$HOME/.ssh/config" ]]; then
-      frame_control_dir="''${XDG_RUNTIME_DIR:-/tmp}/frame-control"
-      ${coreutils}/bin/mkdir -p -m 700 "$frame_control_dir"
-      ${coreutils}/bin/install -m 600 "$HOME/.ssh/config" "$frame_control_dir/ssh_config"
+      # $XDG_RUNTIME_DIR is the user's own (0700); without it, a fresh
+      # private directory rather than a shared /tmp path.
+      if [[ -n "''${XDG_RUNTIME_DIR:-}" ]]; then
+        frame_control_dir="$XDG_RUNTIME_DIR/frame-control"
+        ${coreutils}/bin/mkdir -p -m 700 "$frame_control_dir"
+      else
+        frame_control_dir="$(${coreutils}/bin/mktemp -d)"
+      fi
+      # Written to a 0600 temp file and renamed into place, so a launch
+      # running at the same time never sees the bind source missing.
+      frame_control_tmp="$(${coreutils}/bin/mktemp "$frame_control_dir/ssh_config.XXXXXX")"
+      ${coreutils}/bin/cat "$HOME/.ssh/config" > "$frame_control_tmp"
+      ${coreutils}/bin/mv -f "$frame_control_tmp" "$frame_control_dir/ssh_config"
       frame_control_ssh=(--ro-bind "$frame_control_dir/ssh_config" "$(${coreutils}/bin/readlink -f "$HOME/.ssh/config")")
     fi
   '';
