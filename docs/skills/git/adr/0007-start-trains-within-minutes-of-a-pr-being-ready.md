@@ -17,8 +17,8 @@ it waited for 19:45 although the train was idle from 19:38.
 
 - **Read the queue again after landing.** When a pass lands a train,
   `merge-train.sh` picks candidates again and runs another pass while
-  passes remain, so a PR that became ready during CI boards a train in the
-  same run, after any trains the current pass already chose. A PR that
+  passes remain, so an eligible PR that became ready during CI boards a
+  train in the same run, after any trains the current pass already chose. A PR that
   becomes ready during the last pass waits for the next run. A pass that
   lands nothing ends the run. `QUEUE_MAX_PASSES` (default 5) bounds one
   run; 1 restores the old single pass.
