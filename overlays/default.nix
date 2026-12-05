@@ -705,6 +705,97 @@ in
     });
   };
 
+  # Freeplane 1.13.2 bundles Java libraries with open CVEs; this overlay fixes
+  # the installed plugins after the build. Each step fails the build when the
+  # jar it expects is gone, so the overlay cannot go stale silently.
+  #
+  # - The AI plugin's opennlp-tools 2.5.4 (CVE-2026-42027, -42440, -40682,
+  #   -82617) is deleted. Only langchain4j's DocumentBySentenceSplitter loads
+  #   opennlp classes and the plugin never uses it.
+  # - jackson-databind (CVE-2026-54512, -54513) is swapped for the fixed
+  #   release on the same minor line, with jackson-core, -annotations and
+  #   -dataformat-yaml moved alongside, since Jackson expects one version
+  #   across its modules: 2.18.3 -> 2.18.12 in the script plugin, 2.20.1 ->
+  #   2.21.9 in the AI plugin. Each plugin's OSGi Bundle-ClassPath names the
+  #   jar files, so the manifest is rewritten to match.
+  #
+  # The Gradle cache still fetches the old jars at build time, which is why
+  # pins/vulnix-whitelist.toml carries their poms and jars. Drop each step and
+  # its whitelist entries once freeplane ships a fixed version.
+  # postFixup, not postInstall: the package runs postInstall twice.
+  freeplane-hardened = _final: prev:
+    let
+      maven = path: artifact: version: hash:
+        prev.fetchurl {
+          url = "https://repo1.maven.org/maven2/com/fasterxml/jackson/${path}/${artifact}/${version}/${artifact}-${version}.jar";
+          inherit hash;
+        };
+      # Hashes checked against the .sha1 Maven Central publishes.
+      databind-2_18 = maven "core" "jackson-databind" "2.18.12" "sha256-ArYtZIGbwdutfxGVyAX5UKs9zu8aR50OnFXZm3oEwlU=";
+      core-2_18 = maven "core" "jackson-core" "2.18.12" "sha256-Nnr7S+PvqKFjYgC1+u+2fX0KG3MPZOxVqXEinLZzvCM=";
+      annotations-2_18 = maven "core" "jackson-annotations" "2.18.12" "sha256-FDuU3YyqPV60QXZy99AEcs7DNibLyw/TXwYW3g28yr8=";
+      yaml-2_18 = maven "dataformat" "jackson-dataformat-yaml" "2.18.12" "sha256-qayYrw4KPj8ulJGruLVaG0MUFTl85OXiFWInVaRQaHE=";
+      databind-2_21 = maven "core" "jackson-databind" "2.21.9" "sha256-q4DMH8pGNaC/wkBrCr4UfPJAf5T7up0tHgSCfJZyGQQ=";
+      core-2_21 = maven "core" "jackson-core" "2.21.9" "sha256-dVzn/gblSo1hzlL5HTkyTaF6hU/43ruwxVORKowwSgA=";
+      # From 2.20 on, jackson-annotations carries only the minor version.
+      annotations-2_21 = maven "core" "jackson-annotations" "2.21" "sha256-U8oIX0oVD3A/SeGqvZNb0DtD4eo9VdE1Q4KSryLO9Ws=";
+    in
+    {
+      freeplane = prev.freeplane.overrideAttrs (old: {
+        postFixup = (old.postFixup or "") + ''
+          plugins="$out/share/freeplane/plugins"
+
+          stale() {
+            echo "freeplane-hardened: $1; drop that step from this overlay and its vulnix-whitelist entries" >&2
+            exit 1
+          }
+
+          ai_lib="$plugins/org.freeplane.plugin.ai/lib"
+          [ -e "$ai_lib/opennlp-tools-2.5.4.jar" ] \
+            || stale "the AI plugin no longer ships opennlp-tools-2.5.4.jar"
+          rm -- "$ai_lib/opennlp-tools-2.5.4.jar"
+
+          # swap <plugin> <old jar name> <new jar>: replaces the jar and
+          # renames it in that plugin's Bundle-ClassPath.
+          swap() {
+            local dir="$plugins/$1" new_name
+            new_name="$(stripHash "$3")"
+            [ -e "$dir/lib/$2" ] || stale "$1 no longer ships $2"
+            rm -- "$dir/lib/$2"
+            install -m 0444 -- "$3" "$dir/lib/$new_name"
+            # Manifest lines are folded at 72 bytes with a leading space on
+            # each continuation: unfold, rename, refold, keeping CRLF.
+            LC_ALL=C awk -v old="lib/$2" -v new="lib/$new_name" '
+              { sub(/\r$/, "") }
+              /^ / && NR > 1 { line = line substr($0, 2); next }
+              NR > 1 { emit(line) }
+              { line = $0 }
+              END { emit(line) }
+              function emit(l,  i) {
+                i = index(l, old)
+                if (i) l = substr(l, 1, i - 1) new substr(l, i + length(old))
+                printf "%s\r\n", substr(l, 1, 72)
+                for (l = substr(l, 73); l != ""; l = substr(l, 72))
+                  printf " %s\r\n", substr(l, 1, 71)
+              }
+            ' "$dir/META-INF/MANIFEST.MF" > manifest.tmp
+            grep -qF "lib/$new_name" <(tr -d '\r\n ' < manifest.tmp) \
+              || stale "$1's Bundle-ClassPath does not list $2"
+            install -m 0444 -- manifest.tmp "$dir/META-INF/MANIFEST.MF"
+            rm -- manifest.tmp
+          }
+
+          swap org.freeplane.plugin.script jackson-databind-2.18.3.jar ${databind-2_18}
+          swap org.freeplane.plugin.script jackson-core-2.18.3.jar ${core-2_18}
+          swap org.freeplane.plugin.script jackson-annotations-2.18.3.jar ${annotations-2_18}
+          swap org.freeplane.plugin.script jackson-dataformat-yaml-2.18.3.jar ${yaml-2_18}
+          swap org.freeplane.plugin.ai jackson-databind-2.20.1.jar ${databind-2_21}
+          swap org.freeplane.plugin.ai jackson-core-2.20.1.jar ${core-2_21}
+          swap org.freeplane.plugin.ai jackson-annotations-2.20.jar ${annotations-2_21}
+        '';
+      });
+    };
+
   # nix-cachyos-kernel turns RUST off for the LTO kernels when the pahole in
   # scope is older than 1.33 (nixpkgs has 1.32; upstream 9d100180, before
   # that it turned DEBUG_INFO_BTF off instead, nix-cachyos-kernel#115). Keep
