@@ -3,10 +3,11 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use crate::pack::{pack_yuyv, PackError, Planes};
-use crate::v4l2::sys::V4L2_PIX_FMT_YUYV;
+use crate::v4l2::sys::{V4L2_PIX_FMT_MJPEG, V4L2_PIX_FMT_YUYV};
 use crate::v4l2::{Device, DeviceError};
 
 pub const FOURCC_YUYV: u32 = V4L2_PIX_FMT_YUYV;
+pub const FOURCC_MJPEG: u32 = V4L2_PIX_FMT_MJPEG;
 
 #[derive(Debug, Error)]
 pub enum FanoutError {
@@ -20,6 +21,14 @@ pub enum FanoutError {
     },
     #[error("{} granted no buffers", path.display())]
     NoBuffers { path: PathBuf },
+    #[error("{} has no room for a JPEG: sizeimage {size_image}, smallest buffer {buffer_len}", path.display())]
+    NoCapacity {
+        path: PathBuf,
+        size_image: u32,
+        buffer_len: usize,
+    },
+    #[error("{} is a {kind} slot and cannot take this payload", path.display())]
+    WrongKind { path: PathBuf, kind: &'static str },
     #[error("{} frame {width}x{height} overflows the YUYV byte count", path.display())]
     FrameTooLarge {
         path: PathBuf,
@@ -59,11 +68,29 @@ fn yuyv_sizes(width: u32, height: u32) -> Option<(usize, usize, u32)> {
 pub enum WriteOutcome {
     Written,
     Skipped,
+    /// The JPEG is larger than the slot's buffers; it was dropped, never truncated.
+    Oversize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Payload {
+    Yuyv,
+    Mjpeg { capacity: usize },
+}
+
+impl Payload {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Yuyv => "YUYV",
+            Self::Mjpeg { .. } => "MJPEG",
+        }
+    }
 }
 
 pub struct Slot<D: Device> {
     device: D,
     path: PathBuf,
+    payload: Payload,
     width: u32,
     height: u32,
     every: u32,
@@ -71,21 +98,66 @@ pub struct Slot<D: Device> {
     queued: u32,
     written: u64,
     skipped: u64,
+    oversize: u64,
 }
 
 impl<D: Device> Slot<D> {
+    /// A slot that receives packed YUYV frames.
     pub fn new(
-        mut device: D,
+        device: D,
         width: u32,
         height: u32,
         fps: u32,
         input_fps: u32,
         buffer_count: u32,
     ) -> Result<Self, FanoutError> {
-        let path = device.path().to_path_buf();
         if width.checked_rem(2) != Some(0) {
-            return Err(FanoutError::OddWidth { path, width });
+            return Err(FanoutError::OddWidth {
+                path: device.path().to_path_buf(),
+                width,
+            });
         }
+        Self::open(
+            device,
+            width,
+            height,
+            fps,
+            input_fps,
+            buffer_count,
+            FOURCC_YUYV,
+        )
+    }
+
+    /// A slot that receives the camera's JPEGs byte for byte, undecoded.
+    pub fn passthrough(
+        device: D,
+        width: u32,
+        height: u32,
+        fps: u32,
+        input_fps: u32,
+        buffer_count: u32,
+    ) -> Result<Self, FanoutError> {
+        Self::open(
+            device,
+            width,
+            height,
+            fps,
+            input_fps,
+            buffer_count,
+            FOURCC_MJPEG,
+        )
+    }
+
+    fn open(
+        mut device: D,
+        width: u32,
+        height: u32,
+        fps: u32,
+        input_fps: u32,
+        buffer_count: u32,
+        fourcc: u32,
+    ) -> Result<Self, FanoutError> {
+        let path = device.path().to_path_buf();
         let every = match input_fps.checked_div(fps) {
             Some(every) if every > 0 && every.checked_mul(fps) == Some(input_fps) => every,
             _ => {
@@ -96,16 +168,37 @@ impl<D: Device> Slot<D> {
                 })
             }
         };
-        device.set_format(width, height, FOURCC_YUYV, fps)?;
+        let format = device.set_format(width, height, fourcc, fps)?;
         let granted = device.request_buffers(buffer_count)?;
         if granted == 0 {
             return Err(FanoutError::NoBuffers { path });
         }
+        let payload = if fourcc == FOURCC_MJPEG {
+            // v4l2loopback sizes MJPEG buffers from sizeimage; never write past either.
+            let buffer_len = (0..granted)
+                .map(|index| device.buffer(index).map_or(0, <[u8]>::len))
+                .min()
+                .unwrap_or(0);
+            let capacity = usize::try_from(format.size_image)
+                .unwrap_or(usize::MAX)
+                .min(buffer_len);
+            if capacity == 0 {
+                return Err(FanoutError::NoCapacity {
+                    path,
+                    size_image: format.size_image,
+                    buffer_len,
+                });
+            }
+            Payload::Mjpeg { capacity }
+        } else {
+            Payload::Yuyv
+        };
         let free = (0..granted).collect();
         device.stream_on()?;
         Ok(Self {
             device,
             path,
+            payload,
             width,
             height,
             every,
@@ -113,6 +206,7 @@ impl<D: Device> Slot<D> {
             queued: 0,
             written: 0,
             skipped: 0,
+            oversize: 0,
         })
     }
 
@@ -120,7 +214,8 @@ impl<D: Device> Slot<D> {
         frame_no.checked_rem(u64::from(self.every)) == Some(0)
     }
 
-    pub fn write(&mut self, planes: &Planes) -> Result<WriteOutcome, FanoutError> {
+    // Returns a free buffer index, or None when the reader still holds every buffer.
+    fn reclaim(&mut self) -> Result<Option<u32>, FanoutError> {
         // Only reap buffers we queued: a v4l2loopback OUTPUT device never
         // reports "nothing ready", so an unbounded drain would spin forever.
         while self.queued > 0 {
@@ -132,8 +227,48 @@ impl<D: Device> Slot<D> {
                 self.free.push(done.index);
             }
         }
-        let Some(&index) = self.free.last() else {
+        let free = self.free.last().copied();
+        if free.is_none() {
             self.skipped = self.skipped.saturating_add(1);
+        }
+        Ok(free)
+    }
+
+    fn submit(&mut self, index: u32, bytes_used: u32) -> Result<WriteOutcome, FanoutError> {
+        self.device.queue(index, bytes_used)?;
+        self.queued = self.queued.saturating_add(1);
+        self.free.pop();
+        self.written = self.written.saturating_add(1);
+        Ok(WriteOutcome::Written)
+    }
+
+    fn free_buffer(&mut self, index: u32, needed: usize) -> Result<&mut [u8], FanoutError> {
+        let path = &self.path;
+        let buf = self
+            .device
+            .buffer_mut(index)
+            .ok_or_else(|| FanoutError::BufferMissing {
+                path: path.clone(),
+                index,
+            })?;
+        let len = buf.len();
+        buf.get_mut(..needed)
+            .ok_or_else(|| FanoutError::BufferTooSmall {
+                path: path.clone(),
+                index,
+                len,
+                needed,
+            })
+    }
+
+    pub fn write(&mut self, planes: &Planes) -> Result<WriteOutcome, FanoutError> {
+        if self.payload != Payload::Yuyv {
+            return Err(FanoutError::WrongKind {
+                path: self.path.clone(),
+                kind: self.payload.name(),
+            });
+        }
+        let Some(index) = self.reclaim()? else {
             return Ok(WriteOutcome::Skipped);
         };
         let Some((row_bytes, dst_len, bytes_used)) = yuyv_sizes(self.width, self.height) else {
@@ -143,31 +278,50 @@ impl<D: Device> Slot<D> {
                 height: self.height,
             });
         };
-        let buf = self
-            .device
-            .buffer_mut(index)
-            .ok_or_else(|| FanoutError::BufferMissing {
-                path: self.path.clone(),
-                index,
-            })?;
-        let len = buf.len();
-        let dst = buf
-            .get_mut(..dst_len)
-            .ok_or_else(|| FanoutError::BufferTooSmall {
-                path: self.path.clone(),
-                index,
-                len,
-                needed: dst_len,
-            })?;
+        let dst = self.free_buffer(index, dst_len)?;
         pack_yuyv(planes, dst, row_bytes).map_err(|source| FanoutError::Pack {
             path: self.path.clone(),
             source,
         })?;
-        self.device.queue(index, bytes_used)?;
-        self.queued = self.queued.saturating_add(1);
-        self.free.pop();
-        self.written = self.written.saturating_add(1);
-        Ok(WriteOutcome::Written)
+        self.submit(index, bytes_used)
+    }
+
+    /// Copies one JPEG into the slot unchanged; bytesused is the JPEG's length.
+    pub fn write_jpeg(&mut self, jpeg: &[u8]) -> Result<WriteOutcome, FanoutError> {
+        let Payload::Mjpeg { capacity } = self.payload else {
+            return Err(FanoutError::WrongKind {
+                path: self.path.clone(),
+                kind: self.payload.name(),
+            });
+        };
+        let bytes_used = match u32::try_from(jpeg.len()) {
+            Ok(bytes_used) if jpeg.len() <= capacity => bytes_used,
+            _ => {
+                self.oversize = self.oversize.saturating_add(1);
+                return Ok(WriteOutcome::Oversize);
+            }
+        };
+        let Some(index) = self.reclaim()? else {
+            return Ok(WriteOutcome::Skipped);
+        };
+        self.free_buffer(index, jpeg.len())?.copy_from_slice(jpeg);
+        self.submit(index, bytes_used)
+    }
+
+    pub fn is_passthrough(&self) -> bool {
+        matches!(self.payload, Payload::Mjpeg { .. })
+    }
+
+    /// The largest JPEG a passthrough slot accepts; None for a YUYV slot.
+    pub fn capacity(&self) -> Option<usize> {
+        match self.payload {
+            Payload::Yuyv => None,
+            Payload::Mjpeg { capacity } => Some(capacity),
+        }
+    }
+
+    pub fn oversize(&self) -> u64 {
+        self.oversize
     }
 
     pub fn path(&self) -> &Path {
@@ -411,5 +565,142 @@ mod tests {
             .write(&pixels.planes())
             .expect_err("dequeue failure must surface");
         assert!(matches!(err, FanoutError::Device(_)));
+    }
+
+    const JPEG_CAP: usize = 16;
+
+    fn mjpeg_fake(path: &str) -> FakeDevice {
+        FakeDevice::new(PathBuf::from(path), Direction::Output, JPEG_CAP)
+    }
+
+    fn jpeg(len: usize, fill: u8) -> Vec<u8> {
+        let mut bytes = vec![fill; len];
+        bytes[0] = 0xFF;
+        bytes[1] = 0xD8;
+        bytes
+    }
+
+    #[test]
+    fn passthrough_sets_mjpeg_at_given_size() {
+        let slot =
+            Slot::passthrough(mjpeg_fake("/dev/video16"), 1920, 1080, 60, 60, 2).expect("valid");
+        let format = slot.device().format().expect("format set");
+        assert_eq!(format.fourcc, FOURCC_MJPEG);
+        assert_eq!((format.width, format.height), (1920, 1080));
+        assert!(slot.is_passthrough());
+        assert_eq!(slot.capacity(), Some(JPEG_CAP));
+    }
+
+    #[test]
+    fn passthrough_allows_odd_width() {
+        // MJPEG carries no pixel pairs, so the YUYV width rule does not apply.
+        assert!(Slot::passthrough(mjpeg_fake("/dev/video16"), 3, H, 60, 60, 1).is_ok());
+    }
+
+    #[test]
+    fn passthrough_capacity_is_smaller_of_sizeimage_and_buffer() {
+        let dev = mjpeg_fake("/dev/video16").with_size_image(10);
+        let slot = Slot::passthrough(dev, W, H, 60, 60, 1).expect("valid");
+        assert_eq!(slot.capacity(), Some(10));
+    }
+
+    #[test]
+    fn passthrough_with_zero_capacity_is_rejected() {
+        let dev = mjpeg_fake("/dev/video16").with_size_image(0);
+        let err = Slot::passthrough(dev, W, H, 60, 60, 1)
+            .err()
+            .expect("zero sizeimage is rejected");
+        assert!(matches!(err, FanoutError::NoCapacity { .. }));
+    }
+
+    #[test]
+    fn passthrough_copies_bytes_unchanged_with_per_frame_bytesused() {
+        let mut slot =
+            Slot::passthrough(mjpeg_fake("/dev/video16"), W, H, 60, 60, 2).expect("valid");
+        let small = jpeg(6, 0x11);
+        let big = jpeg(JPEG_CAP, 0x22);
+
+        assert_eq!(
+            slot.write_jpeg(&small).expect("write"),
+            WriteOutcome::Written
+        );
+        assert_eq!(slot.write_jpeg(&big).expect("write"), WriteOutcome::Written);
+
+        let queued = slot.device().written();
+        assert_eq!(queued.len(), 2);
+        assert_eq!(queued[0].1, 6);
+        assert_eq!(&queued[0].2[..6], small.as_slice());
+        assert_eq!(queued[1].1, JPEG_CAP as u32);
+        assert_eq!(queued[1].2.as_slice(), big.as_slice());
+        assert_eq!(slot.written(), 2);
+    }
+
+    #[test]
+    fn passthrough_rejects_oversize_frame_without_truncating() {
+        let mut slot =
+            Slot::passthrough(mjpeg_fake("/dev/video16"), W, H, 60, 60, 2).expect("valid");
+
+        assert_eq!(
+            slot.write_jpeg(&jpeg(JPEG_CAP + 1, 0x33)).expect("write"),
+            WriteOutcome::Oversize
+        );
+
+        assert!(slot.device().written().is_empty());
+        assert_eq!(slot.oversize(), 1);
+        assert_eq!(slot.written(), 0);
+        assert_eq!(slot.skipped(), 0);
+        // The next frame that fits still goes out.
+        assert_eq!(
+            slot.write_jpeg(&jpeg(4, 0x44)).expect("write"),
+            WriteOutcome::Written
+        );
+    }
+
+    #[test]
+    fn passthrough_skips_when_reader_holds_every_buffer() {
+        let mut slot =
+            Slot::passthrough(mjpeg_fake("/dev/video16"), W, H, 60, 60, 1).expect("valid");
+        assert_eq!(
+            slot.write_jpeg(&jpeg(4, 1)).expect("write"),
+            WriteOutcome::Written
+        );
+        slot.device_mut().push(Step::Again);
+        assert_eq!(
+            slot.write_jpeg(&jpeg(4, 2)).expect("write"),
+            WriteOutcome::Skipped
+        );
+        assert_eq!(slot.skipped(), 1);
+    }
+
+    #[test]
+    fn passthrough_terminates_on_loopback_dequeue() {
+        let dev = mjpeg_fake("/dev/video16").loopback();
+        let mut slot = Slot::passthrough(dev, W, H, 60, 60, 2).expect("valid");
+        for _ in 0..5 {
+            assert_eq!(
+                slot.write_jpeg(&jpeg(4, 1)).expect("write"),
+                WriteOutcome::Written
+            );
+        }
+        assert_eq!(slot.written(), 5);
+    }
+
+    #[test]
+    fn slot_kinds_refuse_the_other_payload() {
+        let pixels = pixels();
+        let mut mjpeg =
+            Slot::passthrough(mjpeg_fake("/dev/video16"), W, H, 60, 60, 1).expect("valid");
+        let mut yuyv = Slot::new(fake("/dev/video10"), W, H, 60, 60, 1).expect("valid");
+
+        assert!(matches!(
+            mjpeg.write(&pixels.planes()),
+            Err(FanoutError::WrongKind { .. })
+        ));
+        assert!(matches!(
+            yuyv.write_jpeg(&jpeg(4, 1)),
+            Err(FanoutError::WrongKind { .. })
+        ));
+        assert!(!yuyv.is_passthrough());
+        assert_eq!(yuyv.capacity(), None);
     }
 }

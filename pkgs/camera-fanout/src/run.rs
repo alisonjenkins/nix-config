@@ -115,7 +115,9 @@ fn write_slot<O: Device>(
 ) -> Result<(), RunError> {
     match slot.write(planes) {
         Ok(WriteOutcome::Written) => stats.record_slot(index, true).map_err(RunError::Stats),
-        Ok(WriteOutcome::Skipped) => stats.record_slot(index, false).map_err(RunError::Stats),
+        Ok(WriteOutcome::Skipped | WriteOutcome::Oversize) => {
+            stats.record_slot(index, false).map_err(RunError::Stats)
+        }
         Err(error) => {
             log_slot_error(slot.path(), &error);
             Ok(())

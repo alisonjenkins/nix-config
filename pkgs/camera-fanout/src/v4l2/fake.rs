@@ -19,6 +19,7 @@ pub struct FakeDevice {
     path: PathBuf,
     direction: Direction,
     buffer_len: usize,
+    size_image: Option<u32>,
     buffers: Vec<Vec<u8>>,
     queued: VecDeque<(u32, u32)>,
     script: VecDeque<Step>,
@@ -34,6 +35,7 @@ impl FakeDevice {
             path,
             direction,
             buffer_len,
+            size_image: None,
             buffers: Vec::new(),
             queued: VecDeque::new(),
             script: VecDeque::new(),
@@ -48,6 +50,13 @@ impl FakeDevice {
     /// "nothing to dequeue", it always hands back a buffer.
     pub fn loopback(mut self) -> Self {
         self.loopback = true;
+        self
+    }
+
+    /// Report this `sizeimage` from `set_format` instead of the buffer length,
+    /// to model a driver whose format and mmapped buffers disagree.
+    pub fn with_size_image(mut self, size_image: u32) -> Self {
+        self.size_image = Some(size_image);
         self
     }
 
@@ -101,7 +110,7 @@ impl Device for FakeDevice {
             height,
             fourcc,
             bytes_per_line: 0,
-            size_image: len_u32(self.buffer_len),
+            size_image: self.size_image.unwrap_or_else(|| len_u32(self.buffer_len)),
         };
         self.format = Some(fmt);
         Ok(fmt)
