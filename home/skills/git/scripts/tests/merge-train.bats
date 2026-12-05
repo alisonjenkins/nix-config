@@ -5,6 +5,18 @@ load 'sandbox-path-helpers'
 setup() {
   script_dir="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
   script="$script_dir/../merge-train.sh"
+  if [[ -n "${MERGE_TRAIN_BIN:-}" ]]; then
+    # Run the same cases against the Rust binary. The wrapper sits beside
+    # symlinks to the helper scripts, as merge-train.sh sits beside them.
+    rs_dir="$BATS_TEST_TMPDIR/rs"
+    mkdir -p "$rs_dir"
+    for helper in merge-train-gate.sh check-no-fixups.sh verify-signed.sh; do
+      ln -sf "$script_dir/../$helper" "$rs_dir/$helper"
+    done
+    script="$rs_dir/merge-train.sh"
+    printf '#!%s\nQUEUE_SCRIPT_DIR="$(dirname "$0")" exec %q "$@"\n' \
+      "$(command -v bash)" "$MERGE_TRAIN_BIN" >"$script"
+  fi
   stage_fakes_and_export_path "$script_dir"
 
   export MT_FIX="$BATS_TEST_TMPDIR/mt-fix"
@@ -1267,6 +1279,7 @@ sign_new_commits() {
 }
 
 @test "54. a run that dies on a failed command logs the command and its line" {
+  [[ -z "${MERGE_TRAIN_BIN:-}" ]] || skip "bash ERR trap; the Rust binary names the failed command in its error"
   make_pr 1 feat-1 f1.txt
   touch "$MT_FIX/gh-404"
 
