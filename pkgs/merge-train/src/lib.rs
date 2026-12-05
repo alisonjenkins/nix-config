@@ -3,6 +3,7 @@
 
 pub mod candidates;
 pub mod checks;
+pub mod config;
 pub mod eligibility;
 pub mod format;
 pub mod host;
