@@ -811,6 +811,12 @@ in {
               group = "root";
               mode = "0710";
             }
+            {
+              directory = "/var/lib/clamav";
+              user = "clamav";
+              group = "clamav";
+              mode = "0755";
+            }
           ];
 
           etc = {
@@ -1320,6 +1326,20 @@ in {
             disable-publishing = false;
             disable-user-service-publishing = false;
             publish-addresses = true;
+          };
+
+          # On-demand file checking only: run `clamdscan <path>` by hand.
+          # clamd keeps the signatures in RAM (~1.5G) so each scan starts
+          # instantly instead of reloading the DB like `clamscan` does.
+          # No clamonacc (on-access) and no scheduled scanner. The signature
+          # DB in /var/lib/clamav is in environment.persistence so freshclam doesn't
+          # redownload it on every boot of the tmpfs root.
+          clamav = {
+            daemon.enable = true;
+            updater.enable = true;
+            fangfrisch.enable = true;
+            clamonacc.enable = false;
+            scanner.enable = false;
           };
 
           btrfs = {
