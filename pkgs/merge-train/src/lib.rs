@@ -1,7 +1,8 @@
-//! Merge train core. Pure decisions only: no process, network or clock
-//! access lives here, so every rule is a unit test away.
+//! Merge train. The decisions live in pure modules; everything that
+//! touches git or GitHub sits behind [`host::Host`].
 
 pub mod candidates;
 pub mod checks;
 pub mod eligibility;
 pub mod format;
+pub mod host;

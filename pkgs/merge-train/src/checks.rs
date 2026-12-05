@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 /// One entry of GitHub's `check-runs` response.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct CheckRun {
+    #[serde(default)]
     pub id: u64,
     pub name: String,
     pub status: String,
