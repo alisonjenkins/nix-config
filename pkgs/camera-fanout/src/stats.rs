@@ -93,6 +93,7 @@ struct SlotCounters {
     label: String,
     written: u64,
     skipped: u64,
+    oversize: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,6 +119,7 @@ impl Stats {
                     label,
                     written: 0,
                     skipped: 0,
+                    oversize: 0,
                 }
             })
             .collect();
@@ -156,6 +158,17 @@ impl Stats {
         Ok(())
     }
 
+    /// A JPEG too large for a passthrough slot's buffers; it was dropped, not written.
+    pub fn record_oversize(&mut self, index: usize) -> Result<(), StatsError> {
+        let slots = self.slots.len();
+        let slot = self
+            .slots
+            .get_mut(index)
+            .ok_or(StatsError::NoSuchSlot { index, slots })?;
+        slot.oversize = slot.oversize.saturating_add(1);
+        Ok(())
+    }
+
     /// `window_ms` is the wall-clock length of the window the counters cover.
     pub fn format_line(&self, window_ms: u64) -> String {
         let fps_tenths = self
@@ -177,6 +190,10 @@ impl Stats {
                 " {}={}/{}",
                 slot.label, slot.written, slot.skipped
             ));
+            // Only passthrough slots can drop oversize frames; others keep the two-field form.
+            if slot.oversize > 0 {
+                line.push_str(&format!("/{}", slot.oversize));
+            }
         }
         line
     }
@@ -188,6 +205,7 @@ impl Stats {
         for slot in &mut self.slots {
             slot.written = 0;
             slot.skipped = 0;
+            slot.oversize = 0;
         }
     }
 }
@@ -353,6 +371,34 @@ mod tests {
         assert_eq!(
             stats.format_line(60_000),
             "stats input_fps=0.0 decode_ms_p50=0.0 decode_ms_p99=0.0 reopens=0 video11=0/0"
+        );
+    }
+
+    #[test]
+    fn oversize_shows_as_third_field_only_when_seen() {
+        let mut stats = Stats::new(&["/dev/video15", "/dev/video16"]);
+        stats.record_slot(1, true).unwrap();
+        stats.record_oversize(1).unwrap();
+        stats.record_oversize(1).unwrap();
+        assert_eq!(
+            stats.format_line(60_000),
+            "stats input_fps=0.0 decode_ms_p50=0.0 decode_ms_p99=0.0 reopens=0 \
+             video15=0/0 video16=1/0/2"
+        );
+        stats.reset();
+        assert_eq!(
+            stats.format_line(60_000),
+            "stats input_fps=0.0 decode_ms_p50=0.0 decode_ms_p99=0.0 reopens=0 \
+             video15=0/0 video16=0/0"
+        );
+    }
+
+    #[test]
+    fn record_oversize_out_of_range_is_an_error() {
+        let mut stats = Stats::new(&["/dev/video16"]);
+        assert_eq!(
+            stats.record_oversize(1),
+            Err(StatsError::NoSuchSlot { index: 1, slots: 1 })
         );
     }
 }
