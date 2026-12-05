@@ -169,6 +169,8 @@ try() { run bash "$script" "$@"; }
   [ "$status" -eq 0 ]
   grep -q "#nixosConfigurations.home-k8s-master-1.config" "$LOG"
   run ! grep -q "^sudo" "$LOG"
+  grep -q "statuses/$HEAD_SHA -f state=success -f context=host-built/home-k8s-master-1" "$LOG"
+  run ! grep -q "context=host-tested/" "$LOG"
 }
 
 @test "activating another host's config is refused before any lookup" {
@@ -378,6 +380,16 @@ EOF
   SUDO_FAIL=1 try 7
   [ "$status" -eq 4 ]
   grep -q "state=failure" "$LOG"
+  [[ "$output" != *"boot default"* ]]
+}
+
+@test "a failed --switch says the new generation is the boot default and how to roll back" {
+  pull
+  commit true "$OWNER"
+  SUDO_FAIL=1 try --switch 7
+  [ "$status" -eq 4 ]
+  [[ "$output" == *"so it is the boot default"* ]]
+  [[ "$output" == *"nix-env --profile /nix/var/nix/profiles/system --rollback"* ]]
 }
 
 @test "the worktree and refs are cleaned up afterwards" {

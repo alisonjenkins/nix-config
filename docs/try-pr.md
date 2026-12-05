@@ -32,14 +32,20 @@ just try-pr 1208 --build --host home-k8s-master-1   # build only, any host
 5. Activates it: `--test` (default) runs `switch-to-configuration test`, so a
    reboot reverts; `--switch` and `--boot` also set the system profile.
 6. Sets a `host-tested/<host>` commit status on the PR head (success or
-   failure), so the PR shows it ran on a real machine. `--no-report` skips it.
-   It is not a required check.
+   failure), so the PR shows it ran on a real machine. `--build` reports
+   `host-built/<host>` instead, since nothing ran. `--no-report` skips it.
+   Neither is a required check.
 
 ## Getting back to main
 
 - After `--test`: reboot, or `just switch` from an up-to-date main.
 - After `--switch` or `--boot`: once the PR lands, `just switch` from main.
   Until then, the previous generation is in the boot menu.
+- If `--switch` or `--boot` fails to activate (exit 4), the profile already
+  points at the new generation, so it is the boot default. Roll back with
+  `sudo nix-env --profile /nix/var/nix/profiles/system --rollback` and
+  `sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot`; the
+  script prints both.
 
 ## When it refuses
 

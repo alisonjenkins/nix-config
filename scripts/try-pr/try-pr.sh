@@ -254,12 +254,17 @@ fi
 
 # --- Report back to the PR ----------------------------------------------------
 
+# A build-only run reports under host-built/<host>, so it never marks a host
+# as tested, or overwrites an activation result, without running on it.
+status_context="host-tested/$host"
+[[ "$mode" == build ]] && status_context="host-built/$host"
+
 set_status() {
   [[ "$report" == true ]] || return 0
   local st="$1" desc="$2"
   gh api --silent -X POST "repos/$repo/statuses/$head_sha" \
-    -f state="$st" -f context="host-tested/$host" -f description="$desc" ||
-    say "warning: could not set the host-tested/$host status (the run itself is unaffected)"
+    -f state="$st" -f context="$status_context" -f description="$desc" ||
+    say "warning: could not set the $status_context status (the run itself is unaffected)"
 }
 
 # --- Build and activate ------------------------------------------------------
@@ -298,6 +303,10 @@ activate() {
 if ! activate; then
   set_status failure "switch-to-configuration $mode failed on $host"
   say "activation ($mode) failed on $host"
+  if [[ "$mode" != test ]]; then
+    say "the system profile already points at the new generation, so it is the boot default;"
+    say "to go back: sudo nix-env --profile /nix/var/nix/profiles/system --rollback && sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot"
+  fi
   exit 4
 fi
 
