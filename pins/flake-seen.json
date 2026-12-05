@@ -64,6 +64,10 @@
         {
           "rev": "c48ced1b6039c52c6375af98edfce486e0f35d0e",
           "first_seen": "2026-12-05"
+        },
+        {
+          "rev": "eed04ad19a5462dda6f29b730bd4f947cfb9892d",
+          "first_seen": "2026-12-05"
         }
       ]
     },
@@ -532,6 +536,10 @@
         {
           "rev": "0877e50dbe9b7dd22e1109a0c971130e643f9d3c",
           "first_seen": "2026-12-05"
+        },
+        {
+          "rev": "846831b60575cfe767995df719c9916b41996f14",
+          "first_seen": "2026-12-05"
         }
       ]
     },
@@ -717,6 +725,10 @@
         },
         {
           "rev": "62c87ca043925c7cbb2d1c28b93dbb8d81ceb679",
+          "first_seen": "2026-12-05"
+        },
+        {
+          "rev": "a3ba03e718a157be52c2ecdf6ff91472337b1bed",
           "first_seen": "2026-12-05"
         }
       ]
