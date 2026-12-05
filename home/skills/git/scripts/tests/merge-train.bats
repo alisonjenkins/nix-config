@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 load 'sandbox-path-helpers'
+bats_require_minimum_version 1.5.0
 
 setup() {
   script_dir="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
@@ -210,6 +211,14 @@ case "\$cmd:\$sub" in
     is_train=false
     if [[ -n "\$train_sha" && "\$sha" == "\$train_sha" ]]; then
       is_train=true
+    fi
+
+    # late-prs.json: PRs labelled queue:ready while the first train's CI
+    # runs. They join the queue the first time the train's checks are read.
+    if \$is_train && [[ -f "\$MT_FIX/late-prs.json" ]]; then
+      jq -s '.[0] + .[1]' "\$MT_FIX/prs.json" "\$MT_FIX/late-prs.json" >"\$MT_FIX/prs.json.new"
+      mv "\$MT_FIX/prs.json.new" "\$MT_FIX/prs.json"
+      rm -f "\$MT_FIX/late-prs.json"
     fi
 
     if \$is_train && [[ -f "\$MT_FIX/move-main-once" ]]; then
@@ -1282,4 +1291,87 @@ sign_new_commits() {
   run bash "$script"
   [ "$status" -eq 0 ]
   [[ "$output" != *"error: exit"* ]]
+}
+
+# make_late_pr <make_pr args...>: like make_pr, but the PR only becomes
+# ready once the first train's CI is running.
+make_late_pr() {
+  make_pr "$@"
+  jq '[.[-1]]' "$MT_FIX/prs.json" >"$MT_FIX/late-prs.json"
+  jq '.[:-1]' "$MT_FIX/prs.json" >"$MT_FIX/prs.json.new"
+  mv "$MT_FIX/prs.json.new" "$MT_FIX/prs.json"
+}
+
+@test "56. a PR that becomes ready during a train's CI boards the next train in the same run" {
+  make_pr 1 feat-1 f1.txt
+  make_late_pr 2 feat-2 f2.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  sha2="$(jq -r '.[0].headRefOid' "$MT_FIX/late-prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+
+  main_tip="$(origin_sha refs/heads/main)"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$main_tip"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
+  grep -q 'In merge train #100 with #1\.' "$MT_FIX/calls.log"
+  grep -q 'In merge train #100 with #2\.' "$MT_FIX/calls.log"
+  [[ "$output" == *"reading the queue again"* ]]
+  [[ "$output" == *"nothing more to land"* ]]
+  # PR 1 is on main by then, so the second pass does not land it again.
+  [ "$(grep -c '^gh pr comment 1 --body Merged in train' "$MT_FIX/calls.log")" -eq 1 ]
+}
+
+@test "57. QUEUE_MAX_PASSES=1 leaves a late PR for the next run" {
+  export QUEUE_MAX_PASSES=1
+  make_pr 1 feat-1 f1.txt
+  make_late_pr 2 feat-2 f2.txt
+  sha2="$(jq -r '.[0].headRefOid' "$MT_FIX/late-prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"the next run picks up anything left"* ]]
+  run ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
+}
+
+@test "58. a run whose only pass lands nothing does not read the queue again" {
+  # PR 1 edits base.txt, and so does main after it branched: a conflict.
+  make_pr 1 feat-1 base.txt "pr side"
+  echo "main side" >"$MT_REPO/base.txt"
+  git -C "$MT_REPO" commit -q -am "main edits base.txt"
+  git -C "$MT_REPO" push -q origin main
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  grep -q "^gh pr edit 1 --add-label queue:conflict" "$MT_FIX/calls.log"
+  [[ "$output" != *"reading the queue again"* ]]
+  [ "$(grep -c '^gh pr list --base main --state open --label queue:ready' "$MT_FIX/calls.log")" -eq 1 ]
+}
+
+@test "60. a ready PR whose head is already on main is skipped, not landed again" {
+  # Landed earlier (by an earlier pass, or by hand) but GitHub has not yet
+  # closed it or dropped its label, and its branch is still there.
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  git -C "$MT_REPO" push -q origin "$sha1:refs/heads/main"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #1: $sha1 is already on main; skipping"* ]]
+  [[ "$output" == *"nothing to land"* ]]
+  run ! grep -q '^gh pr comment 1' "$MT_FIX/calls.log"
+}
+
+@test "59. an invalid QUEUE_MAX_PASSES stops the run before any PR is read" {
+  export QUEUE_MAX_PASSES=0
+  make_pr 1 feat-1 f1.txt
+
+  run bash "$script"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"QUEUE_MAX_PASSES must be a positive number"* ]]
+  run ! grep -q '^gh pr list' "$MT_FIX/calls.log"
 }
