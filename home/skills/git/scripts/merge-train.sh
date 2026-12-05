@@ -327,24 +327,61 @@ train_base=""
 train_head=""
 declare -a built_members=()
 declare -a conflicted_members=()
+declare -a deferred_members=()
+
+# True when PR head $1 merges into the fresh default branch on its own, with
+# no other PR in the way. Any other answer (a conflict, or a git too old for
+# merge-tree --write-tree) reads as "does not", so the caller labels the PR
+# as before rather than leave a PR queued that may never merge.
+merges_alone_onto_base() {
+  git merge-tree --write-tree "refs/remotes/$remote/$base" "$1" >/dev/null 2>&1
+}
+
+# The files PR head $1 and the fresh default branch both changed, one per line.
+conflicting_files_with_base() {
+  local out
+  out="$(git merge-tree --write-tree --name-only "refs/remotes/$remote/$base" "$1" 2>/dev/null || true)"
+  # The first line is the result tree; the file names follow, up to a blank line.
+  sed -n '2,/^$/p' <<<"$out" | sed '/^$/d'
+}
 
 # 3. Build a train
 build_train() {
   local -a requested=("$@")
   built_members=()
   conflicted_members=()
+  deferred_members=()
   train_base="$(git rev-parse "refs/remotes/$remote/$base")"
   git checkout --quiet --detach "refs/remotes/$remote/$base"
 
-  local num head title
+  local num head title files file file_list
   for num in "${requested[@]}"; do
     head="${pr_head[$num]}"
     title="${pr_title[$num]}"
     if ! git merge --quiet --no-ff --no-edit -m "Merge PR #$num: $title" "$head" 2>/dev/null; then
       git merge --abort 2>/dev/null || true
-      log "PR #$num: merge conflict; labelling $conflict_label"
+      # A PR that fits the default branch but clashes with one ahead of it in
+      # this train is not conflicted: it waits for the next train, which is
+      # built on a default branch that holds the PR it clashed with, or that
+      # PR failed and left the queue. Only a PR that clashes with the default
+      # branch itself is labelled, and only then it needs its author.
+      if ((${#built_members[@]} > 0)) && merges_alone_onto_base "$head"; then
+        log "PR #$num: conflicts with a PR ahead of it in this train but not with $base; leaving it queued for the next train"
+        deferred_members+=("$num")
+        continue
+      fi
+      log "PR #$num: merge conflict with $base; labelling $conflict_label"
+      files="$(conflicting_files_with_base "$head")"
+      file_list=""
+      while IFS= read -r file; do
+        [[ -z "$file" ]] && continue
+        file_list+="${file_list:+, }\`$file\`"
+      done <<<"$files"
+      if [[ -n "$file_list" ]]; then
+        file_list=" in: $file_list"
+      fi
       gh pr edit "$num" --add-label "$conflict_label"
-      gh pr comment "$num" --body "The merge train could not merge this PR with the PRs ahead of it (conflict). Rebase it onto \`$base\` and remove the \`$conflict_label\` label to queue it again."
+      gh pr comment "$num" --body "The merge train could not merge this PR into \`$base\` (conflict${file_list}). Merge \`$base\` into it, resolve the conflict and remove the \`$conflict_label\` label to queue it again."
       conflicted_members+=("$num")
     else
       built_members+=("$num")

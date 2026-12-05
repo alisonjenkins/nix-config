@@ -48,6 +48,13 @@ the script from the current home-manager generation.
 - The train is not a merge route you pick. Never run `merge-train.sh`, and
   never add `queue:ready`, unless the user names the merge train in this
   session.
+- `queue:conflict` means the PR conflicts with the default branch, and its
+  comment lists the files: merge the default branch into the PR, resolve
+  it, push and remove the label. If the comment lists no files, the train's
+  conflict check itself failed (for example an old git without
+  `merge-tree --write-tree`), so merge the default branch into the PR to see
+  whether a real conflict exists; if it merges cleanly, just remove the label. A PR that clashes only with another queued
+  PR is not labelled; it waits for the next train.
 - After fixing a PR labelled `queue:conflict` or `queue:failed`, remove
   that label so the PR queues again (only when the user asked for the PR to
   go through the train).
