@@ -26,16 +26,22 @@ with lib; let
     pipewire = null;
     fed = true;
     label = null;
+    format = "yuyv";
   };
+  rawSlot = i: slotDefaults // (cfg.slots.${toString i} or { });
   slot = i:
     let
-      s = slotDefaults // (cfg.slots.${toString i} or { });
+      s = rawSlot i;
       pipewire = if s.pipewire != null then s.pipewire else !cfg.hideFromPipewire;
     in
-    {
+    # An mjpeg slot carries the camera's own frames, so its mode is the input's.
+    (if s.format == "mjpeg" then {
+      inherit (cfg.input) width height framerate;
+    } else {
       width = if s.width != null then s.width else cfg.width;
       height = if s.height != null then s.height else cfg.height;
       framerate = if s.framerate != null then s.framerate else cfg.framerate;
+    }) // {
       # WirePlumber probes a device before any writer exists; with
       # exclusive_caps=1 it sees output-only and never makes a source node.
       exclusiveCaps =
@@ -45,6 +51,7 @@ with lib; let
       inherit pipewire;
       fed = s.fed;
       label = if s.label != null then s.label else "${cfg.labelPrefix}${toString i}";
+      inherit (s) format;
     };
 
   # video_nr, card_label and exclusive_caps are per-device arrays; a single
@@ -170,7 +177,7 @@ with lib; let
     let
       s = slot i;
     in
-    "slot ${toString i} -> /dev/video${toString (deviceNr i)} ${fmtMode s} ${if s.fed then "fed" else "unfed"}";
+    "slot ${toString i} -> /dev/video${toString (deviceNr i)} ${optionalString (s.format == "mjpeg") "mjpeg "}${fmtMode s} ${if s.fed then "fed" else "unfed"}";
   slotStatusLines = concatMapStrings (i: "echo ${escapeShellArg (slotLine i)}\n") indices;
 
   vcamDevice = ''
@@ -208,8 +215,9 @@ with lib; let
   };
 
   fanoutInput = fmtMode cfg.input;
+  outputSink = s: if s.format == "mjpeg" then "mjpeg" else fmtMode s;
   fanoutArgs = [ "${pkgs.camera-fanout}/bin/camera-fanout" "--device" cfg.device "--input" fanoutInput ]
-    ++ concatMap (i: [ "--output" "/dev/video${toString (deviceNr i)}=${fmtMode (slot i)}" ])
+    ++ concatMap (i: [ "--output" "/dev/video${toString (deviceNr i)}=${outputSink (slot i)}" ])
       (filter (i: (slot i).fed) indices);
 
   # Device mode: slots that must not be seen by PipeWire. Each one is matched
@@ -438,6 +446,15 @@ in
             default = true;
             description = "Device mode: whether camera-fanout writes this slot.";
           };
+          format = mkOption {
+            type = types.enum [ "yuyv" "mjpeg" ];
+            default = "yuyv";
+            description = ''
+              Device mode: "yuyv" gets decoded frames at the slot's mode.
+              "mjpeg" gets the camera's JPEGs undecoded, at the input mode;
+              width, height and framerate must stay unset.
+            '';
+          };
           label = mkOption {
             type = types.nullOr types.str;
             default = null;
@@ -472,6 +489,13 @@ in
         assertion = cfg.source != "device"
           || all (i: !((slot i).pipewire && (slot i).exclusiveCaps)) indices;
         message = "modules.virtual-cameras: a device-mode slot with pipewire = true needs exclusiveCaps = false, or WirePlumber never creates its node.";
+      }
+      {
+        assertion = all
+          (i: let s = rawSlot i; in s.format != "mjpeg"
+            || (cfg.source == "device" && s.width == null && s.height == null && s.framerate == null))
+          indices;
+        message = "modules.virtual-cameras: an mjpeg slot needs source = \"device\" and no width, height or framerate; it runs at the input mode.";
       }
       {
         # card_label is a comma list, and v4l2loopback keeps 31 bytes of each.

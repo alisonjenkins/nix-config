@@ -109,6 +109,56 @@ in
             cp actual.txt $out
           '';
 
+      # Device mode with an mjpeg slot: camera-fanout gets `=mjpeg`, the slot
+      # always enumerates (exclusive_caps=0), PipeWire sees it, and a mode set
+      # on it is refused.
+      #
+      # Run with: nix build .#checks.x86_64-linux.virtual-cameras-mjpeg-eval
+      checks.virtual-cameras-mjpeg-eval =
+        let
+          eval = slot2: lib.nixosSystem {
+            inherit system;
+            modules = [
+              self.nixosModules.virtual-cameras
+              {
+                modules.virtual-cameras = {
+                  enable = true;
+                  source = "device";
+                  count = 2;
+                  cameraCard = "Test Camera";
+                  slots."2" = slot2;
+                };
+                # Only the arguments matter here; a stub keeps the crate unbuilt.
+                nixpkgs.overlays = [
+                  (final: _: { camera-fanout = final.writeShellScriptBin "camera-fanout" ""; })
+                ];
+                boot.loader.grub.enable = false;
+                fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
+                system.stateVersion = "25.11";
+              }
+            ];
+          };
+          cfg = (eval { format = "mjpeg"; pipewire = true; label = "Webcam MJPEG"; }).config;
+          failed = assertions: map (a: a.message) (lib.filter (a: !a.assertion) assertions);
+          withMode = failed (eval { format = "mjpeg"; width = 640; }).config.assertions;
+          wp = builtins.readFile "${lib.head cfg.services.pipewire.wireplumber.configPackages}/share/wireplumber/wireplumber.conf.d/55-camera-fanout.conf";
+          execStart = cfg.systemd.user.services.camera-fanout.serviceConfig.ExecStart;
+          expect = name: ok: lib.assertMsg ok "virtual-cameras-mjpeg-eval: ${name}";
+        in
+        assert expect "ExecStart passes video11=mjpeg"
+          (lib.hasInfix "/dev/video11=mjpeg" execStart);
+        assert expect "the yuyv slot keeps its mode"
+          (lib.hasInfix "/dev/video10=1280x720@30" execStart);
+        assert expect "mjpeg slot has exclusive_caps=0"
+          (lib.hasInfix "exclusive_caps=1,0 " cfg.boot.extraModprobeConfig);
+        assert expect "mjpeg slot gets a fixed node.name"
+          (lib.hasInfix "node.name = \"virtual-camera-2\"" wp);
+        assert expect "a valid mjpeg slot passes every assertion"
+          (failed cfg.assertions == [ ]);
+        assert expect "a mode on an mjpeg slot is refused"
+          (lib.any (lib.hasInfix "an mjpeg slot") withMode);
+        pkgs.writeText "virtual-cameras-mjpeg-eval" execStart;
+
       # NixOS VM test for pkgs/camera-fanout. The guest has a v4l2loopback
       # "camera" (/dev/video10) and four output slots (/dev/video11-14), so the
       # daemon's real V4L2 ioctls run against a kernel driver. No host
