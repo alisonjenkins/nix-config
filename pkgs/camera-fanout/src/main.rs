@@ -9,7 +9,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 #[derive(Parser)]
 #[command(
-    about = "Decode a webcam's MJPG frames once and fan YUYV frames out to v4l2loopback devices"
+    about = "Decode a webcam's MJPG frames once and fan YUYV frames out to v4l2loopback devices; `=mjpeg` outputs get the JPEGs undecoded"
 )]
 struct Cli {
     #[arg(long)]

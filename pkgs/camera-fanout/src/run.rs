@@ -8,7 +8,7 @@ use sd_notify::NotifyState;
 use thiserror::Error;
 use tracing::{debug, info, warn};
 
-use crate::config::{ConfigError, Mode, Output};
+use crate::config::{ConfigError, Mode, Output, Sink};
 use crate::decode::{DecodeError, DecodedFrame, Decoder};
 use crate::fanout::{FanoutError, Slot, WriteOutcome};
 use crate::pack::{Planes, Subsampling};
@@ -107,6 +107,15 @@ fn log_slot_error(path: &Path, error: &FanoutError) {
     }
 }
 
+fn record_outcome(stats: &mut Stats, index: usize, outcome: WriteOutcome) -> Result<(), RunError> {
+    match outcome {
+        WriteOutcome::Written => stats.record_slot(index, true),
+        WriteOutcome::Skipped => stats.record_slot(index, false),
+        WriteOutcome::Oversize => stats.record_oversize(index),
+    }
+    .map_err(RunError::Stats)
+}
+
 fn write_slot<O: Device>(
     slot: &mut Slot<O>,
     index: usize,
@@ -114,10 +123,7 @@ fn write_slot<O: Device>(
     stats: &mut Stats,
 ) -> Result<(), RunError> {
     match slot.write(planes) {
-        Ok(WriteOutcome::Written) => stats.record_slot(index, true).map_err(RunError::Stats),
-        Ok(WriteOutcome::Skipped | WriteOutcome::Oversize) => {
-            stats.record_slot(index, false).map_err(RunError::Stats)
-        }
+        Ok(outcome) => record_outcome(stats, index, outcome),
         Err(error) => {
             log_slot_error(slot.path(), &error);
             Ok(())
@@ -125,10 +131,36 @@ fn write_slot<O: Device>(
     }
 }
 
+fn write_passthrough<O: Device>(
+    slot: &mut Slot<O>,
+    index: usize,
+    jpeg: &[u8],
+    stats: &mut Stats,
+) -> Result<(), RunError> {
+    match slot.write_jpeg(jpeg) {
+        Ok(outcome) => record_outcome(stats, index, outcome),
+        Err(error) => {
+            log_slot_error(slot.path(), &error);
+            Ok(())
+        }
+    }
+}
+
+/// Where a slot's frames come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Target {
+    /// Decoded at the input size, packed without scaling.
+    Native,
+    /// Decoded, then scaled by the scaler at this index.
+    Scaled(usize),
+    /// The camera's JPEG, copied undecoded.
+    Passthrough,
+}
+
 struct FanOut<O: Device> {
     input: Mode,
     slots: Vec<Slot<O>>,
-    slot_scaler: Vec<Option<usize>>,
+    slot_target: Vec<Target>,
     sizes: Vec<(u32, u32)>,
     scalers: Vec<FrameScaler>,
     subsampling: Option<Subsampling>,
@@ -137,23 +169,52 @@ struct FanOut<O: Device> {
 }
 
 impl<O: Device> FanOut<O> {
+    /// Numbers the next camera frame; every slot's cadence counts camera frames.
+    fn next_frame(&mut self) -> u64 {
+        self.stats.record_frame();
+        let frame_no = self.frame_no;
+        self.frame_no = frame_no.wrapping_add(1);
+        frame_no
+    }
+
+    fn pass_through(&mut self, jpeg: &[u8], frame_no: u64) -> Result<(), RunError> {
+        for (slot_index, (slot, target)) in self
+            .slots
+            .iter_mut()
+            .zip(self.slot_target.iter())
+            .enumerate()
+        {
+            if *target == Target::Passthrough && slot.wants(frame_no) {
+                write_passthrough(slot, slot_index, jpeg, &mut self.stats)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn wants_decoded(&self, frame_no: u64) -> bool {
+        self.slots
+            .iter()
+            .zip(self.slot_target.iter())
+            .any(|(slot, target)| *target != Target::Passthrough && slot.wants(frame_no))
+    }
+
     fn fan_out(
         &mut self,
         frame: &DecodedFrame<'_>,
         decode_elapsed: Duration,
+        frame_no: u64,
     ) -> Result<(), RunError> {
         let Self {
             input,
             slots,
-            slot_scaler,
+            slot_target,
             sizes,
             scalers,
             subsampling,
-            frame_no,
             stats,
+            ..
         } = self;
 
-        stats.record_frame();
         stats.record_decode(micros(decode_elapsed));
 
         if *subsampling != Some(frame.subsampling) {
@@ -174,8 +235,8 @@ impl<O: Device> FanOut<O> {
             uv_stride: frame.uv_stride,
             sub: frame.subsampling,
         };
-        for (slot_index, (slot, target)) in slots.iter_mut().zip(slot_scaler.iter()).enumerate() {
-            if target.is_none() && slot.wants(*frame_no) {
+        for (slot_index, (slot, target)) in slots.iter_mut().zip(slot_target.iter()).enumerate() {
+            if *target == Target::Native && slot.wants(frame_no) {
                 write_slot(slot, slot_index, &native, stats)?;
             }
         }
@@ -184,10 +245,9 @@ impl<O: Device> FanOut<O> {
         for (scaler_index, (scaler, &(width, height))) in
             scalers.iter_mut().zip(sizes.iter()).enumerate()
         {
-            let wanted = slots
-                .iter()
-                .zip(slot_scaler.iter())
-                .any(|(slot, target)| *target == Some(scaler_index) && slot.wants(*frame_no));
+            let wanted = slots.iter().zip(slot_target.iter()).any(|(slot, target)| {
+                *target == Target::Scaled(scaler_index) && slot.wants(frame_no)
+            });
             if !wanted {
                 continue;
             }
@@ -209,33 +269,50 @@ impl<O: Device> FanOut<O> {
                 uv_stride: width.div_ceil(div_w) as usize,
                 sub: frame.subsampling,
             };
-            for (slot_index, (slot, target)) in slots.iter_mut().zip(slot_scaler.iter()).enumerate()
+            for (slot_index, (slot, target)) in slots.iter_mut().zip(slot_target.iter()).enumerate()
             {
-                if *target == Some(scaler_index) && slot.wants(*frame_no) {
+                if *target == Target::Scaled(scaler_index) && slot.wants(frame_no) {
                     write_slot(slot, slot_index, &planes, stats)?;
                 }
             }
         }
-
-        *frame_no = frame_no.wrapping_add(1);
         Ok(())
     }
 }
 
 pub struct Pipeline<O: Device> {
-    decoder: Decoder,
+    /// None when every slot is passthrough: nothing needs a decoded frame.
+    decoder: Option<Decoder>,
     fanout: FanOut<O>,
+}
+
+fn decode_for<'d, O: Device>(
+    decoder: &'d mut Option<Decoder>,
+    fanout: &FanOut<O>,
+    jpeg: &[u8],
+    frame_no: u64,
+) -> Result<Option<DecodedFrame<'d>>, RunError> {
+    let Some(decoder) = decoder else {
+        return Ok(None);
+    };
+    if !fanout.wants_decoded(frame_no) {
+        return Ok(None);
+    }
+    decoder.decode(jpeg).map(Some).map_err(RunError::Decode)
 }
 
 impl<O: Device> Pipeline<O> {
     pub fn new(input: Mode, slots: Vec<Slot<O>>) -> Result<Self, RunError> {
-        let decoder = Decoder::new(input.width, input.height).map_err(RunError::DecoderInit)?;
         let mut sizes: Vec<(u32, u32)> = Vec::new();
-        let mut slot_scaler = Vec::with_capacity(slots.len());
+        let mut slot_target = Vec::with_capacity(slots.len());
         for slot in &slots {
+            if slot.is_passthrough() {
+                slot_target.push(Target::Passthrough);
+                continue;
+            }
             let size = (slot.width(), slot.height());
             if size == (input.width, input.height) {
-                slot_scaler.push(None);
+                slot_target.push(Target::Native);
                 continue;
             }
             let index = match sizes.iter().position(|known| *known == size) {
@@ -245,8 +322,13 @@ impl<O: Device> Pipeline<O> {
                     sizes.len().saturating_sub(1)
                 }
             };
-            slot_scaler.push(Some(index));
+            slot_target.push(Target::Scaled(index));
         }
+        let decoder = if slot_target.iter().all(|t| *t == Target::Passthrough) {
+            None
+        } else {
+            Some(Decoder::new(input.width, input.height).map_err(RunError::DecoderInit)?)
+        };
         let paths: Vec<String> = slots
             .iter()
             .map(|slot| slot.path().display().to_string())
@@ -256,7 +338,7 @@ impl<O: Device> Pipeline<O> {
             fanout: FanOut {
                 input,
                 slots,
-                slot_scaler,
+                slot_target,
                 sizes,
                 scalers: Vec::new(),
                 subsampling: None,
@@ -266,24 +348,39 @@ impl<O: Device> Pipeline<O> {
         })
     }
 
-    pub fn process(&mut self, jpeg: &[u8]) -> Result<(), RunError> {
-        let started = Instant::now();
-        let frame = self.decoder.decode(jpeg).map_err(RunError::Decode)?;
-        self.fanout.fan_out(&frame, started.elapsed())
+    pub fn decodes(&self) -> bool {
+        self.decoder.is_some()
     }
 
+    pub fn process(&mut self, jpeg: &[u8]) -> Result<(), RunError> {
+        let Self { decoder, fanout } = self;
+        let frame_no = fanout.next_frame();
+        fanout.pass_through(jpeg, frame_no)?;
+        let started = Instant::now();
+        match decode_for(decoder, fanout, jpeg, frame_no)? {
+            Some(frame) => fanout.fan_out(&frame, started.elapsed(), frame_no),
+            None => Ok(()),
+        }
+    }
+
+    /// Passthrough slots get the bytes first, then the camera buffer is queued
+    /// back as soon as decoding no longer needs it.
     pub fn process_dequeued<C: Device>(
         &mut self,
         camera: &mut C,
         dequeued: Dequeued,
     ) -> Result<(), RunError> {
-        let started = Instant::now();
+        let Self { decoder, fanout } = self;
+        let frame_no = fanout.next_frame();
         let jpeg = camera.buffer(dequeued.index).and_then(|buf| {
             let used = usize::try_from(dequeued.bytes_used).ok()?;
             buf.get(..used)
         });
+        let started = Instant::now();
         let decoded = match jpeg {
-            Some(jpeg) => self.decoder.decode(jpeg).map_err(RunError::Decode),
+            Some(jpeg) => fanout
+                .pass_through(jpeg, frame_no)
+                .and_then(|()| decode_for(decoder, fanout, jpeg, frame_no)),
             None => Err(RunError::CameraBuffer {
                 index: dequeued.index,
                 bytes_used: dequeued.bytes_used,
@@ -291,8 +388,10 @@ impl<O: Device> Pipeline<O> {
         };
         let decode_elapsed = started.elapsed();
         camera.queue(dequeued.index, 0).map_err(RunError::Camera)?;
-        let frame = decoded?;
-        self.fanout.fan_out(&frame, decode_elapsed)
+        match decoded? {
+            Some(frame) => fanout.fan_out(&frame, decode_elapsed, frame_no),
+            None => Ok(()),
+        }
     }
 
     pub fn slots(&self) -> &[Slot<O>] {
@@ -327,11 +426,16 @@ pub fn open_slots(outputs: &[Output], input: &Mode) -> Result<Vec<Slot<V4l2Devic
                         source: FanoutError::Device(error),
                     }
                 })?;
-            Slot::new(
+            let mode = output.mode(input);
+            let open = match output.sink {
+                Sink::Yuyv(_) => Slot::new,
+                Sink::Mjpeg => Slot::passthrough,
+            };
+            open(
                 device,
-                output.mode.width,
-                output.mode.height,
-                output.mode.fps,
+                mode.width,
+                mode.height,
+                mode.fps,
                 input.fps,
                 BUFFERS_PER_SLOT,
             )
@@ -582,6 +686,88 @@ mod tests {
 
     fn frame() -> Vec<u8> {
         jpeg_422(64, 32)
+    }
+
+    fn passthrough(path: &str, buffer_len: usize) -> Slot<FakeDevice> {
+        let device = FakeDevice::new(PathBuf::from(path), Direction::Output, buffer_len);
+        Slot::passthrough(device, INPUT.width, INPUT.height, INPUT.fps, INPUT.fps, 2).unwrap()
+    }
+
+    #[test]
+    fn passthrough_slot_receives_the_jpeg_unchanged() {
+        let jpeg = frame();
+        let slots = vec![passthrough("/dev/video16", 8192)];
+        let mut pipeline = Pipeline::new(INPUT, slots).unwrap();
+        pipeline.process(&jpeg).unwrap();
+        let written = pipeline.slots()[0].device().written();
+        assert_eq!(written.len(), 1);
+        assert_eq!(
+            written[0].1 as usize,
+            jpeg.len(),
+            "bytesused is the JPEG length"
+        );
+        assert_eq!(&written[0].2[..jpeg.len()], jpeg.as_slice());
+    }
+
+    #[test]
+    fn passthrough_only_pipeline_does_not_decode() {
+        // A corrupt JPEG would fail decode; with no YUYV slot nothing decodes it.
+        let slots = vec![passthrough("/dev/video16", 8192)];
+        let mut pipeline = Pipeline::new(INPUT, slots).unwrap();
+        assert!(!pipeline.decodes());
+        pipeline.process(&[0u8; 16]).unwrap();
+        assert_eq!(pipeline.slots()[0].written(), 1);
+        let line = pipeline.stats_line(1000);
+        assert!(line.contains("input_fps=1.0"), "line: {line}");
+    }
+
+    #[test]
+    fn passthrough_is_written_even_when_decode_fails() {
+        let slots = vec![
+            passthrough("/dev/video16", 8192),
+            slot("/dev/video10", 64, 32, 60, vec![]),
+        ];
+        let mut pipeline = Pipeline::new(INPUT, slots).unwrap();
+        assert!(pipeline.decodes());
+        let result = pipeline.process(&[0u8; 16]);
+        assert!(matches!(result, Err(RunError::Decode(_))), "got {result:?}");
+        pipeline.process(&frame()).unwrap();
+        assert_eq!(pipeline.slots()[0].written(), 2, "passthrough slot");
+        assert_eq!(pipeline.slots()[1].written(), 1, "YUYV slot");
+    }
+
+    #[test]
+    fn oversize_jpeg_is_counted_and_yuyv_slots_still_written() {
+        let slots = vec![
+            passthrough("/dev/video16", 16),
+            slot("/dev/video10", 64, 32, 60, vec![]),
+        ];
+        let mut pipeline = Pipeline::new(INPUT, slots).unwrap();
+        pipeline.process(&frame()).unwrap();
+        assert!(pipeline.slots()[0].device().written().is_empty());
+        assert_eq!(pipeline.slots()[1].written(), 1);
+        let line = pipeline.stats_line(1000);
+        assert!(line.contains(" video16=0/0/1"), "line: {line}");
+    }
+
+    #[test]
+    fn process_dequeued_passes_camera_bytes_through_and_requeues() {
+        let jpeg = frame();
+        let mut camera = FakeDevice::new(PathBuf::from("/dev/video0"), Direction::Capture, 8192);
+        camera.request_buffers(1).unwrap();
+        camera.queue(0, 0).unwrap();
+        camera.push(Step::Frame(jpeg.clone()));
+        camera.push(Step::Frame(jpeg.clone()));
+        let slots = vec![passthrough("/dev/video16", 8192)];
+        let mut pipeline = Pipeline::new(INPUT, slots).unwrap();
+        for _ in 0..2 {
+            // Only one capture buffer: the second dequeue works only if the first was queued back.
+            let dequeued = camera.dequeue().unwrap().expect("frame ready");
+            pipeline.process_dequeued(&mut camera, dequeued).unwrap();
+        }
+        let written = pipeline.slots()[0].device().written();
+        assert_eq!(written.len(), 2);
+        assert_eq!(&written[1].2[..jpeg.len()], jpeg.as_slice());
     }
 
     #[test]

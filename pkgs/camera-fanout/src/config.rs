@@ -18,15 +18,34 @@ impl fmt::Display for Mode {
     }
 }
 
+/// What a slot receives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Sink {
+    /// Decoded frames, scaled to this mode and packed as YUYV.
+    Yuyv(Mode),
+    /// The camera's JPEGs unchanged, at the input mode.
+    Mjpeg,
+}
+
+/// The `--output` value that selects a passthrough slot.
+const MJPEG_SINK: &str = "mjpeg";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Output {
     pub path: PathBuf,
-    pub mode: Mode,
+    pub sink: Sink,
 }
 
 impl Output {
+    pub fn mode(&self, input: &Mode) -> Mode {
+        match &self.sink {
+            Sink::Yuyv(mode) => mode.clone(),
+            Sink::Mjpeg => input.clone(),
+        }
+    }
+
     pub fn every(&self, input: &Mode) -> u32 {
-        input.fps.checked_div(self.mode.fps).unwrap_or(0)
+        input.fps.checked_div(self.mode(input).fps).unwrap_or(0)
     }
 }
 
@@ -54,7 +73,7 @@ pub enum ConfigError {
         #[source]
         source: ParseIntError,
     },
-    #[error("output {value:?} has no '=' between the device path and the mode")]
+    #[error("output {value:?} has no '=' between the device path and the mode or 'mjpeg'")]
     OutputMissingEquals { value: String },
     #[error("output {value:?} has an empty device path")]
     OutputPathEmpty { value: String },
@@ -121,9 +140,14 @@ pub fn parse_output(s: &str) -> Result<Output, ConfigError> {
             value: s.to_owned(),
         });
     }
+    let sink = if mode == MJPEG_SINK {
+        Sink::Mjpeg
+    } else {
+        Sink::Yuyv(parse_mode(mode)?)
+    };
     Ok(Output {
         path: PathBuf::from(path),
-        mode: parse_mode(mode)?,
+        sink,
     })
 }
 
@@ -141,10 +165,12 @@ pub fn validate(input: &Mode, outputs: &[Output]) -> Result<(), ConfigError> {
     let mut seen: HashSet<&Path> = HashSet::with_capacity(outputs.len());
     for out in outputs {
         let path = &out.path;
-        let mode = &out.mode;
         if !seen.insert(path.as_path()) {
             return Err(ConfigError::DuplicatePath { path: path.clone() });
         }
+        let Sink::Yuyv(mode) = &out.sink else {
+            continue;
+        };
         if mode.width == 0 || mode.height == 0 {
             return Err(ConfigError::OutputZeroDimension {
                 path: path.clone(),
@@ -199,7 +225,14 @@ mod tests {
     fn output(path: &str, width: u32, height: u32, fps: u32) -> Output {
         Output {
             path: PathBuf::from(path),
-            mode: mode(width, height, fps),
+            sink: Sink::Yuyv(mode(width, height, fps)),
+        }
+    }
+
+    fn mjpeg(path: &str) -> Output {
+        Output {
+            path: PathBuf::from(path),
+            sink: Sink::Mjpeg,
         }
     }
 
@@ -439,5 +472,55 @@ mod tests {
     #[test]
     fn every_is_one_when_fps_match() {
         assert_eq!(output("/dev/video12", 1920, 1080, 60).every(&input()), 1);
+    }
+
+    #[test]
+    fn parse_output_accepts_mjpeg_passthrough() {
+        assert_eq!(
+            parse_output("/dev/video16=mjpeg"),
+            Ok(mjpeg("/dev/video16"))
+        );
+    }
+
+    #[test]
+    fn parse_output_rejects_empty_path_for_mjpeg() {
+        assert_eq!(
+            parse_output("=mjpeg"),
+            Err(ConfigError::OutputPathEmpty {
+                value: "=mjpeg".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn mjpeg_output_mode_is_the_input_mode() {
+        assert_eq!(mjpeg("/dev/video16").mode(&input()), input());
+        assert_eq!(
+            output("/dev/video11", 1280, 720, 30).mode(&input()),
+            mode(1280, 720, 30)
+        );
+    }
+
+    #[test]
+    fn mjpeg_output_takes_every_frame() {
+        assert_eq!(mjpeg("/dev/video16").every(&input()), 1);
+    }
+
+    #[test]
+    fn validate_accepts_mjpeg_with_odd_input_width() {
+        // Passthrough never packs YUYV, so only the input's own checks apply.
+        let outputs = [mjpeg("/dev/video16")];
+        assert_eq!(validate(&mode(1921, 1080, 60), &outputs), Ok(()));
+    }
+
+    #[test]
+    fn validate_rejects_duplicate_mjpeg_path() {
+        let outputs = [output("/dev/video16", 1280, 720, 30), mjpeg("/dev/video16")];
+        assert_eq!(
+            validate(&input(), &outputs),
+            Err(ConfigError::DuplicatePath {
+                path: PathBuf::from("/dev/video16")
+            })
+        );
     }
 }
