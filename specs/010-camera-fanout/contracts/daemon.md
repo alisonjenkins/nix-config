@@ -3,14 +3,18 @@
 ## Command line
 
 ```text
-camera-fanout --device <path> --input <W>x<H>@<FPS> --output <path>=<W>x<H>@<FPS> [--output ...]
+camera-fanout --device <path> --input <W>x<H>@<FPS> --output <path>=<W>x<H>@<FPS>|mjpeg [--output ...]
 ```
 
 | Flag | Required | Example |
 |---|---|---|
 | `--device` | yes | `/dev/webcam` |
 | `--input` | yes | `1920x1080@60` |
-| `--output` | one or more | `/dev/video11=1280x720@30` |
+| `--output` | one or more | `/dev/video11=1280x720@30`, `/dev/video16=mjpeg` |
+
+`<path>=mjpeg` is a passthrough slot.
+It is formatted MJPEG at the input size and fps, and gets each camera JPEG unchanged, with its own `bytesused`.
+A JPEG larger than the slot's buffer is dropped and counted, never truncated.
 
 Exit codes:
 
@@ -52,7 +56,7 @@ Per-minute summary, one line, `key=value`, ISO 8601 UTC timestamp from journald:
 stats input_fps=60.0 decode_ms_p50=3.9 decode_ms_p99=5.2 reopens=0 video11=1800/0 video12=0/1800 video13=1800/0 video14=3600/0 video15=1800/0
 ```
 
-Per slot `written/skipped`.
+Per slot `written/skipped`, then `/oversize` once a passthrough slot has dropped a frame too big for its buffer (`video16=1795/0/5`).
 
 Error lines always carry device, operation and errno:
 
@@ -72,5 +76,6 @@ slot error device=/dev/video13 op=VIDIOC_QBUF errno=EINVAL
 | `slots.<N>.exclusiveCaps` | bool | global `exclusiveCaps` |
 | `slots.<N>.pipewire` | bool | `!hideFromPipewire` |
 | `slots.<N>.fed` | bool | `true` |
+| `slots.<N>.format` | `"yuyv"` \| `"mjpeg"` | `"yuyv"`; `"mjpeg"` needs device mode and no width/height/framerate |
 
 `source = "pipewire"` with no `slots` set renders the same config as before this feature.

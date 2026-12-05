@@ -20,10 +20,12 @@ One v4l2loopback device the daemon writes.
 | every | u32 | derived: input fps / slot fps |
 | free_buffers | fixed list | mmap'd buffers not queued to the kernel |
 | written, skipped | u64 | counters for the stats line |
+| kind | YUYV \| MJPEG passthrough | passthrough: input size and fps, any width, no decode |
+| oversize | u64 | passthrough only: JPEGs larger than the buffer, dropped |
 
-Module-side slot (Nix) adds: `exclusiveCaps` (bool), `pipewire` (bool, visible to PipeWire), `fed` (bool, false for slot 1). Only `fed = true` slots become `--output` flags.
+Module-side slot (Nix) adds: `exclusiveCaps` (bool), `pipewire` (bool, visible to PipeWire), `fed` (bool, false for slot 1), `format` (`"yuyv"` or `"mjpeg"`). Only `fed = true` slots become `--output` flags.
 
-Validation at start-up, exit with a clear error on failure: duplicate paths, odd width, fps not dividing input fps, slot larger than input.
+Validation at start-up, exit with a clear error on failure: duplicate paths, odd width, fps not dividing input fps, slot larger than input. Passthrough slots are checked for duplicate paths only.
 
 ## Planes
 

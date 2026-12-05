@@ -64,6 +64,10 @@ Per camera frame, the daemon:
 3. Scales the planes once for each distinct output size.
 4. Packs YUYV into each due loopback's kernel buffer, then queues it.
 
+Passthrough slots skip steps 2 to 4.
+The daemon copies the camera's JPEG into them, before decoding.
+If every slot is passthrough, it never decodes.
+
 The daemon is single-threaded. It uses no GStreamer.
 
 The loopback slots:
@@ -76,11 +80,12 @@ The loopback slots:
 | 4 | video13 | 1280x720@30 | opentrack | 1 | no |
 | 5 | video14 | 1920x1080@60 | PipeWire: OBS | 0 | yes |
 | 6 | video15 | 1280x720@30 | PipeWire: browsers, portal | 0 | yes |
+| 7 | video16 | 1920x1080@60 MJPEG, undecoded | PipeWire: Photon | 0 | yes |
 
-Slots 5 and 6 use `exclusive_caps=0`.
+Slots 5, 6 and 7 use `exclusive_caps=0`.
 WirePlumber probes a device when it appears, before any writer exists.
 With `exclusive_caps=1` it would see an output-only device and never make a source node.
-PipeWire reads slots 5 and 6 through its own v4l2 monitor, the daemon-node path that works.
+PipeWire reads slots 5, 6 and 7 through its own v4l2 monitor, the daemon-node path that works.
 
 WirePlumber disables the physical camera, so only the decoder opens it.
 Slots 1 to 4 are hidden from PipeWire by `api.v4l2.path`.

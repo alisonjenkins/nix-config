@@ -144,6 +144,7 @@ All paths are relative to the repository root. The crate lives in `pkgs/camera-f
 - [X] T037 [P] Write `docs/adr/0072-one-decoder-owns-the-webcam.md`: the `EBUSY` finding, the client-node stall, options A/B/C/eBPF and why A, VA-API reset, final CPU and RSS numbers (FR-025). Link it from `docs/subsystems.md` and the module's top comment. Done except final CPU and RSS, which T031 fills in.
 - [X] T038 [P] Add a `camera-fanout` entry to `docs/subsystems.md` and a one-line pointer under Subsystems in `AGENTS.md`.
 - [ ] T039 Run `just check`, `nix build .#camera-fanout`, `nix build .#checks.x86_64-linux.camera-fanout-vm`, `nix build .#checks.x86_64-linux.virtual-cameras-eval`, `prek run --all-files`; fix failures.
+- [X] T039a Add an MJPEG passthrough slot kind (`--output <path>=mjpeg`, module `slots.<N>.format = "mjpeg"`) and ali-desktop slot 7 `/dev/video16` for Photon. Tested by crate unit tests, `checks.<system>.virtual-cameras-mjpeg-eval` and a passthrough subtest in `camera-fanout-vm`. Live once v4l2loopback is reloaded (reboot).
 - [ ] T040 Discard the `nix-config-wt-watchdog` worktree after asking the user.
 - [ ] T041 One week after deploy, check the journal for reopens and any manual restarts; record the result in the ADR (SC-004).
 
