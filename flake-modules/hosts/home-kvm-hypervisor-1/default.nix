@@ -18,6 +18,7 @@ in {
       self.nixosModules.nohang
       self.nixosModules.servers
       self.nixosModules.libvirtd
+      self.nixosModules.cloud-hypervisor-vms
       self.nixosModules.initrd-ssh
       self.nixosModules.vfio-isolate
       self.nixosModules.home-kvm-hypervisor-1-hardware
@@ -32,7 +33,7 @@ in {
       ({ config, inputs, lib, outputs, pkgs, ... }: {
         modules.nohang = {
           enable = true;
-          extraProtectedProcesses = [ "libvirtd" "qemu-system-x86_64" ];
+          extraProtectedProcesses = [ "libvirtd" "qemu-system-x86_64" "cloud-hypervisor" ];
         };
         modules.base = {
           enable = true;
@@ -365,6 +366,37 @@ in {
           };
         };
 
+        # VMs under cloud-hypervisor (ADR 0071, docs/cloud-hypervisor-vms.md).
+        # Same MACs, vCPUs, memory and queue counts as the libvirt domain they
+        # replace. The disk is the libvirt qcow2 converted to raw.
+        modules.cloudHypervisorVms = {
+          enable = true;
+          vms.download-server-1 = {
+            vcpus = 6;
+            memoryMiB = 8192;
+            disks = [ {
+              path = "/var/lib/cloud-hypervisor/download-server-1.raw";
+              numQueues = 4;
+            } ];
+            nics = [
+              {
+                tap = "vm-dl-lan";
+                inherit (outputs.lib.homeLan.hosts.download-server-1) mac;
+                bridge = "br0";
+              }
+              {
+                # Jumbo storage network to home-storage-server-1 (NFS).
+                # Must match storageMac in download-server-1's config, which
+                # names this NIC stor0 by MAC.
+                tap = "vm-dl-stor";
+                mac = "52:54:00:0a:29:40";
+                bridge = "br-storage";
+                mtu = 9000;
+              }
+            ];
+          };
+        };
+
         virtualisation = {
           # libvirt, QEMU and friends come from modules/libvirtd, which takes
           # them all from pkgs.virtStack (overlays/default.nix).
@@ -375,7 +407,11 @@ in {
               "qemu:///system" = {
                 domains = [
                   {
-                    active = true;
+                    # Moved to cloud-hypervisor (modules.cloudHypervisorVms
+                    # below, ADR 0071). Kept defined but stopped for rollback:
+                    # stop cloud-hypervisor-download-server-1, set this true,
+                    # deploy. Remove once the new VM has run for a week.
+                    active = false;
                     definition = pkgs.writeText "download-server-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/download-server-1.xml.nix") {inherit pkgs;});
                   }
                   {
