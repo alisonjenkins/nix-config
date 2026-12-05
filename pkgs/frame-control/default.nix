@@ -58,14 +58,16 @@ appimageTools.wrapType2 {
   # ~/.ssh/config (a link to a root-owned /nix/store file) shows up owned by
   # nobody, and ssh refuses it: "Bad owner or permissions on
   # ~/.ssh/config". Each launch copies it to a private file the user owns
-  # and binds that over it inside the sandbox only.
+  # and binds that over it inside the sandbox only. bwrap can't mount on a
+  # symlink, so the bind goes over the store file the link resolves to
+  # (/nix is bound into the sandbox, so that path is a plain file there).
   extraPreBwrapCmds = ''
     frame_control_ssh=()
     if [[ -L "$HOME/.ssh/config" && -r "$HOME/.ssh/config" ]]; then
       frame_control_dir="''${XDG_RUNTIME_DIR:-/tmp}/frame-control"
       ${coreutils}/bin/mkdir -p -m 700 "$frame_control_dir"
       ${coreutils}/bin/install -m 600 "$HOME/.ssh/config" "$frame_control_dir/ssh_config"
-      frame_control_ssh=(--ro-bind "$frame_control_dir/ssh_config" "$HOME/.ssh/config")
+      frame_control_ssh=(--ro-bind "$frame_control_dir/ssh_config" "$(${coreutils}/bin/readlink -f "$HOME/.ssh/config")")
     fi
   '';
   extraBwrapArgs = [ ''"''${frame_control_ssh[@]}"'' ];
