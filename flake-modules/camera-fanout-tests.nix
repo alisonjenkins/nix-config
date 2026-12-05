@@ -160,7 +160,8 @@ in
         pkgs.writeText "virtual-cameras-mjpeg-eval" execStart;
 
       # NixOS VM test for pkgs/camera-fanout. The guest has a v4l2loopback
-      # "camera" (/dev/video10) and four output slots (/dev/video11-14), so the
+      # "camera" (/dev/video10), four YUYV output slots (/dev/video11-14) and one
+      # MJPEG passthrough slot (/dev/video15, exclusive_caps=0), so the
       # daemon's real V4L2 ioctls run against a kernel driver. No host
       # /dev/video* device is opened.
       #
@@ -182,7 +183,7 @@ in
           boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
           boot.kernelModules = [ "v4l2loopback" ];
           boot.extraModprobeConfig = ''
-            options v4l2loopback devices=5 video_nr=10,11,12,13,14 card_label="Camera,Slot1,Slot2,Slot3,Slot4" exclusive_caps=1,1,1,1,1 max_buffers=2
+            options v4l2loopback devices=6 video_nr=10,11,12,13,14,15 card_label="Camera,Slot1,Slot2,Slot3,Slot4,Passthrough" exclusive_caps=1,1,1,1,1,0 max_buffers=2
           '';
 
           environment.systemPackages = [
@@ -194,7 +195,7 @@ in
 
         testScript = ''
           WRITER = "ffmpeg -nostdin -loglevel error -re -loop 1 -framerate 30 -start_number 0 -i ${self + "/pkgs/camera-fanout/tests/fixtures"}/frame-%d.jpg -c:v copy -f v4l2 /dev/video10"
-          DAEMON = "camera-fanout --device /dev/video10 --input 1920x1080@60 --output /dev/video11=1280x720@30 --output /dev/video12=1280x720@30 --output /dev/video13=1280x720@30 --output /dev/video14=1280x720@30"
+          DAEMON = "camera-fanout --device /dev/video10 --input 1920x1080@60 --output /dev/video11=1280x720@30 --output /dev/video12=1280x720@30 --output /dev/video13=1280x720@30 --output /dev/video14=1280x720@30 --output /dev/video15=mjpeg"
 
           def start_writer():
               machine.succeed("pkill -x ffmpeg || true")
@@ -218,7 +219,7 @@ in
                   assert size == SLOT_BYTES, f"slot {n}: {size} bytes, want {SLOT_BYTES} (60 frames)"
 
           machine.wait_for_unit("multi-user.target")
-          machine.wait_until_succeeds("test -e /dev/video10 && test -e /dev/video14", timeout=60)
+          machine.wait_until_succeeds("test -e /dev/video10 && test -e /dev/video15", timeout=60)
 
           with subtest("v4l2loopback accepts MJPG as an output format"):
               start_writer()
@@ -236,6 +237,15 @@ in
 
           with subtest("four concurrent readers each get 60 frames"):
               read_all_slots()
+
+          with subtest("passthrough slot serves the camera's JPEGs"):
+              machine.wait_until_succeeds("v4l2-ctl -d /dev/video15 --get-fmt-video | grep -q MJPG", timeout=60)
+              machine.succeed("timeout 30 v4l2-ctl -d /dev/video15 --stream-mmap --stream-count=10 --stream-to=/tmp/pass.mjpg")
+              head = machine.succeed("head -c 2 /tmp/pass.mjpg | od -An -tx1").split()
+              assert head == ["ff", "d8"], f"passthrough frame starts {head}, want ff d8"
+              # Per-frame bytesused: 10 frames stay far below 10 full 1080p buffers.
+              size = int(machine.succeed("stat -c %s /tmp/pass.mjpg"))
+              assert 0 < size < 10 * 1920 * 1080, f"passthrough read {size} bytes"
 
           with subtest("writer stop and restart: daemon recovers without exiting"):
               machine.succeed("pkill -x ffmpeg")
