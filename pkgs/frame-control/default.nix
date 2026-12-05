@@ -1,6 +1,7 @@
 {
   lib,
   appimageTools,
+  coreutils,
   fetchurl,
   makeWrapper,
   writeShellApplication,
@@ -52,6 +53,22 @@ appimageTools.wrapType2 {
   # Setup and every transfer shell out to ssh/scp/rsync on the PC. adb ships
   # inside the AppImage (resources/tools/adb).
   extraPkgs = _: [ openssh rsync ];
+
+  # The sandbox maps only the user's own uid, so Home Manager's
+  # ~/.ssh/config (a link to a root-owned /nix/store file) shows up owned by
+  # nobody, and ssh refuses it: "Bad owner or permissions on
+  # ~/.ssh/config". Each launch copies it to a private file the user owns
+  # and binds that over it inside the sandbox only.
+  extraPreBwrapCmds = ''
+    frame_control_ssh=()
+    if [[ -L "$HOME/.ssh/config" && -r "$HOME/.ssh/config" ]]; then
+      frame_control_dir="''${XDG_RUNTIME_DIR:-/tmp}/frame-control"
+      ${coreutils}/bin/mkdir -p -m 700 "$frame_control_dir"
+      ${coreutils}/bin/install -m 600 "$HOME/.ssh/config" "$frame_control_dir/ssh_config"
+      frame_control_ssh=(--ro-bind "$frame_control_dir/ssh_config" "$HOME/.ssh/config")
+    fi
+  '';
+  extraBwrapArgs = [ ''"''${frame_control_ssh[@]}"'' ];
 
   nativeBuildInputs = [ makeWrapper ];
 
