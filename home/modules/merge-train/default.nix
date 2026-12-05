@@ -95,6 +95,17 @@ let
 in
 {
   options.modules.mergeTrain = {
+    package = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      example = lib.literalExpression "pkgs.merge-train";
+      description = ''
+        The Rust merge train (pkgs/merge-train). It reads the same QUEUE_*
+        variables and lands PRs the same way as merge-train.sh, and brings
+        its own helper scripts. Null runs merge-train.sh instead.
+      '';
+    };
+
     repos = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule repoOptions);
       default = { };
@@ -133,7 +144,10 @@ in
             # Quoted: systemd splits an unquoted Environment= value on spaces.
             "\"QUEUE_REQUIRED_CHECKS=${lib.concatStringsSep " " r.requiredChecks}\""
           ] ++ lib.optional (r.sshAuthSock != null) "SSH_AUTH_SOCK=${r.sshAuthSock}";
-          ExecStart = "${pkgs.bash}/bin/bash ${script}";
+          ExecStart =
+            if cfg.package != null
+            then "${cfg.package}/bin/merge-train"
+            else "${pkgs.bash}/bin/bash ${script}";
         };
       })
       cfg.repos;
