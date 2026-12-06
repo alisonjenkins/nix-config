@@ -540,6 +540,7 @@ in {
           frameControl.enable = true;
           framePort.enable = true;
           frameDongle.disablePowerSave = true;
+          frameDongle.preserveMacAddress = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
