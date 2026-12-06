@@ -246,8 +246,16 @@ in
     };
     frameDongle.disablePowerSave = lib.mkEnableOption ''
       turning Wi-Fi power saving off on the Steam Frame's USB dongle
-      (rtw89_8852cu, kernel 7.2+). With power save on, the link to the
-      headset drops and stutters
+      (rtw89_8852cu, kernel 7.2+). Covers 802.11 power save (iw and
+      NetworkManager), rtw89_core low-power mode (disable_ps_mode=Y), USB
+      autosuspend on 28de:2432, and rtw89 inactive power save (disable_dm bit
+      0x20) when debugfs is mounted
+    '';
+    frameDongle.preserveMacAddress = lib.mkEnableOption ''
+      keeping the permanent MAC address on the Steam Frame's USB dongle
+      (rtw89_8852cu) during scans and connections. NetworkManager's default
+      scan MAC randomisation takes the interface down and up on every scan
+      cycle, holding rtnl_lock for 10-15 s during rtw89 USB re-init
     '';
     enableOpenSourceVR = lib.mkOption {
       type = lib.types.bool;
@@ -647,12 +655,71 @@ in
     ];
   })
 
-  (lib.mkIf (cfg.enable && cfg.frameDongle.disablePowerSave) {
-    # Matched by driver, so only the Frame's dongle is touched and any other
-    # Wi-Fi card keeps its own setting. This covers the dongle as soon as it
-    # appears, whoever brings the link up.
+  (lib.mkIf (cfg.enable && cfg.frameDongle.disablePowerSave) (let
+    # Bit 5 (0x20) in rtw89's debugfs disable_dm mask is RTW89_DM_IPS; the
+    # disable_ps_mode module parameter only stops LPS, not inactive power save.
+    frameDongleInit = pkgs.writeShellApplication {
+      name = "steam-frame-dongle-init";
+      runtimeInputs = [ pkgs.iw ];
+      text = ''
+        if [ "$#" -lt 1 ] || [ -z "$1" ]; then
+          printf 'event=frame_dongle_init status=error reason=missing_iface\n' >&2
+          exit 1
+        fi
+
+        iface="$1"
+        sysfs_net="''${FRAME_DONGLE_SYSFS_NET:-/sys/class/net}"
+        debugfs_ieee="''${FRAME_DONGLE_DEBUGFS_IEEE80211:-/sys/kernel/debug/ieee80211}"
+        ips_bit=$((0x20))
+        status=0
+
+        if [ "''${FRAME_DONGLE_SKIP_IW:-0}" != "1" ]; then
+          if ! iw dev "$iface" set power_save off; then
+            printf 'event=frame_dongle_iw_fail iface=%q\n' "$iface" >&2
+            status=1
+          fi
+        fi
+
+        phy_file="$sysfs_net/$iface/phy80211/name"
+        if [ ! -r "$phy_file" ]; then
+          printf 'event=frame_dongle_ips_skip reason=no_phy iface=%q\n' "$iface" >&2
+          exit "$status"
+        fi
+        phy="$(<"$phy_file")"
+
+        dm_file="$debugfs_ieee/$phy/rtw89/disable_dm"
+        if [ ! -w "$dm_file" ]; then
+          printf 'event=frame_dongle_ips_skip reason=debugfs_unavailable iface=%q phy=%q path=%q\n' \
+            "$iface" "$phy" "$dm_file" >&2
+          exit "$status"
+        fi
+
+        first_line=""
+        IFS= read -r first_line < "$dm_file" || true
+        if [[ ! "$first_line" =~ 0[xX]([0-9a-fA-F]+) ]]; then
+          printf 'event=frame_dongle_ips_skip reason=unexpected_format iface=%q phy=%q line=%q\n' \
+            "$iface" "$phy" "$first_line" >&2
+          exit "$status"
+        fi
+        cur=$((16#''${BASH_REMATCH[1]}))
+
+        next=$((cur | ips_bit))
+        if [ "$next" -ne "$cur" ]; then
+          printf '0x%x\n' "$next" > "$dm_file"
+          printf 'event=frame_dongle_ips_disabled iface=%q phy=%q prev=0x%x next=0x%x\n' \
+            "$iface" "$phy" "$cur" "$next" >&2
+        fi
+        exit "$status"
+      '';
+    };
+  in {
+    boot.extraModprobeConfig = ''
+      options rtw89_core disable_ps_mode=Y
+    '';
+
     services.udev.extraRules = ''
-      ACTION=="add", SUBSYSTEM=="net", DRIVERS=="rtw89_8852cu", RUN+="${pkgs.iw}/bin/iw dev $name set power_save off"
+      ACTION=="add|change", SUBSYSTEM=="net", DRIVERS=="rtw89_8852cu", RUN+="${frameDongleInit}/bin/steam-frame-dongle-init $name"
+      ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="28de", ATTR{idProduct}=="2432", ATTR{power/control}="on"
     '';
 
     # NetworkManager sets power save again on every activation, and its
@@ -662,6 +729,21 @@ in
       "connection-steam-frame-dongle" = {
         match-device = "driver:rtw89_8852cu";
         "wifi.powersave" = 2;
+      };
+    };
+  }))
+
+  (lib.mkIf (cfg.enable && cfg.frameDongle.preserveMacAddress) {
+    # Named [device-*] and [connection-*] sections take precedence over the
+    # bare [device] / [connection] defaults in NetworkManager.conf(5).
+    networking.networkmanager.settings = lib.mkIf config.networking.networkmanager.enable {
+      "device-steam-frame-dongle" = {
+        match-device = "driver:rtw89_8852cu";
+        "wifi.scan-rand-mac-address" = false;
+      };
+      "connection-steam-frame-dongle" = {
+        match-device = "driver:rtw89_8852cu";
+        "wifi.cloned-mac-address" = "permanent";
       };
     };
   })
