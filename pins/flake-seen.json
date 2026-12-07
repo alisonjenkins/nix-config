@@ -72,6 +72,10 @@
         {
           "rev": "af86ba587d96ab1bfce924c708dcd97df84c398e",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "a43e10a23d457ca3eacacbbcbfbe53c23415a0d9",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -106,6 +110,10 @@
         {
           "rev": "63721512e2c96f940a270931d83ed79cc5e57497",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "47d60cdb05938286ffaa99a5a8bdb88fff23b983",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -193,6 +201,10 @@
         {
           "rev": "d15e3153dbda6a8522483f696395d68618ff45a9",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "c57518d5cda127bfc584a97a0e6f3dc40ca61953",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -257,6 +269,10 @@
         {
           "rev": "f06f91ad43ac40f9919a32d671feff3777260870",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "b477e688fdb29844e805cc87dd2417875fbdb853",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -403,6 +419,10 @@
         {
           "rev": "dc814325a5da6712f1eaa5f99cfa5f9ce4aa3cb5",
           "first_seen": "2026-11-30"
+        },
+        {
+          "rev": "8b44a868d76dad6f757029e918541b3803a3539d",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -437,6 +457,10 @@
         {
           "rev": "d01179ea63a945e81e344e3468c4d5964e89d329",
           "first_seen": "2026-12-04"
+        },
+        {
+          "rev": "63771ad9cbd476931681191c1b93cd9a8a497dc0",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -466,6 +490,10 @@
         {
           "rev": "274a526859231d19c0de183ffb3b97857461b6c8",
           "first_seen": "2026-12-01"
+        },
+        {
+          "rev": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -560,6 +588,10 @@
         {
           "rev": "e879898923f4195890ba0096358ea2062ea442c0",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "725b2bdc8fe46c9da1d7a5697b48168c33714f3b",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -685,6 +717,10 @@
         {
           "rev": "077ddb546172105a8cefea9229bbd2577a7fc9a0",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "6025fe656ae5252df03e668aa072f4f1b9a13b5c",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -758,6 +794,10 @@
         {
           "rev": "ed7aa32cff8dfd50591c1c5cb6c11d55d6524286",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "30385fee9ba13e48bc837c3a4904c51c7c441c43",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -848,6 +888,10 @@
         {
           "rev": "d797e27c9d03344ffafabb8552549441517b04df",
           "first_seen": "2026-12-04"
+        },
+        {
+          "rev": "c60841d57ffe90c58b845298e873b63cca15afdd",
+          "first_seen": "2026-12-07"
         }
       ]
     },
@@ -945,6 +989,10 @@
         {
           "rev": "3fbf7eed3c215aba7a64e37d4e75a28538d080b8",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "de14ed464de4f887db6b6679db3d3efa295deb41",
+          "first_seen": "2026-12-07"
         }
       ]
     }
