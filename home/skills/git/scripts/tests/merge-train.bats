@@ -628,7 +628,7 @@ origin_sha() {
   ! git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$main_tip"
 
   grep -q '^gh pr edit 2 --add-label queue:conflict$' "$MT_FIX/calls.log"
-  grep -q '^gh pr comment 2 --body The merge train could not merge this PR with the PRs ahead of it (conflict).' "$MT_FIX/calls.log"
+  grep -q '^gh pr comment 2 --body The merge train could not merge this PR into `main` (conflict' "$MT_FIX/calls.log"
 }
 
 @test "14. split: incompatible pair causes bisect, good PRs land, culprit gets queue:failed" {
@@ -1282,4 +1282,63 @@ sign_new_commits() {
   run bash "$script"
   [ "$status" -eq 0 ]
   [[ "$output" != *"error: exit"* ]]
+}
+
+@test "56. a PR that clashes only with a PR ahead of it waits for the next train, then conflicts on the new main" {
+  make_pr 1 feat-1 shared.txt "line-from-1"
+  make_pr 2 feat-2 shared.txt "line-from-2"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #2: conflicts with a PR ahead of it in this train but not with main; leaving it queued for the next train"* ]]
+  [[ "$output" == *"PR #2: merge conflict with main; labelling queue:conflict"* ]]
+
+  # The label comes only once PR 1 is on main: the first train built without PR 2.
+  landed_line="$(grep -n '^gh pr comment 1 --body Merged in train' "$MT_FIX/calls.log" | head -1 | cut -d: -f1)"
+  label_line="$(grep -n '^gh pr edit 2 --add-label queue:conflict$' "$MT_FIX/calls.log" | head -1 | cut -d: -f1)"
+  [ -n "$landed_line" ]
+  [ -n "$label_line" ]
+  [ "$landed_line" -lt "$label_line" ]
+}
+
+@test "57. a red train that left a clashing PR out does not label it conflicted before the PR ahead of it lands" {
+  export QUEUE_BATCH_MAX=4
+  make_pr 1 feat-1 shared.txt "line-from-1"
+  make_pr 2 feat-2 shared.txt "line-from-2"
+  make_pr 3 feat-3 other.txt
+  # PR 3 passes its own checks but fails in any train that holds PR 1 with it.
+  echo "shared.txt other.txt" >"$MT_FIX/bad-pairs"
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"PR #2: conflicts with a PR ahead of it in this train but not with main"* ]]
+  [[ "$output" == *"train red; halving"* ]]
+
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+  grep -q '^gh pr edit 3 --add-label queue:failed$' "$MT_FIX/calls.log"
+  landed_line="$(grep -n '^gh pr comment 1 --body Merged in train' "$MT_FIX/calls.log" | head -1 | cut -d: -f1)"
+  label_line="$(grep -n '^gh pr edit 2 --add-label queue:conflict$' "$MT_FIX/calls.log" | head -1 | cut -d: -f1)"
+  [ "$landed_line" -lt "$label_line" ]
+}
+
+@test "58. a PR that conflicts with main itself is labelled at once and the comment names the files" {
+  printf 'base-version\n' >"$MT_REPO/shared.txt"
+  git -C "$MT_REPO" add shared.txt
+  git -C "$MT_REPO" commit -q -m "add shared.txt"
+  git -C "$MT_REPO" push -q origin main
+  make_pr 1 feat-1 shared.txt "line-from-1"
+  printf 'changed-on-main\n' >"$MT_REPO/shared.txt"
+  git -C "$MT_REPO" commit -q -am "change shared.txt on main"
+  git -C "$MT_REPO" push -q origin main
+  make_pr 2 feat-2 other.txt
+
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"leaving it queued for the next train"* ]]
+
+  grep -q '^gh pr edit 1 --add-label queue:conflict$' "$MT_FIX/calls.log"
+  grep -q '^gh pr comment 1 --body The merge train could not merge this PR into `main` (conflict in: `shared.txt`)\. Merge `main` into it' "$MT_FIX/calls.log"
+  sha2="$(jq -r '.[] | select(.number==2) | .headRefOid' "$MT_FIX/prs.json")"
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha2" "$(origin_sha refs/heads/main)"
 }
