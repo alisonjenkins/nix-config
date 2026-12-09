@@ -118,15 +118,9 @@ in {
           modules.observabilityStack.enable = true;
           modules.overseer.enable = true;
 
-          # Batches PRs labelled queue:ready into one tested train and
-          # fast-forwards main to it (decision git/0004). Its checkout is a
-          # clone used by nothing else, never ~/git/personal/nix-config.
-          # flake-check and cve-scan are the PR gates of docs/update-policy.md.
-          modules.mergeTrain.repos.nix-config = {
-            repo = "alisonjenkins/nix-config";
-            worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
-            requiredChecks = [ "flake-check" "cve-scan" ];
-          };
+          # nix-config's merge train runs as the merge-train CronJob in the
+          # home cluster (decision git/0006), so it has no entry here: two
+          # trains on one repo force-push each other's queue/train.
 
           # Kobo Libra Colour annotations into the vault over Wi-Fi.
           # Kobo side: Cobalt setup (SSH key ~/.ssh/kobo_cobalt).
