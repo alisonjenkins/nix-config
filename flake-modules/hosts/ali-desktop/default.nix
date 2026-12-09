@@ -540,6 +540,7 @@ in {
           frameControl.enable = true;
           framePort.enable = true;
           frameDongle.disablePowerSave = true;
+          frameDongle.preserveMacAddress = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -1350,6 +1351,10 @@ in {
               ];
             };
           };
+
+          # Cap persistent journal size so kernel driver warning storms (such as
+          # rtw89_usb WARN_ON(!sband)) cannot grow logs unboundedly.
+          journald.settings.Journal.SystemMaxUse = "1G";
 
           # nixpkgs' niri module turns gnome-keyring on as a side effect of
           # programs.niri.enable. pam_gnome_keyring then starts the daemon
