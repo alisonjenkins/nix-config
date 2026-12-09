@@ -8,6 +8,11 @@ paths:
 
 # nix-config workflows
 
+## Before changing anything
+- Run the deployed copy of a script on `PATH` by default. Use the copy from the worktree or branch that holds a change (`scripts/`, `pkgs/`) only when the deployed one is broken and that change fixes it, or when you need to check the new version's behaviour. Say which copy you ran and why.
+- Find how the target host installs a package before overriding it: grep `flake-modules/hosts/<hostname>/` and `modules/` as well as `home/`. A home-manager override does nothing when a system module installs it. Put version overrides in a shared overlay (`overlays/`) so both paths get them.
+- Before recommending a packaged tool, compare the pinned version with the latest upstream release and check for known bugs. If the pin is stale, use `pkgs.master` or an overlay, and register the pin (`pins` skill).
+
 ## Modify configs
 1. Edit `modules/`, `home/`, or `flake-modules/hosts/<hostname>/`
 2. `just test`: temporary activation (reverts on reboot)
