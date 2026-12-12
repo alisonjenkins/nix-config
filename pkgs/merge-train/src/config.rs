@@ -1,0 +1,178 @@
+//! Run settings, read once at startup from the same `QUEUE_*` variables
+//! the bash train uses.
+
+pub const READY_LABEL: &str = "queue:ready";
+pub const HOLD_LABEL: &str = "queue:hold";
+pub const CONFLICT_LABEL: &str = "queue:conflict";
+pub const FAILED_LABEL: &str = "queue:failed";
+pub const REQUIRED_OWNER: &str = "alisonjenkins";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub worktree: Option<String>,
+    pub remote: String,
+    pub base: String,
+    pub batch_max: usize,
+    pub allowed_repos: Vec<String>,
+    pub required_checks: Vec<String>,
+    pub train_branch: String,
+    pub poll_interval: u64,
+    pub checks_register_timeout: u64,
+    pub ci_timeout: u64,
+    pub max_rebuilds: u32,
+    pub gh_retries: u32,
+    pub gh_retry_delay: u64,
+    /// `None` means follow `commit.gpgsign`.
+    pub require_signed: Option<bool>,
+    pub script_dir: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ConfigError {
+    #[error("{var} must be a non-negative whole number, got '{value}'")]
+    NotANumber { var: &'static str, value: String },
+    #[error("QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got '{0}'")]
+    RequireSigned(String),
+}
+
+impl Config {
+    /// `lookup` returns the value of an environment variable. Variables
+    /// that are set but empty count as set, as in the bash `${VAR:-}`
+    /// forms that the train uses for strings.
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
+        let text = |var: &str, default: &str| -> String {
+            match lookup(var) {
+                Some(value) if !value.is_empty() => value,
+                _ => default.to_owned(),
+            }
+        };
+        let number = |var: &'static str, default: u64| -> Result<u64, ConfigError> {
+            match lookup(var) {
+                Some(value) if !value.is_empty() => value
+                    .parse()
+                    .map_err(|_| ConfigError::NotANumber { var, value }),
+                _ => Ok(default),
+            }
+        };
+        let words = |var: &str| -> Vec<String> {
+            lookup(var)
+                .unwrap_or_default()
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect()
+        };
+
+        let require_signed = match lookup("QUEUE_REQUIRE_SIGNED").as_deref() {
+            None | Some("") => None,
+            Some("true") => Some(true),
+            Some("false") => Some(false),
+            Some(other) => return Err(ConfigError::RequireSigned(other.to_owned())),
+        };
+
+        Ok(Self {
+            worktree: lookup("QUEUE_WORKTREE").filter(|w| !w.is_empty()),
+            remote: text("QUEUE_REMOTE", "origin"),
+            base: text("QUEUE_BASE", "main"),
+            batch_max: usize::try_from(number("QUEUE_BATCH_MAX", 8)?).unwrap_or(usize::MAX),
+            allowed_repos: words("QUEUE_ALLOWED_REPOS"),
+            required_checks: words("QUEUE_REQUIRED_CHECKS"),
+            train_branch: text("QUEUE_TRAIN_BRANCH", "queue/train"),
+            poll_interval: number("QUEUE_POLL_INTERVAL", 30)?,
+            checks_register_timeout: number("QUEUE_CHECKS_REGISTER_TIMEOUT", 600)?,
+            ci_timeout: number("QUEUE_CI_TIMEOUT", 10800)?,
+            max_rebuilds: u32::try_from(number("QUEUE_MAX_REBUILDS", 3)?).unwrap_or(u32::MAX),
+            gh_retries: u32::try_from(number("QUEUE_GH_RETRIES", 4)?).unwrap_or(u32::MAX),
+            gh_retry_delay: number("QUEUE_GH_RETRY_DELAY", 15)?,
+            require_signed,
+            script_dir: lookup("QUEUE_SCRIPT_DIR").filter(|d| !d.is_empty()),
+        })
+    }
+
+    pub fn from_env() -> Result<Self, ConfigError> {
+        Self::from_lookup(|var| std::env::var(var).ok())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn cfg(pairs: &[(&str, &str)]) -> Result<Config, ConfigError> {
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        Config::from_lookup(|var| map.get(var).cloned())
+    }
+
+    #[test]
+    fn defaults_match_the_bash_train() {
+        let c = cfg(&[]).unwrap();
+        assert_eq!(c.remote, "origin");
+        assert_eq!(c.base, "main");
+        assert_eq!(c.batch_max, 8);
+        assert_eq!(c.train_branch, "queue/train");
+        assert_eq!(c.poll_interval, 30);
+        assert_eq!(c.checks_register_timeout, 600);
+        assert_eq!(c.ci_timeout, 10800);
+        assert_eq!(c.max_rebuilds, 3);
+        assert_eq!(c.gh_retries, 4);
+        assert_eq!(c.gh_retry_delay, 15);
+        assert_eq!(c.require_signed, None);
+        assert!(c.allowed_repos.is_empty());
+    }
+
+    #[test]
+    fn reads_overrides_and_word_lists() {
+        let c = cfg(&[
+            ("QUEUE_BATCH_MAX", "2"),
+            ("QUEUE_ALLOWED_REPOS", "a/b c/d"),
+            ("QUEUE_REQUIRED_CHECKS", "build  test"),
+            ("QUEUE_BASE", "trunk"),
+        ])
+        .unwrap();
+        assert_eq!(c.batch_max, 2);
+        assert_eq!(c.allowed_repos, vec!["a/b", "c/d"]);
+        assert_eq!(c.required_checks, vec!["build", "test"]);
+        assert_eq!(c.base, "trunk");
+    }
+
+    #[test]
+    fn an_empty_value_falls_back_to_the_default() {
+        assert_eq!(cfg(&[("QUEUE_BASE", "")]).unwrap().base, "main");
+    }
+
+    #[test]
+    fn a_non_number_is_refused_by_name() {
+        let err = cfg(&[("QUEUE_POLL_INTERVAL", "soon")]).unwrap_err();
+        assert_eq!(
+            err,
+            ConfigError::NotANumber {
+                var: "QUEUE_POLL_INTERVAL",
+                value: "soon".into()
+            }
+        );
+    }
+
+    #[test]
+    fn require_signed_takes_true_false_or_nothing() {
+        assert_eq!(
+            cfg(&[("QUEUE_REQUIRE_SIGNED", "true")])
+                .unwrap()
+                .require_signed,
+            Some(true)
+        );
+        assert_eq!(
+            cfg(&[("QUEUE_REQUIRE_SIGNED", "false")])
+                .unwrap()
+                .require_signed,
+            Some(false)
+        );
+        assert_eq!(
+            cfg(&[("QUEUE_REQUIRE_SIGNED", "maybe")]).unwrap_err(),
+            ConfigError::RequireSigned("maybe".into())
+        );
+    }
+}

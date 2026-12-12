@@ -4,7 +4,7 @@
 # Published to ghcr.io/alisonjenkins/merge-train by
 # .github/workflows/merge-train-image.yaml.
 { self, ... }: {
-  perSystem = { pkgs, lib, system, ... }:
+  perSystem = { pkgs, lib, system, self', ... }:
     let
       scripts = pkgs.runCommand "merge-train-scripts" { } ''
         mkdir -p $out/share/merge-train
@@ -63,6 +63,7 @@
               "HOME=/home/train"
               "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
               "GIT_SSL_CAINFO=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+              "MERGE_TRAIN_BIN=${self'.packages.merge-train}/bin/merge-train"
               "MERGE_TRAIN_SCRIPT=${scripts}/share/merge-train/merge-train.sh"
               "GH_NO_UPDATE_NOTIFIER=1"
               "GH_PROMPT_DISABLED=1"
