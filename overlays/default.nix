@@ -266,7 +266,20 @@ in
       else prev.fish;
 
     # Electron 43 renders Obsidian blank (webFrame API removed); 44 works.
-    obsidian = prev.obsidian.override { electron = final.electron_44-bin; };
+    # nixpkgs renames the argument when it pins Obsidian to one Electron
+    # (`electron` became `electron_43` in nixos-26.11 on 2026-12-08), and an
+    # override naming the old one breaks evaluation of every desktop host.
+    # Override whichever electron* argument the package takes, and fail with
+    # a clear message if it takes none.
+    obsidian =
+      let
+        electronArgs = builtins.filter (prev.lib.hasPrefix "electron")
+          (builtins.attrNames (prev.lib.functionArgs prev.obsidian.override));
+      in
+      if electronArgs == [ ] then
+        throw "overlays/default.nix: nixpkgs obsidian takes no electron* argument any more; update or drop the Electron 44 override"
+      else
+        prev.obsidian.override (prev.lib.genAttrs electronArgs (_: final.electron_44-bin));
   };
 
   # When applied, the stable nixpkgs set (declared in the flake inputs) will
