@@ -164,6 +164,7 @@ Detail in `docs/subsystems.md`; read the entry before touching the code.
 - **Kernel livepatch** (`scripts/livepatch`, skill `.claude/skills/kernel-livepatch`): hand-written rebootless kernel patches for the Hetzner nodes (x86_64, `CONFIG_LIVEPATCH`).
 - **`modules.rustBuildCache`** (`home/modules/rust-build-cache`): ADR 0043.
 - **Cloud kit** (`pkgs/cloud-kit`, `flake-modules/cloud-kit.nix`, `.github/workflows/cloud-kit.yaml`): skills, mandates and tools for Claude cloud sessions, `docs/cloud-kit.md`. Edit `home/skills/`, never the `cloud-kit` release.
+- **Camera fan-out** (`pkgs/camera-fanout`, `modules/virtual-cameras`): one daemon owns the webcam and feeds every virtual camera slot, `docs/subsystems.md`, `specs/010-camera-fanout/`.
 
 ## Development Workflow
 

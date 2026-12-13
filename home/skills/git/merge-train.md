@@ -2,19 +2,25 @@
 
 Some repos land PRs through a batching merge train instead of a person
 merging them (decisions [git/0004](../../../docs/skills/git/adr/0004-batch-merges-with-a-merge-train.md),
-[git/0006](../../../docs/skills/git/adr/0006-run-the-nix-config-train-on-the-home-cluster.md)).
+[git/0006](../../../docs/skills/git/adr/0006-run-the-nix-config-train-on-the-home-cluster.md),
+[git/0007](../../../docs/skills/git/adr/0007-start-trains-within-minutes-of-a-pr-being-ready.md)).
 If main moves while a train's CI runs, or someone pushes to `queue/train`
 (for example "Update branch" on the train PR), the train rebuilds on the
 new tip instead of blaming its PRs.
 The train picks open PRs labelled `queue:ready`, merges up to eight onto
 `queue/train`, tests them once through a train PR and fast-forwards the
-default branch to the tested commit.
+default branch to the tested commit. After a train lands, the same run reads
+the queue again while it has passes left (`QUEUE_MAX_PASSES`, default 5), so a
+PR labelled while CI ran is considered by the next pass, if it meets the
+requirements below, without waiting for the next run. A pass first finishes the trains it already chose (more than eight
+ready PRs make more than one), so the late PR rides the train after those. A
+PR that becomes ready during the last pass waits for the next run.
 
 ## Which repos, and where the train runs
 
 | Repo | Runs on | Required checks | Logs |
 |---|---|---|---|
-| `alisonjenkins/nix-config` | `merge-train` CronJob in the home cluster, pinned to home-k8s-master-1, every 15 min | `flake-check`, `cve-scan` | `kubectl -n merge-train logs job/<job>`, or Loki `{namespace="merge-train"}` |
+| `alisonjenkins/nix-config` | `merge-train` CronJob in the home cluster, pinned to home-k8s-master-1, every 15 min (every 2 min once home-cluster #1943 is deployed) | `flake-check`, `cve-scan` | `kubectl -n merge-train logs job/<job>`, or Loki `{namespace="merge-train"}` |
 | `alisonjenkins/unstuff` | ali-desktop systemd user timer `merge-train-unstuff` | every reported check | `journalctl --user -u merge-train-unstuff` |
 | `alisonjenkins/photon` | ali-desktop systemd user timer `merge-train-photon` | every reported check | `journalctl --user -u merge-train-photon` |
 

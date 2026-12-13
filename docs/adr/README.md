@@ -73,7 +73,8 @@ current tuning and how to triage a GPU hang.
 
 | # | Decision | Status |
 |---|---|---|
-| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Accepted |
+| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Superseded by 0072 |
+| [0072](0072-one-decoder-owns-the-webcam.md) | One decoder owns the webcam: decode once in a Rust daemon, one loopback per consumer | Accepted, final numbers pending |
 
 ## Hetzner cluster
 
@@ -100,6 +101,7 @@ for the live-maintenance runbook.
 | # | Decision | Status |
 |---|---|---|
 | [0044](0044-parallel-pr-check.md) | Run the PR check's sections in parallel, one eval per output set | Accepted |
+| [0074](0074-reuse-the-previous-trains-host-evaluation.md) | Reuse the previous train's host evaluation as the next train's base | Accepted |
 | [0051](0051-register-time-box-and-probe-every-pin.md) | Register, time-box and probe every pin | Accepted |
 | [0073](0073-try-a-pr-on-the-host-before-it-merges.md) | Try a PR on the host before it merges | Accepted |
 

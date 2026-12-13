@@ -130,11 +130,18 @@ jobs:
           path: ~/.cache/vulnix
           key: vulnix-nvd-${{ runner.os }}-${{ github.run_id }}
           restore-keys: vulnix-nvd-${{ runner.os }}-
+      # A merge train's base is main's tip, which the previous train already
+      # evaluated as its head: the base's host derivations are read from the
+      # evaluation cache in the host's GC-root drop box instead of evaluated
+      # again (docs/adr/0074). Only the train's own run records its head; a
+      # miss of any host falls back to evaluating the base.
       - name: vulnix, base against head
         if: steps.scope.outputs.scan == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CVE_REPORT: ${{ runner.temp }}/cve-report.md
+          CVE_EVAL_CACHE: /nix/var/nix/gcroots/gha
+          CVE_EVAL_CACHE_WRITE: ${{ github.head_ref == 'queue/train' && '1' || '0' }}
         run: scripts/cve-scan.sh "$BASE_SHA"
       # Passed on even when the scan fails, so the comment says why. Empty
       # when the scan was skipped, and then no comment is posted.
