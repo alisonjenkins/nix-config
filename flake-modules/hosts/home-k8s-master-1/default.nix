@@ -238,6 +238,22 @@ in {
           options = [ "noatime" "discard" "nofail" "x-systemd.device-timeout=30s" ];
         };
 
+        # /nix on its own disk (vdc, label nix; a sparse qcow2 on the
+        # hypervisor). Build outputs from the CI runners land in /nix/store,
+        # and the daily build-desktops job adds 60-75 GB in 15-30 min; with
+        # /nix on root that tainted the node and evicted pods every day from
+        # 2026-12-07 to 2026-12-12. Now a build can fill only /nix.
+        #
+        # Mounted in the initrd because the system itself lives in the store,
+        # and deliberately not nofail. Deploy only after /nix has been copied
+        # to the disk: docs/home-k8s-master-1-nix-disk.md.
+        fileSystems."/nix" = {
+          device = "/dev/disk/by-label/nix";
+          fsType = "ext4";
+          neededForBoot = true;
+          options = [ "noatime" "discard" ];
+        };
+
         systemd.services.nix-builds-mount-check = {
           description = "Check nix build-dir is on its own disk";
           wantedBy = [ "multi-user.target" ];
