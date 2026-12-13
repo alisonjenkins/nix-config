@@ -109,9 +109,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      # TODO(26.11): switch to release-26.11 once stylix cuts it; master
-      # targets 26.11 until then.
-      url = "github:danth/stylix";
+      url = "github:danth/stylix/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -158,9 +156,7 @@
 
     home-manager = {
       # Tracks the release matching our nixpkgs (26.11).
-      # TODO(26.11): switch to release-26.11 once it is cut; master
-      # targets 26.11 until then.
-      url = "github:nix-community/home-manager";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
