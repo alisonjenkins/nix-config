@@ -80,6 +80,10 @@
         {
           "rev": "51512976050c8f1e2cee00ceadda0dd44f1b873e",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "f3ab03eeee494245eea2c19bfa651017cfefd7f5",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -122,6 +126,10 @@
         {
           "rev": "7204741c725648d4b954553c856139a7569a379f",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "0f13334274c6c670d300fbe7d1fef7d806e43465",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -225,6 +233,10 @@
         {
           "rev": "952cedfc3f0f01f9936eba83a782de80059efb1f",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "2d8b7ddf13dbde7c672784fb3dc9dce9f7adf9a7",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -260,43 +272,11 @@
       ]
     },
     "home-manager": {
-      "source": "github:nix-community/home-manager",
+      "source": "github:nix-community/home-manager@release-26.11",
       "seen": [
         {
-          "rev": "5f5abf5eb8de62d954232f3797b5bf4505656b91",
-          "first_seen": "2026-11-29"
-        },
-        {
-          "rev": "84b10ba48b25ae0e8a87867684e5f025f550db58",
-          "first_seen": "2026-12-01"
-        },
-        {
-          "rev": "f50c9da029f0f2329fafc4425ee50d6c91d3165a",
-          "first_seen": "2026-12-02"
-        },
-        {
-          "rev": "143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440",
-          "first_seen": "2026-12-03"
-        },
-        {
-          "rev": "782454e2b534532bf0dfbd23227cd9c98a7a7f28",
-          "first_seen": "2026-12-04"
-        },
-        {
-          "rev": "40c962e04f1b4b9cc9d3c2cbffd353671569e064",
-          "first_seen": "2026-12-05"
-        },
-        {
-          "rev": "f06f91ad43ac40f9919a32d671feff3777260870",
-          "first_seen": "2026-12-06"
-        },
-        {
-          "rev": "b477e688fdb29844e805cc87dd2417875fbdb853",
-          "first_seen": "2026-12-07"
-        },
-        {
-          "rev": "0b24159c6be524bdfa9f757e679c3d3f35cae85e",
-          "first_seen": "2026-12-12"
+          "rev": "3be7d9ff828ecc71ea5f1228ccaa235e59c510a0",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -551,6 +531,10 @@
         {
           "rev": "66c57d8321982360dbdfea29dc7815778ae28b97",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -632,6 +616,10 @@
         {
           "rev": "6b01652c973870814bf56694f8a1e73bd8ca4d0f",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "2e8e8a4e6f6a0f8557aaa8e7e72450c5cc131c1d",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -657,6 +645,10 @@
         {
           "rev": "66c57d8321982360dbdfea29dc7815778ae28b97",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -773,6 +765,10 @@
         {
           "rev": "e5c771ee5f3956628a093ed2b9e2f89224aded33",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "28af2135e9e4c6672714faab7756090e45693ebe",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -854,6 +850,10 @@
         {
           "rev": "3117ec96877c714ad01134e69271e3818a489de3",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "253c2a6865a5ba0b8ffcaf4aa155e19d61f8b209",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -900,6 +900,10 @@
         {
           "rev": "73febb3d0328da2b6fa1f6fcaa0fad57a8309cf0",
           "first_seen": "2026-12-06"
+        },
+        {
+          "rev": "af08ed169f3db5d92143afaf410c7d0f8bbd3f95",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -970,19 +974,11 @@
       ]
     },
     "stylix": {
-      "source": "github:danth/stylix",
+      "source": "github:danth/stylix@release-26.11",
       "seen": [
         {
-          "rev": "3482216365d1a373c31b5d500a8671ff78f66a10",
-          "first_seen": "2026-11-29"
-        },
-        {
-          "rev": "2cb86ec704362b44bac4e3659af05f0b7c875217",
-          "first_seen": "2026-12-04"
-        },
-        {
-          "rev": "e58bc9045048a20e8e69198b698924c3eac045e5",
-          "first_seen": "2026-12-12"
+          "rev": "c8a6be49c0593703dc865c8b139ca3d50ffac451",
+          "first_seen": "2026-12-13"
         }
       ]
     },
@@ -1057,6 +1053,10 @@
         {
           "rev": "fa23d4aa76b2badbc2b241078415016888a576af",
           "first_seen": "2026-12-12"
+        },
+        {
+          "rev": "93f08282261c237741f0e05127123e88e8c09443",
+          "first_seen": "2026-12-13"
         }
       ]
     }
