@@ -304,6 +304,12 @@ in {
         networking = {
           hostName = "download-server-1";
           networkmanager.enable = true;
+          # No automatic "Wired connection N" DHCP profiles. With them, NM
+          # started DHCP on stor0 before ensureProfiles had written
+          # storage-jumbo, so stor0 had no address when network-online was
+          # reached and the first /media/storage mount hung for 2 minutes
+          # (2026-12-13). Every NIC here has a declarative profile.
+          networkmanager.settings.main.no-auto-default = "*";
 
           firewall = {
             enable = true;
