@@ -137,7 +137,7 @@ in {
             # exceeded" — tunnel-server SelfSubjectAccessReview probe hits
             # its hard 15-minute HTTP timeout against the local apiserver.
             # Drop this override once nixos-25.11 picks up the bump.
-            package = pkgs.unstable.k3s_1_34;
+            package = pkgs.k3s_1_34;
             tokenFile = "/run/secrets/k8s-token";
 
             extraFlags = toString ([
