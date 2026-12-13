@@ -97,7 +97,7 @@ in {
           role = "agent";
           serverAddr = "https://${outputs.lib.homeLan.hosts.home-k8s-master-1.fqdn}:6443";
           # Must match the server's version (see home-k8s-master-1).
-          package = pkgs.unstable.k3s_1_34;
+          package = pkgs.k3s_1_34;
           tokenFile = "/run/secrets/k8s-token";
           extraFlags = toString [
             # CloudNativePG image volumes; matches the server's gate.
