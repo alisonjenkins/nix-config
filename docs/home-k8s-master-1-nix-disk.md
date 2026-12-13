@@ -80,6 +80,7 @@ The two config changes land in this order. Never deploy the home-k8s-master-1 ch
    sudo rm -rf /mnt/rootfs/nix/store /mnt/rootfs/nix/var
    sudo umount /mnt/rootfs
    df -h /                              # about 35 GB more free
+   sudo fstrim -v /                     # vda has discard=unmap: hands the freed blocks back to the hypervisor
    ```
 
    Keep the old copy until step 6 passes and the node has run a build. It is the rollback path: remove `fileSystems."/nix"` from the host config and reboot.
