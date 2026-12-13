@@ -216,8 +216,23 @@ in {
         # directory has to be writable by an unprivileged user. Sticky, so one
         # runner cannot remove another's roots. Blast radius is pinning store
         # paths (disk), by a runner that already executes arbitrary build code.
+        #
+        # Roots expire after a day. The longest job here (build-desktops) has
+        # a 1440-minute timeout and its roots are made after it starts, so a
+        # root older than a day belongs to a job that has ended. The CI-side
+        # sweep (niks3_gcroot_cleanup) only runs when a job ends cleanly and
+        # keeps roots for 48h; evicted pods leak theirs. Age by mtime only
+        # ("mM:"): the daemon readlinks every root on each GC, which keeps
+        # atime fresh and would block cleanup forever.
         systemd.tmpfiles.rules = [
-          "d /nix/var/nix/gcroots/gha 1777 root root -"
+          "d /nix/var/nix/gcroots/gha 1777 root root mM:1d"
+        ];
+
+        # Run the tmpfiles clean hourly rather than daily, so an expired root
+        # is gone within an hour rather than lingering up to another day.
+        systemd.timers.systemd-tmpfiles-clean.timerConfig.OnUnitActiveSec = [
+          ""
+          "1h"
         ];
 
         # Nix build scratch on its own disk (vdb, a sparse qcow2 on the
