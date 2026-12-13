@@ -615,7 +615,9 @@ in
 
     systemd.services.steamvr-session-gpu-profile = {
       description = "Hold the ${cfg.session.gpuProfile} LACT profile for the duration of a SteamVR session";
-      wantedBy = [ "multi-user.target" ];
+      # lactd is After=multi-user.target, so wanting this from multi-user.target
+      # as well makes an ordering cycle.
+      wantedBy = [ "graphical.target" ];
       after = [ "lactd.service" ];
       serviceConfig = {
         Type = "simple";
