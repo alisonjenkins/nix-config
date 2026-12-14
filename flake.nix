@@ -73,8 +73,10 @@
       # modules/base/default.nix stripping xts.ko from the initrd. With
       # default cryptoModules (xts, cbc, aesni-intel auto-included from the
       # NixOS default list), LUKS opens fine. Kept as a rev pin (not
-      # branch-following) so upstream Hydra/Garnix caches keep hitting —
-      # following nixpkgs forces full LTO rebuild from source. Rev tracks
+      # branch-following), with no nixpkgs `follows`: either one would give
+      # the kernel a new hash and force a full LTO rebuild. Our BTF/Rust
+      # overlay (cachyos-lto-btf) is not in upstream's caches, so a bump here
+      # compiles once and then comes from our own cache. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
       url = "github:xddxdd/nix-cachyos-kernel/c157f8ddd2c830e8dd5ef6cf11a288668fb96189";
