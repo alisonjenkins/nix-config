@@ -203,6 +203,28 @@
         "timeout": 1800,
         "meaning": "removable"
       }
+    },
+    {
+      "id": "neovim-nightly-src",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "flake.nix",
+        "match": "neovim-nightly-overlay.inputs.neovim-src.url"
+      },
+      "pinned": "neovim d7178fb4 (2026-12-11)",
+      "since": "2026-12-14",
+      "reviewed": "2026-12-14",
+      "review_by": "2027-01-28",
+      "reason": "neovim c6486be (2026-12-12) and master (37e2ee4) build against libghostty-vt 1.1.0 (cmake.deps/deps.txt), but nixpkgs-unstable, nixos-unstable and master all package 1.0.2, so neovim-unwrapped fails to compile (GhosttyTerminalWriteStop, GhosttyCursorStyle and GHOSTTY_TERMINAL_BOUNDARY_OSC_END undeclared) and ali-desktop does not build. neovim d7178fb, the rev locked before the 2026-12-14 nightly update, does not use libghostty and builds. Following nixpkgs_unstable instead of the overlay's own nixpkgs was tried and fails the same way.",
+      "removal": "Delete the neovim-nightly-overlay.inputs.neovim-src.url line from ali-neovim's inputs in flake.nix, run nix flake lock, and build ali-desktop.",
+      "upstream": "https://github.com/nix-community/neovim-nightly-overlay",
+      "probe": {
+        "type": "version-at-least",
+        "input": "nixpkgs_unstable",
+        "attr": "libghostty-vt",
+        "version": "1.1.0"
+      }
     }
   ]
 }
