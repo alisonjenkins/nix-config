@@ -198,14 +198,9 @@ in
       ++ [ pkgs.steam-rom-manager ];
 
     # Switch-controller HID uaccess rule (72-yuzu-input.rules) ships in eden's
-    # package. Only pull it when eden is an ENABLED backend — do NOT force eden's
-    # build just because the Switch platform is on with a different emulator
-    # (citron/ryubing): this repo's eden overlay is an AppImage whose build can
-    # fail (bad upstream asset), which would brick the whole host build for a
-    # rule the chosen emulator doesn't need.
+    # package, so only a host with eden as an enabled backend gets it.
     # FOLLOW-UP (audit #9): ship 72-yuzu-input.rules inline via
-    # services.udev.extraRules so citron/ryubing also get Switch-HID uaccess
-    # without depending on the eden package.
+    # services.udev.extraRules so the other Switch backends get it too.
     services.udev.packages =
       lib.optional (switchEnabled && lib.elem "eden" cfg.platforms.switch.emulators) pkgs.eden;
 

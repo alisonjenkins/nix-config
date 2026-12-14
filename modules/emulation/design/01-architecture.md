@@ -67,7 +67,7 @@ Three viable Yuzu-lineage options in 2026 (post-Yuzu-DMCA):
 
 - **`citron`** — this repo's overlay derivation (Qt6/SDL2/Vulkan). Already in the host's
   user packages.
-- **`eden`** — repo overlay (AppImage) or nixpkgs `eden` source build.
+- **`eden`** — nixpkgs source build on Linux. `pkgs/eden` is the macOS build only.
 - **`ryubing`** — nixpkgs `ryubing` 1.3.3 (MIT; Ryujinx community fork). `ryujinx` itself
   is **not** in nixpkgs.
 - `suyu`/`sudachi` do **not** exist as emulators in nixpkgs and are dead upstream.
@@ -164,5 +164,3 @@ let cfg = config.modules.emulation; in {
 - SRM `userData` JSON key-ordering stability across version bumps (pin carefully).
 - RetroDeck Flatpak first-run + Gaming-Mode shortcut launch path on this Jovian/26.05 build.
 - Switch keys/firmware placement end-to-end (which path the chosen fork reads).
-- `pkgs.eden` source build vs repo AppImage overlay — only the source build was verified to
-  ship `72-yuzu-input.rules`; an AppImage-wrapped eden may not.

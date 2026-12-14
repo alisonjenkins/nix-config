@@ -45,7 +45,6 @@
   ffmpeg-git = pkgs.callPackage ./ffmpeg-git { base = pkgs.ffmpeg_8; };
   ffmpeg-git-unstable = pkgs.callPackage ./ffmpeg-git { base = pkgs.unstable.ffmpeg_9; };
   citron = pkgs.callPackage ./citron { ffmpeg = ffmpeg-git; };
-  eden = pkgs.callPackage ./eden {};
   sift = pkgs.callPackage ./sift {};
   update-policy = pkgs.callPackage ./update-policy {};
   camera-fanout = pkgs.callPackage ./camera-fanout {};
