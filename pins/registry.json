@@ -205,6 +205,20 @@
       }
     },
     {
+      "id": "jovian-pipewire",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": { "file": "flake-modules/hosts/ali-steam-deck/default.nix", "match": "1.6.12-jupiter0-jovian1" },
+      "pinned": "Jovian PipeWire 1.6.12-jupiter0-jovian1",
+      "since": "2026-12-14",
+      "reviewed": "2026-12-14",
+      "review_by": "2027-01-28",
+      "reason": "The held jovian-nixos rev builds PipeWire 1.6.11-jupiter0-jovian2, which fails to compile against libcamera 0.8.0 in nixpkgs (ali-steam-deck, run 49227858043). 1.6.12-jupiter0-jovian1 is the source Jovian itself moved to in 835a406a2, and it builds here. That commit cannot be taken whole because of the jovian-nixos pin.",
+      "removal": "When the jovian-nixos pin goes, delete the jovianPackages.pipewire override in flake-modules/hosts/ali-steam-deck/default.nix and this entry, then build services.pipewire.package for ali-steam-deck.",
+      "upstream": "https://github.com/Jovian-Experiments/Jovian-NixOS/commit/835a406a2",
+      "manual_test": "Check whether the locked jovian-nixos pkgs/pipewire/default.nix is at 1.6.12 or later; if it is, the override is redundant."
+    },
+    {
       "id": "neovim-nightly-src",
       "class": "workaround",
       "kind": "overlay-override",

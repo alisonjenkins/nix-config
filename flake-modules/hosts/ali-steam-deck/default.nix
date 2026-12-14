@@ -127,6 +127,20 @@ in {
         # with final.jovian-stubs.
         nixpkgs.overlays = lib.mkOrder 2000 [
           (_final: prev: {
+            jovianPackages = prev.jovianPackages.overrideScope (_: jprev: {
+              # Jovian's 1.6.11 does not compile against libcamera 0.8.
+              pipewire = jprev.pipewire.overrideAttrs {
+                version = "1.6.12-jupiter0-jovian1";
+                src = prev.fetchFromGitHub {
+                  owner = "Jovian-Experiments";
+                  repo = "pipewire";
+                  rev = "1.6.12-jupiter0-jovian1";
+                  hash = "sha256-LbJLrl8M+IGn6xPqogAhp10htANwJdwOh4aQJs+r1Zo=";
+                };
+              };
+            });
+          })
+          (_final: prev: {
             jovian-stubs = prev.jovian-stubs.overrideAttrs (old: {
               # NB: jovian-stubs uses `buildCommand`, which bypasses the
               # postInstall hook — the patch must be appended to
