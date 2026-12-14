@@ -362,7 +362,7 @@ in {
             amdgpu_top
             antigravity-ide
             calibre
-            citron
+            eden
             fw-ectool
             framework-tool
             framework-tool-tui

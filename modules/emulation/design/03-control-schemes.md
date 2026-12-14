@@ -52,7 +52,7 @@ pad: leave unset.
 | Flycast | `flycast` | `~/.config/flycast/emu.cfg` + `mappings/SDL_<name>.cfg` | INI | name | **Yes** |
 | MAME | `mame` | `ctrlr/<profile>.cfg` (declarative) + `cfg/<sys>.cfg` (rewritten) | XML | evdev | **Yes** |
 | Switch ryubing | `ryubing` | `~/.config/Ryujinx/Config.json` | **JSON** | SDL GUID | No |
-| Switch citron/eden | `citron`/`eden` | `~/.config/<emu>/qt-config.ini` | **INI (QSettings)** | SDL GUID | No |
+| Switch eden | `eden` | `~/.config/eden/qt-config.ini` | **INI (QSettings)** | SDL GUID | No |
 | azahar (3DS) | `azahar` | `~/.config/azahar-emu/qt-config.ini` | INI | `guid:` token | No → Steam Input |
 | xemu | `xemu` | `xemu.toml` | TOML | name/guid | No |
 
@@ -62,7 +62,7 @@ pad: leave unset.
   gap: save/load-state + slot-nav were historically hardcoded (non-pad-bindable) — that's
   what EmuDeck layers a Steam Input chord for. Attr is `melonds` (lowercase).
 - **Switch forks split by lineage:** `ryubing` (Ryujinx) = JSON `Config.json`;
-  `citron`/`eden` (Yuzu) = `qt-config.ini` INI. (The original finding had this reversed.)
+  `eden` (Yuzu) = `qt-config.ini` INI. (The original finding had this reversed.)
 - **azahar** config dir is `~/.config/azahar-emu/` (with `-emu`). `[Controls]` grammar:
   `button_a="port:0,button:1,engine:sdl,guid:<guid>"`. A read-only shipped `qt-config.ini`
   is safest (issue #1507 drops some UI-state writes).

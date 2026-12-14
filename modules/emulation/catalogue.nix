@@ -15,9 +15,6 @@
 # `emulators` on a console is a LIST of backend keys (install multiple), defaulting
 # to `default`. The console's single `enable` gates its emulators, its games
 # (content sync) and its per-console theme together.
-#
-# NB: pkgs.citron is this repo's overlay emulator (not the upstream Rust crate);
-# valid only with self.overlays.additions applied (the host does).
 {
   nes = {
     romDir = "nes"; extensions = [ "nes" "unf" "fds" "zip" "7z" ];
@@ -134,10 +131,9 @@
   };
   switch = {
     romDir = "switch"; extensions = [ "nsp" "xci" ];
-    default = [ "citron" ];
+    default = [ "eden" ];
     keys = true; # needs prod.keys/title.keys + firmware (own dumps; see content.nix)
     backends = {
-      "citron" = { pkg = "citron"; }; # repo overlay emulator (NOT upstream pkgs.citron)
       "ryubing" = { pkg = "ryubing"; }; # nixpkgs; ships NO udev rule (bin: ryujinx)
       "eden" = { pkg = "eden"; }; # nixpkgs; ships 72-yuzu-input.rules
     };

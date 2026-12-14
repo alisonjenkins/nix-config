@@ -42,9 +42,7 @@
   cavemem = pkgs.callPackage ./cavemem {};
   rea = pkgs.callPackage ./rea {};
   spec-kit = pkgs.callPackage ./spec-kit {};
-  ffmpeg-git = pkgs.callPackage ./ffmpeg-git { base = pkgs.ffmpeg_8; };
   ffmpeg-git-unstable = pkgs.callPackage ./ffmpeg-git { base = pkgs.unstable.ffmpeg_9; };
-  citron = pkgs.callPackage ./citron { ffmpeg = ffmpeg-git; };
   sift = pkgs.callPackage ./sift {};
   update-policy = pkgs.callPackage ./update-policy {};
   camera-fanout = pkgs.callPackage ./camera-fanout {};

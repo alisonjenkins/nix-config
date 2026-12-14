@@ -28,13 +28,6 @@
 # LEGAL: this module ships NO copyrighted bytes. ROMs, BIOS, prod.keys/title.keys
 # and firmware are the user's responsibility (own-console / own-disc dumps only)
 # and are synced to the persisted /home disk by content.nix — never the store.
-#
-# OVERLAY REQUIREMENT: the Switch backends `citron` and `eden` resolve to this
-# repo's emulator derivations only with `self.overlays.additions` applied (see
-# catalogue.nix NB + design/01). Without the overlay, `pkgs.citron` is an
-# unrelated nixpkgs package (a notification daemon) — it would build but not run
-# as an emulator. The ali-steam-deck host applies the overlay; any other host
-# enabling Switch must too.
 { config, lib, pkgs, ... }:
 let
   cfg = config.modules.emulation;
