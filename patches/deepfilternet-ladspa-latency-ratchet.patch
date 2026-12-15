@@ -1,0 +1,103 @@
+diff --git a/ladspa/src/lib.rs b/ladspa/src/lib.rs
+index baca9c5..139d060 100644
+--- a/ladspa/src/lib.rs
++++ b/ladspa/src/lib.rs
+@@ -458,25 +458,18 @@ impl Plugin for DfPlugin {
+                     o_ch.push_back(0f32)
+                 }
+             }
+-        } else if self.t_proc_change > 10 * self.sr / self.frame_size
+-            && rtf < 0.5
+-            && self.proc_delay
+-                >= self.frame_size * (1 + self.control_hist.min_buffer_frames as usize)
+-        {
+-            // Reduce delay again
+-            let dropped_samples = {
+-                let o_q = &mut self.o_rx.lock().unwrap();
+-                if o_q[0].len() < self.frame_size {
+-                    false
+-                } else {
+-                    for o_q_ch in o_q.iter_mut().take(self.frame_size) {
+-                        o_q_ch.pop_front().unwrap();
+-                    }
+-                    true
+-                }
+-            };
+-            if dropped_samples {
+-                self.proc_delay -= self.frame_size;
++        } else if self.t_proc_change > 10 * self.sr / self.frame_size && rtf < 0.5 {
++            // Processing has kept up for ~10 s: drop every buffered frame added by
++            // earlier underruns in one step, keeping the configured minimum.
++            let target = self.frame_size * (1 + self.control_hist.min_buffer_frames as usize);
++            let dropped = trim_excess_delay(
++                &mut self.o_rx.lock().unwrap(),
++                self.proc_delay,
++                target,
++                self.frame_size,
++            );
++            if dropped > 0 {
++                self.proc_delay -= dropped;
+                 self.t_proc_change = 0;
+                 log::info!(
+                     "DF {} | Decreasing processing latency to {:.1}ms",
+@@ -725,3 +718,60 @@ pub fn get_ladspa_descriptor(index: u64) -> Option<PluginDescriptor> {
+         _ => None,
+     }
+ }
++
++/// Drops whole frames of added delay from every channel of the output queue,
++/// down to `target` samples of delay. Returns the samples dropped per channel.
++fn trim_excess_delay(
++    queues: &mut [VecDeque<f32>],
++    proc_delay: usize,
++    target: usize,
++    frame_size: usize,
++) -> usize {
++    let queued = queues.iter().map(VecDeque::len).min().unwrap_or(0);
++    let excess = proc_delay.saturating_sub(target).min(queued);
++    let dropped = excess - excess % frame_size;
++    for q in queues.iter_mut() {
++        q.drain(..dropped);
++    }
++    dropped
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    const HOP: usize = 480;
++
++    fn queues(channels: usize, len: usize) -> Vec<VecDeque<f32>> {
++        vec![(0..len).map(|i| i as f32).collect(); channels]
++    }
++
++    #[test]
++    fn trims_every_channel_back_to_target_after_underrun_burst() {
++        let underruns = 465;
++        let proc_delay = HOP * (1 + underruns);
++        let mut q = queues(2, proc_delay + 100);
++        let dropped = trim_excess_delay(&mut q, proc_delay, HOP, HOP);
++        assert_eq!(dropped, HOP * underruns);
++        for ch in &q {
++            assert_eq!(ch.len(), HOP + 100);
++            assert_eq!(ch[0], (HOP * underruns) as f32);
++        }
++    }
++
++    #[test]
++    fn keeps_target_buffer() {
++        let mut q = queues(2, HOP * 3);
++        assert_eq!(trim_excess_delay(&mut q, HOP, HOP, HOP), 0);
++        assert_eq!(trim_excess_delay(&mut q, HOP * 2, HOP * 2, HOP), 0);
++        assert!(q.iter().all(|ch| ch.len() == HOP * 3));
++    }
++
++    #[test]
++    fn never_drops_more_than_is_queued_or_a_partial_frame() {
++        let mut q = queues(2, HOP * 2 + 7);
++        let dropped = trim_excess_delay(&mut q, HOP * 10, HOP, HOP);
++        assert_eq!(dropped, HOP * 2);
++        assert!(q.iter().all(|ch| ch.len() == 7));
++    }
++}
