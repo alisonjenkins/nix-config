@@ -1813,6 +1813,7 @@ in
     nixpkgs.overlays = mkMerge [
       (mkIf cfg.logitech.enable [ outputs.overlays.solaar-pro-x3-superstrike ])
       (mkIf cfg.rustBuildCache.enable [ outputs.overlays.sccache-rust-basedirs ])
+      [ outputs.overlays.deepfilternet-latency-ratchet ]
     ];
 
     hardware = {
