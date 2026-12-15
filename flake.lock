@@ -111,11 +111,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1794984086,
-        "narHash": "sha256-EZtFqw2ZfJC5BkB+hEPgVmSbMi7wOu05QJJUUG/xshw=",
+        "lastModified": 1797319757,
+        "narHash": "sha256-iuIv+tg+CAjsQcXBKFCf0AC065CqApG1l25oA5NZV3M=",
         "owner": "alisonjenkins",
         "repo": "claude-monitor",
-        "rev": "2636dba06cfe509031fed6ceaf3932b13b305930",
+        "rev": "8c39c81e517c878d28dc639dba8e5673310ff4ee",
         "type": "github"
       },
       "original": {
