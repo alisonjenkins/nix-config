@@ -111,17 +111,17 @@
         "file": "overlays/default.nix",
         "match": "pkgs/claude-code/manifest.zst.json"
       },
-      "pinned": "claude-code 2.1.327 manifest vendored from downloads.claude.ai",
+      "pinned": "claude-code 2.1.346 manifest vendored from downloads.claude.ai",
       "since": "2026-11-07",
-      "reviewed": "2026-11-18",
-      "review_by": "2026-12-10",
-      "reason": "nixpkgs master carried claude-code 2.1.319 or older while Anthropic had published 2.1.327 (downloads.claude.ai, 2026-11-18); the overlay feeds the upstream package Anthropic's own manifest.zst.json to run ahead of master.",
+      "reviewed": "2026-12-13",
+      "review_by": "2026-12-27",
+      "reason": "nixpkgs master carried claude-code 2.1.327 while Anthropic had published 2.1.346 (downloads.claude.ai, 2026-12-13); the overlay feeds the upstream package Anthropic's own manifest.zst.json to run ahead of master.",
       "removal": "Delete pkgs/claude-code, restore `inherit (final.master) claude-code;` in overlays/default.nix, then run nix flake update nixpkgs_master.",
       "probe": {
         "type": "version-at-least",
         "input": "nixpkgs_master",
         "attr": "claude-code",
-        "version": "2.1.327"
+        "version": "2.1.346"
       }
     },
     {
@@ -202,6 +202,28 @@
                 ".#nixosConfigurations.ali-steam-deck.config.system.build.toplevel.drvPath"],
         "timeout": 1800,
         "meaning": "removable"
+      }
+    },
+    {
+      "id": "neovim-nightly-src",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "flake.nix",
+        "match": "neovim-nightly-overlay.inputs.neovim-src.url"
+      },
+      "pinned": "neovim d7178fb4 (2026-12-11)",
+      "since": "2026-12-14",
+      "reviewed": "2026-12-14",
+      "review_by": "2027-01-28",
+      "reason": "neovim c6486be (2026-12-12) and master (37e2ee4) build against libghostty-vt 1.1.0 (cmake.deps/deps.txt), but nixpkgs-unstable, nixos-unstable and master all package 1.0.2, so neovim-unwrapped fails to compile (GhosttyTerminalWriteStop, GhosttyCursorStyle and GHOSTTY_TERMINAL_BOUNDARY_OSC_END undeclared) and ali-desktop does not build. neovim d7178fb, the rev locked before the 2026-12-14 nightly update, does not use libghostty and builds. Following nixpkgs_unstable instead of the overlay's own nixpkgs was tried and fails the same way.",
+      "removal": "Delete the neovim-nightly-overlay.inputs.neovim-src.url line from ali-neovim's inputs in flake.nix, run nix flake lock, and build ali-desktop.",
+      "upstream": "https://github.com/nix-community/neovim-nightly-overlay",
+      "probe": {
+        "type": "version-at-least",
+        "input": "nixpkgs_unstable",
+        "attr": "libghostty-vt",
+        "version": "1.1.0"
       }
     }
   ]

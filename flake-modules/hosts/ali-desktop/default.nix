@@ -1083,7 +1083,9 @@ in {
           description = "Hold power-profiles-daemon at performance for the duration of a VR session";
           after = [ "power-profiles-daemon.service" ];
           requires = [ "power-profiles-daemon.service" ];
-          wantedBy = [ "multi-user.target" ];
+          # ppd is After=multi-user.target, so wanting this from
+          # multi-user.target as well makes an ordering cycle.
+          wantedBy = [ "graphical.target" ];
           serviceConfig = {
             Type = "simple";
             Restart = "on-failure";
