@@ -2876,6 +2876,52 @@ class TestNiriSocket(unittest.TestCase):
         open(live, "w").close()
         self.assertEqual(stream_mode.niri_env()["NIRI_SOCKET"], live)
 
+    def test_socket_pid_reads_the_pid_from_the_name(self):
+        self.assertEqual(stream_mode.socket_pid("/run/user/1000/niri.wayland-1.8869.sock"), 8869)
+        self.assertIsNone(stream_mode.socket_pid("/run/user/1000/niri.sock"))
+        self.assertIsNone(stream_mode.socket_pid("/run/user/1000/niri.wayland-1.x.sock"))
+        self.assertIsNone(stream_mode.socket_pid(None))
+
+
+class TestNiriBinary(unittest.TestCase):
+    """`niri msg` must come from the running compositor, not from PATH.
+
+    After a switch without a logout the CLI on PATH is newer than the
+    compositor, and the old compositor rejected its requests with "error
+    parsing request", so games stopped being fullscreened on the stream.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self._env = dict(os.environ)
+        os.environ.pop("NIRI_SOCKET", None)
+        os.environ["XDG_RUNTIME_DIR"] = self.tmp.name
+
+    def tearDown(self):
+        os.environ.clear()
+        os.environ.update(self._env)
+        self.tmp.cleanup()
+
+    def test_uses_the_executable_of_the_compositor_owning_the_socket(self):
+        live = os.path.join(self.tmp.name, "niri.wayland-1.{}.sock".format(os.getpid()))
+        open(live, "w").close()
+        os.environ["NIRI_SOCKET"] = live
+        self.assertEqual(stream_mode.niri(), "/proc/{}/exe".format(os.getpid()))
+
+    def test_finds_the_compositor_when_the_inherited_socket_is_gone(self):
+        os.environ["NIRI_SOCKET"] = os.path.join(self.tmp.name, "niri.wayland-1.4294967.sock")
+        live = os.path.join(self.tmp.name, "niri.wayland-2.{}.sock".format(os.getpid()))
+        open(live, "w").close()
+        self.assertEqual(stream_mode.niri(), "/proc/{}/exe".format(os.getpid()))
+
+    def test_falls_back_to_the_configured_binary_without_a_compositor(self):
+        self.assertEqual(stream_mode.niri(), stream_mode.NIRI)
+
+    def test_falls_back_when_the_compositor_has_exited(self):
+        os.environ["NIRI_SOCKET"] = os.path.join(self.tmp.name, "niri.wayland-1.4294967.sock")
+        open(os.environ["NIRI_SOCKET"], "w").close()
+        self.assertEqual(stream_mode.niri(), stream_mode.NIRI)
+
 
 class TestVrLinkRefresh(unittest.TestCase):
     """SteamVR logs the rate it agreed with the headset; the last one stands."""
@@ -3858,3 +3904,258 @@ class TestOutputFrameHash(unittest.TestCase):
     def test_missing_grim_gives_none(self):
         stream_mode.GRIM = os.path.join(self.tmp.name, "no-such-grim")
         self.assertIsNone(stream_mode.output_frame_hash("steam"))
+
+
+class TestHeadsetClientResolution(unittest.TestCase):
+    """A Steam Frame states its panel and limit in one line.
+
+    Seen live on 2026-11-29: the Frame logged "Client resolution: 1280x720,
+    maximum capture: 1280x720 -nan FPS" and never a capitalised "Maximum
+    capture:" line, so the output stayed at the 1280x800 default and Steam
+    fitted the game into 1152x720 inside it.
+    """
+
+    LINE = (
+        "[2026-11-29 11:17:28] Client resolution: 1280x720, "
+        "maximum capture: 1280x720 -nan FPS\n"
+    )
+
+    def setUp(self):
+        self.modes = []
+        self.published = []
+        self.saved = []
+        self._real = {
+            k: getattr(stream_mode, k)
+            for k in (
+                "set_output_mode", "set_output_enabled", "usable_output_names",
+                "output_logical_size", "output_refresh", "load_clients",
+                "save_clients", "publish_target", "withdraw_target",
+                "workspace_output", "move_workspace_to_output", "log",
+                "clear_gamescope_atoms", "hold_idle_inhibit", "workspace_is_empty",
+            )
+        }
+        stream_mode.workspace_is_empty = lambda name: True
+        self.lines = []
+        stream_mode.log = self.lines.append
+        stream_mode.set_output_mode = lambda n, w, h, r: self.modes.append((w, h)) or True
+        stream_mode.set_output_enabled = lambda n, e: True
+        stream_mode.usable_output_names = lambda: {"DP-2", stream_mode.OUTPUT_NAME}
+        stream_mode.output_logical_size = lambda n: (1280, 800)
+        stream_mode.output_refresh = lambda n: None
+        stream_mode.load_clients = lambda path=None: {}
+        stream_mode.save_clients = lambda clients, path=None: self.saved.append(
+            json.loads(json.dumps(clients))
+        )
+        stream_mode.publish_target = lambda o, w, h, r=None: self.published.append((w, h)) or True
+        stream_mode.withdraw_target = lambda *a, **k: True
+        stream_mode.workspace_output = lambda name: "DP-2"
+        stream_mode.move_workspace_to_output = lambda name, out: True
+        stream_mode.clear_gamescope_atoms = lambda: None
+        stream_mode.hold_idle_inhibit = lambda reason: None
+
+    def tearDown(self):
+        for k, v in self._real.items():
+            setattr(stream_mode, k, v)
+
+    def test_the_frame_line_is_parsed(self):
+        match = stream_mode.CLIENT_RESOLUTION_RE.search(self.LINE)
+        self.assertEqual(match.groups(), ("1280", "720", "1280", "720", "-nan"))
+
+    def test_a_stated_frame_rate_is_kept(self):
+        line = "Client resolution: 2560x1440, maximum capture: 1920x1080 90.00 FPS\n"
+        match = stream_mode.CLIENT_RESOLUTION_RE.search(line)
+        self.assertEqual(match.groups(), ("2560", "1440", "1920", "1080", "90.00"))
+
+    def streaming_session(self):
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "frame")
+        s.begin_stream("frame")
+        self.modes.clear()
+        self.published.clear()
+        return s
+
+    def test_the_output_follows_the_stated_resolution_at_once(self):
+        s = self.streaming_session()
+        stream_mode.handle_steam_line(s, self.LINE, None)
+        self.assertEqual(self.published[-1], (1280, 720))
+        self.assertEqual(self.modes[-1], (1280, 720))
+
+    def test_the_stated_resolution_is_remembered_for_the_next_connect(self):
+        s = self.streaming_session()
+        stream_mode.handle_steam_line(s, self.LINE, None)
+        record = self.saved[-1]["42"]
+        self.assertEqual(record["output"], [1280, 720])
+        self.assertEqual(record["max_capture"], [1280, 720])
+        self.assertEqual(
+            stream_mode.client_size(42, self.saved[-1]), (1280, 720)
+        )
+
+    def test_an_unknown_frame_rate_keeps_the_default_refresh(self):
+        s = self.streaming_session()
+        stream_mode.handle_steam_line(s, self.LINE, None)
+        self.assertEqual(self.saved[-1]["42"]["refresh"], stream_mode.DEFAULT_REFRESH)
+
+    def test_an_unknown_frame_rate_keeps_a_vr_stream_at_its_headset_rate(self):
+        refreshes = []
+        stream_mode.set_output_mode = lambda n, w, h, r: refreshes.append(r) or True
+        stream_mode.publish_target = lambda o, w, h, r=None: refreshes.append(r) or True
+        s = self.streaming_session()
+        s.vr_stream = True
+        s.vr_refresh = 90
+        refreshes.clear()
+        stream_mode.handle_steam_line(s, self.LINE, None)
+        self.assertEqual(refreshes, [90, 90])
+
+    def test_the_resolution_is_fitted_inside_the_limit(self):
+        s = self.streaming_session()
+        line = "Client resolution: 2560x1440, maximum capture: 1920x1080 -nan FPS\n"
+        stream_mode.handle_steam_line(s, line, None)
+        self.assertEqual(self.modes[-1], (1920, 1080))
+
+    def test_the_resolution_is_logged(self):
+        s = self.streaming_session()
+        stream_mode.handle_steam_line(s, self.LINE, None)
+        self.assertTrue(
+            any("client 42 states 1280x720 (limit 1280x720)" in line for line in self.lines),
+            self.lines,
+        )
+
+
+class TestGameWorkspaceFollowsTheClient(unittest.TestCase):
+    """A game launched from a headset starts before its stream does.
+
+    Seen live on 2026-11-29: Steam launched Road Rash at 11:33:04 and logged
+    "Streaming started" at 11:33:20. The workspace only moved at the start
+    marker, so the window opened on DP-2 at 5120x1440 and kept that size.
+    """
+
+    def setUp(self):
+        self.moves = []
+        self.where = {"ws": "DP-2"}
+        self._real = {
+            k: getattr(stream_mode, k)
+            for k in (
+                "set_output_mode", "set_output_enabled", "usable_output_names",
+                "output_logical_size", "output_refresh", "load_clients",
+                "save_clients", "publish_target", "withdraw_target",
+                "workspace_output", "move_workspace_to_output", "log",
+                "clear_gamescope_atoms", "hold_idle_inhibit", "other_active_outputs",
+                "set_window_fullscreen", "workspace_is_empty",
+            )
+        }
+        self.empty = {"ws": True}
+        stream_mode.workspace_is_empty = lambda name: self.empty["ws"]
+        self.lines = []
+        stream_mode.log = self.lines.append
+        stream_mode.set_output_mode = lambda *a: True
+        stream_mode.set_output_enabled = lambda n, e: True
+        stream_mode.usable_output_names = lambda: {"DP-2", stream_mode.OUTPUT_NAME}
+        stream_mode.output_logical_size = lambda n: (1280, 800)
+        stream_mode.output_refresh = lambda n: None
+        stream_mode.load_clients = lambda path=None: {}
+        stream_mode.save_clients = lambda clients, path=None: None
+        stream_mode.publish_target = lambda *a, **k: True
+        stream_mode.withdraw_target = lambda *a, **k: True
+        stream_mode.clear_gamescope_atoms = lambda: None
+        stream_mode.hold_idle_inhibit = lambda reason: None
+        stream_mode.other_active_outputs = lambda name: {"DP-2"}
+        stream_mode.set_window_fullscreen = lambda *a, **k: True
+        stream_mode.workspace_output = lambda name: self.where["ws"]
+
+        def move(name, out):
+            self.moves.append((name, out))
+            self.where["ws"] = out
+            return True
+
+        stream_mode.move_workspace_to_output = move
+
+    def tearDown(self):
+        for k, v in self._real.items():
+            setattr(stream_mode, k, v)
+
+    def test_connecting_brings_the_game_workspace_over(self):
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "frame")
+        self.assertEqual(self.moves, [(stream_mode.GAME_WORKSPACE, stream_mode.OUTPUT_NAME)])
+
+    def test_disconnecting_takes_it_home(self):
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "frame")
+        s.disconnect(42)
+        self.assertEqual(self.moves[-1], (stream_mode.GAME_WORKSPACE, "DP-2"))
+
+    def test_a_game_ending_between_streams_brings_it_back_for_the_next_launch(self):
+        """The stop marker returns the workspace while the game still runs.
+
+        Once that game exits, the client is still browsing its library, and
+        its next launch must open on the streamed output again.
+        """
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "frame")
+        s.begin_stream("frame")
+        s.game_pid = 77
+        s.stream_stopped()
+        s.return_game_workspace()
+        self.assertEqual(self.where["ws"], "DP-2")
+        s.unstage(77)
+        self.assertEqual(self.where["ws"], stream_mode.OUTPUT_NAME)
+
+    def test_a_game_ending_with_no_client_leaves_it_home(self):
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "frame")
+        s.begin_stream("frame")
+        s.game_pid = 77
+        s.client_id = None
+        s.stream_stopped()
+        s.return_game_workspace()
+        s.unstage(77)
+        self.assertEqual(self.where["ws"], "DP-2")
+
+
+class TestGameWorkspaceLeftAloneWhenInUse(TestGameWorkspaceFollowsTheClient):
+    """A client can connect while a game is being played at the desk.
+
+    A Mac's Steam reconnects on its own. Taking the workspace then would
+    move a game from the desktop monitor into an output nobody is watching.
+    """
+
+    def test_connecting_leaves_an_occupied_workspace_where_it_is(self):
+        self.empty["ws"] = False
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "mac")
+        self.assertEqual(self.moves, [])
+        self.assertTrue(
+            any("workspace game is in use on DP-2" in line for line in self.lines),
+            self.lines,
+        )
+
+    def test_the_start_marker_still_takes_an_occupied_workspace(self):
+        self.empty["ws"] = False
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(42, "frame")
+        s.begin_stream("frame")
+        self.assertEqual(self.moves, [(stream_mode.GAME_WORKSPACE, stream_mode.OUTPUT_NAME)])
+
+
+class TestWorkspaceIsEmpty(unittest.TestCase):
+    def setUp(self):
+        self.real = stream_mode.niri_workspaces
+        self.addCleanup(setattr, stream_mode, "niri_workspaces", self.real)
+
+    def test_no_active_window_means_empty(self):
+        stream_mode.niri_workspaces = lambda: [
+            {"name": "game", "output": "DP-2", "active_window_id": None},
+        ]
+        self.assertTrue(stream_mode.workspace_is_empty("game"))
+
+    def test_an_active_window_means_in_use(self):
+        stream_mode.niri_workspaces = lambda: [
+            {"name": "game", "output": "DP-2", "active_window_id": 7},
+        ]
+        self.assertFalse(stream_mode.workspace_is_empty("game"))
+
+    def test_unreadable_counts_as_in_use(self):
+        def fail():
+            raise OSError("no niri")
+        stream_mode.niri_workspaces = fail
+        self.assertFalse(stream_mode.workspace_is_empty("game"))

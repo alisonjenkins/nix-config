@@ -1,4 +1,4 @@
-{ config, lib, pkgs, inputs, ... }: {
+{ config, lib, osConfig, pkgs, inputs, ... }: {
   imports = [
     ./audio-mode
     ./easyeffects
@@ -54,6 +54,8 @@
   };
 
   modules.vr.enableOpenSourceVR = true;
+  # The quality and fast profiles take nearly all 16 GiB of VRAM.
+  modules.vr.session.stopLocalLlm = true;
   modules.vr.steamvrSettings = {
     driver_vrlink = {
       # SteamVR's own default is false for both -- re-enabled here because
@@ -71,8 +73,12 @@
       # Lets SteamVR run with no HMD attached -- this host runs it that way
       # often (Steam Frame streaming, WiVRn as the alternate OpenXR runtime).
       allowDisplayLockedMode = true;
-      # Compositor async reprojection off; affects frame timing, not cosmetic.
-      disableAsync = true;
+      # Async reprojection on (SteamVR's default). It was off from when it
+      # didn't work on Linux; vrcompositor-launcher has had cap_sys_nice
+      # (steamvr-setcap) for the high-priority queue it needs since, and
+      # SteamVR's Linux async support has been reworked. Set back to true
+      # if frame timing or stability gets worse.
+      disableAsync = false;
       mirrorViewDisplayMode = 0;
       showMirrorView = true;
       showAdvancedSettings = true;
@@ -171,6 +177,9 @@
     repo = "alisonjenkins/photon";
     worktree = "${config.home.homeDirectory}/git/merge-trains/photon";
     sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
+    # Runs on the module's 2-minute default. Runs cannot overlap: the service
+    # is a oneshot, so a timer tick while a train is still waiting on CI
+    # starts nothing, and the script's run lock covers a manual start.
   };
 
   modules.helldivers2Mods = {
@@ -206,6 +215,9 @@
 
   home.packages = [
     pkgs.nbt-studio
+    # VR games' launch options: `steamvr-ready %command%`, so SteamVR is up
+    # before the game's OpenXR loader looks for it.
+    pkgs.steamvr-ready
     # Provides uhk-switch-keymap, used by the pre_launch/post_exit hooks
     # below. The gamescope shim below is symlinked separately by name
     # rather than exposed via this package, so this doesn't duplicate it.
@@ -240,17 +252,11 @@
       };
     };
 
-    # device_id is the raw node published by the obsbot-raw-camera service;
+    # device_id is camera-fanout slot 5's fixed node name (1080p60 raw);
     # OBS's PipeWire camera source cannot use the camera's MJPEG.
-    # "Webcam source BG" is the same camera with the Background Removal filter.
-    sceneCollections.Untitled.sources = let
-      webcam = {
-        id = "pipewire-camera-source";
-        settings.device_id = config.custom.obsbotRawCamera.nodeName;
-      };
-    in {
-      "Webcam source" = webcam;
-      "Webcam source BG" = webcam;
+    sceneCollections.Untitled.sources."Webcam source" = {
+      id = "pipewire-camera-source";
+      settings.device_id = "${osConfig.modules.virtual-cameras.nodeNamePrefix}5";
     };
 
     # The default "Desktop Audio" slot records the whole default sink; capture

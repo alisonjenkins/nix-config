@@ -81,7 +81,6 @@ let
     "mgba" = { bin = "mgba-qt"; pre = "-f"; };
     "flycast" = { bin = "flycast"; pre = ""; };
     "azahar" = { bin = "azahar"; pre = ""; };
-    "citron" = { bin = "citron"; pre = "-f -g"; };
     "eden" = { bin = "eden"; pre = "-f -g"; };
     "ryubing" = { bin = "ryujinx"; pre = ""; };
     "shadps4" = { bin = "shadps4"; pre = ""; };

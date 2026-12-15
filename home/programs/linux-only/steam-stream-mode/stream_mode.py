@@ -211,6 +211,12 @@ CLIENT_SIZE_RE = re.compile(
 # capture down to fit inside it, so any output pixels beyond it are rendered
 # and then thrown away.
 MAX_CAPTURE_RE = re.compile(r"Maximum capture: (\d+)x(\d+)(?: ([\d.]+) FPS)?")
+# A Steam Frame states its panel and its limit together, and never logs the
+# capitalised line above (2026-11-29). The frame rate can be "-nan".
+CLIENT_RESOLUTION_RE = re.compile(
+    r"Client resolution: (\d+)x(\d+), maximum capture: (\d+)x(\d+)"
+    r"(?: (-?nan|[\d.]+) FPS)?"
+)
 # How long the client's reported size has to hold before the output follows
 # it. Its window opens at the size of our output and only then goes
 # fullscreen, so the first reports are our own size echoed back. Acting on the
@@ -462,15 +468,8 @@ def live_niri_socket():
         return None
 
     for entry in entries:
-        if not (entry.startswith("niri.") and entry.endswith(".sock")):
-            continue
-        # niri.<display>.<pid>.sock
-        parts = entry[:-len(".sock")].split(".")
-        if len(parts) < 3:
-            continue
-        try:
-            pid = int(parts[-1])
-        except ValueError:
+        pid = socket_pid(entry)
+        if pid is None:
             continue
         try:
             os.kill(pid, 0)
@@ -484,23 +483,58 @@ def live_niri_socket():
     return best[1] if best else None
 
 
+def socket_pid(path):
+    """The compositor pid in a niri socket name (niri.<display>.<pid>.sock)."""
+    name = os.path.basename(path or "")
+    if not (name.startswith("niri.") and name.endswith(".sock")):
+        return None
+    parts = name[:-len(".sock")].split(".")
+    if len(parts) < 3:
+        return None
+    try:
+        return int(parts[-1])
+    except ValueError:
+        return None
+
+
+def niri_socket():
+    """The socket a niri call should use: the inherited one while it exists."""
+    socket = os.environ.get("NIRI_SOCKET")
+    if socket and os.path.exists(socket):
+        return socket
+    return live_niri_socket() or socket
+
+
 def niri_env():
     """Environment for a niri call, with a socket known to be live."""
     env = dict(os.environ)
-    socket = env.get("NIRI_SOCKET")
-    if socket and os.path.exists(socket):
-        return env
-    live = live_niri_socket()
-    if live:
-        if socket != live:
-            log("stream-mode: niri socket moved to {}".format(live))
-        env["NIRI_SOCKET"] = live
+    socket = niri_socket()
+    if socket and socket != env.get("NIRI_SOCKET"):
+        log("stream-mode: niri socket moved to {}".format(socket))
+        env["NIRI_SOCKET"] = socket
     return env
+
+
+def niri():
+    """The niri binary to run `niri msg` with: the running compositor's own.
+
+    A `nixos-rebuild switch` replaces the niri on PATH without restarting the
+    compositor. The new CLI's IPC requests can fail to parse in the old
+    compositor ("error parsing request"), which silently stopped fullscreening
+    games until the next logout. /proc/<pid>/exe still runs after the store
+    path is garbage collected. Falls back to STREAM_MODE_NIRI.
+    """
+    pid = socket_pid(niri_socket())
+    if pid is not None:
+        exe = "/proc/{}/exe".format(pid)
+        if os.access(exe, os.X_OK):
+            return exe
+    return NIRI
 
 
 def niri_windows():
     raw = subprocess.run(
-        [NIRI, "msg", "--json", "windows"],
+        [niri(), "msg", "--json", "windows"],
         check=True, capture_output=True, text=True, env=niri_env(),
     ).stdout
     return json.loads(raw)
@@ -508,7 +542,7 @@ def niri_windows():
 
 def niri_outputs():
     raw = subprocess.run(
-        [NIRI, "msg", "--json", "outputs"],
+        [niri(), "msg", "--json", "outputs"],
         check=True, capture_output=True, text=True, env=niri_env(),
     ).stdout
     return json.loads(raw)
@@ -541,7 +575,7 @@ def set_output_mode(name, width, height, refresh):
     watchdog and segfaulted the client.
     """
     result = subprocess.run(
-        [NIRI, "msg", "output", name, "mode", "{}x{}@{}".format(width, height, refresh)],
+        [niri(), "msg", "output", name, "mode", "{}x{}@{}".format(width, height, refresh)],
         check=False, capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -562,7 +596,7 @@ def set_screencast_cursor(name, embed):
     the headset had no cursor. Needs the niri fork's `screencast-cursor`.
     """
     result = subprocess.run(
-        [NIRI, "msg", "output", name, "screencast-cursor", "on" if embed else "off"],
+        [niri(), "msg", "output", name, "screencast-cursor", "on" if embed else "off"],
         check=False, capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -583,7 +617,7 @@ def set_output_enabled(name, enabled):
     capture source keeps resolving.
     """
     result = subprocess.run(
-        [NIRI, "msg", "output", name, "on" if enabled else "off"],
+        [niri(), "msg", "output", name, "on" if enabled else "off"],
         check=False, capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -791,7 +825,7 @@ def clear_gamescope_atoms():
 
 def niri_workspaces():
     raw = subprocess.run(
-        [NIRI, "msg", "--json", "workspaces"],
+        [niri(), "msg", "--json", "workspaces"],
         check=True, capture_output=True, text=True, env=niri_env(),
     ).stdout
     return json.loads(raw)
@@ -808,6 +842,21 @@ def workspace_output(name):
     return None
 
 
+def workspace_is_empty(name):
+    """Whether a named workspace holds no windows.
+
+    Unreadable counts as in use, so a failure leaves things where they are.
+    """
+    try:
+        for ws in niri_workspaces():
+            if ws.get("name") == name:
+                return ws.get("active_window_id") is None
+    except (subprocess.CalledProcessError, ValueError, OSError) as exc:
+        log("stream-mode: could not read workspaces: {}".format(exc))
+        return False
+    return True
+
+
 def move_workspace_to_output(name, output):
     """Move a named workspace to an output without focusing it.
 
@@ -815,7 +864,7 @@ def move_workspace_to_output(name, output):
     what is on screen.
     """
     result = subprocess.run(
-        [NIRI, "msg", "action", "move-workspace-to-monitor", output,
+        [niri(), "msg", "action", "move-workspace-to-monitor", output,
          "--reference", name],
         capture_output=True, text=True, env=niri_env(),
     )
@@ -973,7 +1022,7 @@ def taken_output_names():
 
 def move_window_to_output(window_id, output):
     subprocess.run(
-        [NIRI, "msg", "action", "move-window-to-monitor", output, "--id", str(window_id)],
+        [niri(), "msg", "action", "move-window-to-monitor", output, "--id", str(window_id)],
         check=True,
         env=niri_env(),
     )
@@ -982,7 +1031,7 @@ def move_window_to_output(window_id, output):
 def move_window_to_tiling(window_id):
     """Take a window out of the floating layer, so fullscreen covers the output."""
     result = subprocess.run(
-        [NIRI, "msg", "action", "move-window-to-tiling", "--id", str(window_id)],
+        [niri(), "msg", "action", "move-window-to-tiling", "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -1011,7 +1060,7 @@ def set_window_fullscreen(window_id, is_fullscreen=True):
     """
     action = "set-window-fullscreen" if is_fullscreen else "unset-window-fullscreen"
     result = subprocess.run(
-        [NIRI, "msg", "action", action, "--id", str(window_id)],
+        [niri(), "msg", "action", action, "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -1032,7 +1081,7 @@ def focus_window(window_id):
     window fixed it instantly, which is the same thing this does.
     """
     result = subprocess.run(
-        [NIRI, "msg", "action", "focus-window", "--id", str(window_id)],
+        [niri(), "msg", "action", "focus-window", "--id", str(window_id)],
         capture_output=True, text=True, env=niri_env(),
     )
     if result.returncode != 0:
@@ -1051,7 +1100,7 @@ def focus_workspace(output, reference):
     """
     for action in (["focus-monitor", output], ["focus-workspace", str(reference)]):
         result = subprocess.run(
-            [NIRI, "msg", "action", *action],
+            [niri(), "msg", "action", *action],
             capture_output=True, text=True, env=niri_env(),
         )
         if result.returncode != 0:
@@ -1443,6 +1492,11 @@ class Session:
                 client_name or client_id, self.output, width, height
             )
         )
+        # Now rather than at the start marker. A game launched from a
+        # headset starts before its stream does: Road Rash was launched 16s
+        # before "Streaming started" (2026-11-29), opened on the desktop
+        # monitor at its size and kept it.
+        self.borrow_empty_game_workspace()
         return True
 
     def disconnect(self, client_id):
@@ -1982,6 +2036,21 @@ class Session:
         publish_target(self.output, target[0], target[1], refresh)
         return self.apply_mode(target[0], target[1], refresh)
 
+    def note_client_resolution(self, width, height, max_width, max_height, fps=None):
+        """The client stated its panel and its limit, as a Steam Frame does.
+
+        Learned at once rather than settled: it is the client's own
+        statement, not its window echoing our output back. The output size it
+        reports later is the video fitted into whatever output it was given.
+        """
+        log("stream-mode: client {} states {}x{} (limit {}x{})".format(
+            self.client_id, width, height, max_width, max_height
+        ))
+        self.max_capture = (max_width, max_height)
+        if fps is not None:
+            self.max_fps = fps
+        return self.learn(width, height)
+
     def note_client_output(self, width, height, now=None, video=None):
         """The client reported its size; act on it once it has settled.
 
@@ -2047,6 +2116,10 @@ class Session:
         target = client_size(key, self.clients, self.max_capture)
         if self.output is None:
             return changed
+        # The headset's rate is not learned per client: it is SteamVR's, and
+        # a size learned mid-stream must not drop a 90 Hz panel to 60.
+        if self.vr_stream and self.vr_refresh is not None:
+            refresh = self.vr_refresh
         current_refresh = output_refresh(self.output)
         if output_logical_size(self.output) == target and current_refresh in (None, refresh):
             return changed
@@ -2443,6 +2516,20 @@ class Session:
         ))
         return True
 
+    def borrow_empty_game_workspace(self):
+        """Borrow the game workspace ahead of a launch, unless it is in use.
+
+        A client can connect while a game is being played at the desk: a
+        Mac's Steam reconnects on its own. Taking the workspace then would
+        move that game into an output nobody is watching. The start marker
+        still borrows it unconditionally, because a stream has begun.
+        """
+        if not workspace_is_empty(GAME_WORKSPACE):
+            log("stream-mode: workspace {} is in use on {}; leaving it until a "
+                "stream starts".format(GAME_WORKSPACE, workspace_output(GAME_WORKSPACE)))
+            return False
+        return self.borrow_game_workspace()
+
     def fallback_workspace_home(self):
         """Somewhere to put the game workspace when no home was recorded.
 
@@ -2584,6 +2671,11 @@ class Session:
         self.nudge_return_to = None
         self.game_capturing = False
         self.reset_low_rate()
+        # The stop marker returned the workspace while this game still ran.
+        # A client still connected is back in its library, and its next
+        # launch starts before its stream does, so take the workspace again.
+        if self.client_id is not None and (self.stopping or not self.streaming):
+            self.borrow_empty_game_workspace()
         return True
 
 
@@ -2637,7 +2729,7 @@ def spawn_event_stream():
     which raced asynchronous creation and rebuilt outputs that already existed.
     """
     return subprocess.Popen(
-        [NIRI, "msg", "--json", "event-stream"],
+        [niri(), "msg", "--json", "event-stream"],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         bufsize=0,
@@ -2969,6 +3061,16 @@ def handle_steam_line(session, line, remove_at):
 
     if GAME_CAPTURE_RE.search(line):
         session.game_capture_started()
+        return remove_at
+
+    match = CLIENT_RESOLUTION_RE.search(line)
+    if match:
+        fps = match.group(5)
+        session.note_client_resolution(
+            int(match.group(1)), int(match.group(2)),
+            int(match.group(3)), int(match.group(4)),
+            float(fps) if fps and "nan" not in fps else None,
+        )
         return remove_at
 
     match = MAX_CAPTURE_RE.search(line)

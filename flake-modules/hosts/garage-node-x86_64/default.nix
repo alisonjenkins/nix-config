@@ -40,7 +40,7 @@ in
           enable = true;
           serverAddr = "https://${outputs.lib.homeLan.hosts.home-k8s-master-1.fqdn}:6443";
           # Must match the server's version (see home-k8s-master-1).
-          k3sPackage = pkgs.unstable.k3s_1_34;
+          k3sPackage = pkgs.k3s_1_34;
           nodeLabels = {
             "home.alison-jenkins.com/netboot" = "true";
             "home.alison-jenkins.com/pool" = "garage";

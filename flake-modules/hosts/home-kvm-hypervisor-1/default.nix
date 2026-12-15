@@ -18,6 +18,7 @@ in {
       self.nixosModules.nohang
       self.nixosModules.servers
       self.nixosModules.libvirtd
+      self.nixosModules.cloud-hypervisor-vms
       self.nixosModules.initrd-ssh
       self.nixosModules.vfio-isolate
       self.nixosModules.home-kvm-hypervisor-1-hardware
@@ -32,7 +33,7 @@ in {
       ({ config, inputs, lib, outputs, pkgs, ... }: {
         modules.nohang = {
           enable = true;
-          extraProtectedProcesses = [ "libvirtd" "qemu-system-x86_64" ];
+          extraProtectedProcesses = [ "libvirtd" "qemu-system-x86_64" "cloud-hypervisor" ];
         };
         modules.base = {
           enable = true;
@@ -260,6 +261,56 @@ in {
 
         systemd = {
 
+          # Sparse qcow2 for home-k8s-master-1's nix build scratch (vdb in its
+          # domain XML). CI builds run in master-1's host nix-daemon, so their
+          # sandbox trees used to land on its only disk and push kubelet into
+          # DiskPressure, evicting Pharos and the databases (9 times from
+          # 2026-11-29 to 2026-12-03). The file lives on this host's root,
+          # which has room to spare, and only grows as builds use it;
+          # discard=unmap in the domain hands freed blocks back.
+          # Created once, before NixVirt starts the domain; never resized or
+          # replaced here. Interim until the NVMe LV of PR #1155 exists.
+          services.home-k8s-master-1-nix-builds-image = {
+            description = "Create home-k8s-master-1 nix build scratch image";
+            wantedBy = [ "multi-user.target" ];
+            before = [ "nixvirt.service" ];
+            requiredBy = [ "nixvirt.service" ];
+            unitConfig.ConditionPathExists = "!/var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2";
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+            };
+            script = ''
+              ${pkgs.qemu-utils}/bin/qemu-img create -f qcow2 \
+                /var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2 150G
+            '';
+          };
+
+          # Sparse qcow2 for home-k8s-master-1's /nix (vdc, serial nix-store).
+          # The nix-builds disk above only took build scratch; finished build
+          # outputs still landed in /nix/store on master-1's root, and the
+          # daily build-desktops job adds 60-75 GB there in 15-30 min, which
+          # tainted the node and evicted pods every day from 2026-12-07 to
+          # 2026-12-12. 300G covers one such run plus nix's 50/100 GiB
+          # min-free/max-free headroom. Sparse: only grows as /nix uses it.
+          # Created once, before NixVirt starts the domain; never resized or
+          # replaced here. Migration: docs/home-k8s-master-1-nix-disk.md.
+          services.home-k8s-master-1-nix-store-image = {
+            description = "Create home-k8s-master-1 /nix image";
+            wantedBy = [ "multi-user.target" ];
+            before = [ "nixvirt.service" ];
+            requiredBy = [ "nixvirt.service" ];
+            unitConfig.ConditionPathExists = "!/var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2";
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+            };
+            script = ''
+              ${pkgs.qemu-utils}/bin/qemu-img create -f qcow2 \
+                /var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2 300G
+            '';
+          };
+
           network = {
             enable = true;
 
@@ -340,25 +391,52 @@ in {
           };
         };
 
-        virtualisation = {
-          libvirtd = {
-            package = inputs.nixpkgs_old.legacyPackages.${pkgs.stdenv.hostPlatform.system}.libvirt;
-            qemu = {
-              package = lib.mkForce inputs.nixpkgs_old.legacyPackages.${pkgs.stdenv.hostPlatform.system}.qemu;
-              runAsRoot = true;
-              swtpm.enable = true;
-            };
+        # VMs under cloud-hypervisor (ADR 0071, docs/cloud-hypervisor-vms.md).
+        # Same MACs, vCPUs, memory and queue counts as the libvirt domain they
+        # replace. The disk is the libvirt qcow2 converted to raw.
+        modules.cloudHypervisorVms = {
+          enable = true;
+          vms.download-server-1 = {
+            vcpus = 6;
+            memoryMiB = 8192;
+            disks = [ {
+              path = "/var/lib/cloud-hypervisor/download-server-1.raw";
+              numQueues = 4;
+            } ];
+            nics = [
+              {
+                tap = "vm-dl-lan";
+                inherit (outputs.lib.homeLan.hosts.download-server-1) mac;
+                bridge = "br0";
+              }
+              {
+                # Jumbo storage network to home-storage-server-1 (NFS).
+                # Must match storageMac in download-server-1's config, which
+                # names this NIC stor0 by MAC.
+                tap = "vm-dl-stor";
+                mac = "52:54:00:0a:29:40";
+                bridge = "br-storage";
+                mtu = 9000;
+              }
+            ];
           };
+        };
 
+        virtualisation = {
+          # libvirt, QEMU and friends come from modules/libvirtd, which takes
+          # them all from pkgs.virtStack (overlays/default.nix).
           libvirt = {
             enable = true;
-            package = inputs.nixpkgs_old.legacyPackages.${pkgs.stdenv.hostPlatform.system}.libvirt;
 
             connections = {
               "qemu:///system" = {
                 domains = [
                   {
-                    active = true;
+                    # Moved to cloud-hypervisor (modules.cloudHypervisorVms
+                    # below, ADR 0071). Kept defined but stopped for rollback:
+                    # stop cloud-hypervisor-download-server-1, set this true,
+                    # deploy. Remove once the new VM has run for a week.
+                    active = false;
                     definition = pkgs.writeText "download-server-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/download-server-1.xml.nix") {inherit pkgs;});
                   }
                   {

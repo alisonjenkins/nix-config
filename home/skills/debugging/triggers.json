@@ -4,6 +4,7 @@
     "it still fails after my fix",
     "the service stopped working after the update",
     "I get an error and don't know why",
-    "I changed the env var but nothing happened"
+    "I changed the env var but nothing happened",
+    "the remote device tool call failed, is the machine offline"
   ]
 }

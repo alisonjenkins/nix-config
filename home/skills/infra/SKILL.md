@@ -29,6 +29,8 @@ what is deployed before proposing a change to what should be.
   tables) over free-form dumps.
 - Resolve tools through the devshell or `nix-shell` rather than assuming they
   are on `PATH`.
+- Answer questions about a vendor's limits or features (AWS, a Helm chart,
+  an operator) from its current docs, not memory, and cite the page.
 
 ## Routing
 

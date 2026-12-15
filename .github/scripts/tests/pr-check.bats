@@ -97,6 +97,16 @@ case "\$args" in
   *".bad.drvPath"*) echo "error: bad does not evaluate" >&2; exit 1 ;;
   "build "*delegation-bats*)
     if [ -n "\${STUB_KILL_SECTION:-}" ]; then kill -9 \$PPID; fi ;;
+  "build "*--keep-going*)
+    echo "\$args" >>"\$WORK/checks.log"
+    if [ -n "\${STUB_CHECK_EVAL_FAIL:-}" ]; then
+      echo "error: attribute 'nope' missing" >&2; exit 1
+    fi
+    if [ -n "\${STUB_CHECK_FAIL:-}" ]; then
+      echo "\${STUB_CHECK_FAIL}> not ok 3 a test"
+      echo "error: builder for '/nix/store/0123456789abcdfghijklmnpqrsvwxyz-\${STUB_CHECK_FAIL}.drv' failed with exit code 1" >&2
+      exit 1
+    fi ;;
   "build "*packages*) echo "\$args" >>"\$WORK/build.log" ;;
   "shell "*)
     shift
@@ -240,6 +250,39 @@ EOF
   ! grep -q "^eval" "$WORK/nix.log"
 }
 
+@test "the skill checks are built in one nix build, not one after another" {
+  export STUB_DIFF=$'home/skills/delegation/SKILL.md\n'
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  [ "$(wc -l <"$WORK/checks.log")" -eq 1 ]
+  for c in skills-lint skills-triggers git-skill-bats skills-project-management \
+    skills-time-management skills-repo-audit skills-docs-audit skills-local-llm-setup \
+    skills-behaviour-evals skills-mutation skills-nix; do
+    grep -q "checks.x86_64-linux.$c\( \|$\)" "$WORK/checks.log"
+  done
+}
+
+@test "a failing skill check fails the section and is named, with its log" {
+  export STUB_DIFF=$'home/skills/delegation/SKILL.md\n'
+  export STUB_CHECK_FAIL=skills-mutation
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"shared skills (lint, triggers, script tests): FAILED"* ]]
+  [[ "$output" == *"FAILED: checks.x86_64-linux.skills-mutation"* ]]
+  [[ "$output" == *"skills-mutation> not ok 3 a test"* ]]
+  [[ "$output" != *"FAILED: checks.x86_64-linux.skills-lint"* ]]
+}
+
+@test "a skill-check build that fails without naming a check names them all" {
+  export STUB_DIFF=$'home/skills/delegation/SKILL.md\n'
+  export STUB_CHECK_EVAL_FAIL=1
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"error: attribute 'nope' missing"* ]]
+  [[ "$output" == *"FAILED: checks.x86_64-linux.skills-lint (nix build failed before naming a check)"* ]]
+  [[ "$output" == *"FAILED: checks.x86_64-linux.skills-nix (nix build failed before naming a check)"* ]]
+}
+
 @test "adding a file counts as an eval change, whatever its type" {
   export STUB_DIFF=$'A\thome/skills/new-skill/SKILL.md\n'
   run bash .github/scripts/pr-check-x86_64-linux.sh
@@ -272,6 +315,14 @@ EOF
   grep "builtins.filter" "$WORK/nix.log" | grep -q '"ali-mba-linux" ]'
   [[ "$output" == *"packages.x86_64-linux (evaluated; changed ones built): skipped"* ]]
   [[ "$output" == *"nixosModules, homeModules, overlays, devShells.x86_64-linux: ok"* ]]
+}
+
+@test "a pahole patch change runs the CachyOS kernel hash check" {
+  export STUB_DIFF=$'patches/pahole/0002-some.patch\n'
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"CachyOS kernel hash does not follow nixpkgs: ok"* ]]
+  [[ "$output" == *"packages.x86_64-linux (evaluated; changed ones built): skipped"* ]]
 }
 
 @test "a flake.lock change runs every section" {

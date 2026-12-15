@@ -9,8 +9,42 @@
 #
 # First install, rebuilds and the ali-desktop key step:
 # README.md next to this file.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 let
+  # steam-frame-nix's patches to Steam's VR keyboard (extra keys, swipe,
+  # suggestions, F-keys). Off while the "Steam Frame full keyboard" app is in
+  # use, since both change the same keyboard. Turning them off stops the
+  # helper services and unpatches Steam's UI on the next switch; set to true
+  # to bring them back.
+  vrKeyboardTweaks = false;
+
+  # Photon (alisonjenkins/photon), built from source on the headset. Nix-built
+  # GUI apps get no GPU drivers here (targets.genericLinux.gpu is off), and the
+  # host's Mesa can't be loaded into a Nix glibc process, so the wrapper points
+  # the Vulkan loader, EGL and GBM at nixpkgs' Mesa (turnip/freedreno for the
+  # Adreno GPU; lavapipe is in the same list as a software fallback). Implicit
+  # Vulkan layers are off: SteamOS's are built against its own libraries.
+  photonUnwrapped = inputs.photon.packages.${pkgs.stdenv.hostPlatform.system}.photon;
+  icd = name: "${pkgs.mesa}/share/vulkan/icd.d/${name}_icd.aarch64.json";
+  photon = pkgs.symlinkJoin {
+    name = "photon-steam-frame";
+    paths = [ photonUnwrapped ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm $out/bin/photon
+      makeWrapper ${photonUnwrapped}/bin/photon $out/bin/photon \
+        --set VK_DRIVER_FILES ${icd "freedreno"}:${icd "lvp"} \
+        --set VK_LOADER_LAYERS_DISABLE '~implicit~' \
+        --set __EGL_VENDOR_LIBRARY_FILENAMES ${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json \
+        --set GBM_BACKENDS_PATH ${pkgs.mesa}/lib/gbm \
+        --set LIBGL_DRIVERS_PATH ${pkgs.mesa}/lib/dri
+      # Launchers may not have ~/.nix-profile/bin on PATH.
+      rm $out/share/applications/photon.desktop
+      sed "s|^Exec=photon|Exec=$out/bin/photon|" \
+        ${photonUnwrapped}/share/applications/photon.desktop \
+        > $out/share/applications/photon.desktop
+    '';
+  };
   # The Steam (outer) session's runtime dir. Konsole usually runs in the
   # nested Plasma desktop, whose XDG_RUNTIME_DIR is a different, private
   # one, so anything that has to be shared (the SSH agent socket) is named
@@ -34,10 +68,10 @@ in
     ../../programs/gh
     ../../programs/git
     ../../programs/lsd
-    ../../programs/neovim
     ../../programs/nix-index
     ../../programs/ssh
     ../../programs/tmux
+    ../../programs/yazi
     ../../programs/zoxide
     ../../programs/zsh
   ];
@@ -46,7 +80,13 @@ in
     # Home Manager release this config was first written for; never bump.
     stateVersion = "26.05";
     sessionVariables.EDITOR = "nvim";
+    # Plain nixpkgs neovim, not ali-neovim: that one builds a full nixvim
+    # (LSPs, DAP, rustaceanvim...) from source on aarch64, since the binary
+    # cache has no aarch64-linux builds, and its tests and Codeberg fetches
+    # have failed the switch on the Frame. Real editing happens over SSH on
+    # ali-desktop.
     packages = with pkgs; [
+      neovim
       btop
       curl
       fd
@@ -54,6 +94,10 @@ in
       just
       ripgrep
       wget
+      # Compiles on the Frame on the first switch and whenever the photon
+      # input moves (the nightly update bumps it). Only Photon's own crates
+      # rebuild unless Cargo.lock changed.
+      photon
     ];
   };
 
@@ -104,22 +148,59 @@ in
   # module's default (see sshAuthSockInit; bash gets it in initExtra above).
   programs.zsh.envExtra = sshAuthSockInit;
 
+  # Flatpak apps, from Flathub into the user installation (nix-flatpak).
+  # Apps installed by hand (Discover, `flatpak install`) are left alone while
+  # uninstallUnmanaged is false; flip it once every wanted app is listed
+  # here, and anything else gets removed on the next switch.
+  services.flatpak = {
+    enable = true;
+    packages = [
+      "org.mozilla.firefox" # steamFrame.firefox's launcher wraps this one
+      "app.zen_browser.zen"
+      # Matrix: Photon, from Nix (home.packages above), not a Flatpak.
+    ];
+    uninstallUnmanaged = false;
+    # Weekly `flatpak update` via a user timer; switches stay idempotent.
+    update.auto = {
+      enable = true;
+      onCalendar = "weekly";
+    };
+  };
+
+  # Kick off the Flatpak install and arm its update timer in the Steam
+  # session's user manager. nix-flatpak's own hook can't: HM can't reach that
+  # manager from the nested desktop, and the hook skips the install whenever
+  # the manager is "degraded" (SteamOS's podman.service already fails).
+  # --no-block, and not steamFrame.session.services.start (a blocking start
+  # with no failure guard): a slow or failed download mustn't fail or stall
+  # the switch. Runs after steamFrameUserServices' daemon-reload.
+  home.activation.steamFrameFlatpaks = lib.hm.dag.entryAfter [ "steamFrameUserServices" ] ''
+    (
+    export XDG_RUNTIME_DIR=${lib.escapeShellArg outerRuntimeDir} DBUS_SESSION_BUS_ADDRESS=${lib.escapeShellArg config.steamFrame.session.bus}
+    run /usr/bin/systemctl --user start --no-block \
+      flatpak-managed-install.service flatpak-managed-install-timer.timer || true
+    )
+  '';
+
   steamFrame = {
     # Started in the Steam session's user manager after every switch (HM
     # itself can't reach it from the nested desktop).
     session.services.start = [ "ssh-agent.service" ];
 
     keyboard = {
+      # XKB layout for physical keyboards in the Steam session; separate from
+      # the VR keyboard patches below, so it stays on.
       layout = "gb";
       vr = {
         # Esc/Ctrl/Alt, arrows and real chords on the VR keyboard: needed
         # for nvim and tmux over SSH without a physical keyboard.
         extraKeys = {
-          enable = true;
+          enable = vrKeyboardTweaks;
           escInTopRow = true;
         };
-        enable = true;
-        functionKeys.enable = true;
+        # Swipe typing, suggestions and Backspace drag.
+        enable = vrKeyboardTweaks;
+        functionKeys.enable = vrKeyboardTweaks;
       };
     };
 
@@ -150,8 +231,15 @@ in
 
     screenshots.enable = true;
 
+    # Launcher for the Firefox Flatpak (services.flatpak above): VR
+    # fullscreen fix and a separate profile for the nested desktop. The Frame
+    # has no AV1 decoder, so sites fall back to VP9/H.264 in hardware.
+    firefox = {
+      enable = true;
+      disableAv1 = true;
+    };
+
     # Opt in when wanted:
-    # firefox = { enable = true; disableAv1 = true; };  # needs the Firefox Flatpak
     # docker.enable = true;                              # rootless Docker
     # pet.enable = true;                                 # ~0.5 GB of baked models
     # dashboard.passthroughToggle.enable = true;         # colour needs an Arcturus RGB camera

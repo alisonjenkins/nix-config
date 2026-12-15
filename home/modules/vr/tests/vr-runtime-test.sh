@@ -38,7 +38,12 @@ cat > "$VR_RUNTIME_STEAMVR_ROOT/steamxr_linux64.json" <<'EOF'
 {"file_format_version":"1.0.0","runtime":{"VALVE_runtime_is_steamvr":true,"name":"SteamVR","library_path":"/fake/vrclient.so"}}
 EOF
 
+cat > "$VR_RUNTIME_STEAMVR_ROOT/steamxr_linux32.json" <<'EOF'
+{"file_format_version":"1.0.0","runtime":{"VALVE_runtime_is_steamvr":true,"name":"SteamVR","library_path":"bin/vrclient.so"}}
+EOF
+
 OPENXR="$HOME/.config/openxr/1/active_runtime.json"
+OPENXR_I686="$HOME/.config/openxr/1/active_runtime.i686.json"
 OPENVR="$HOME/.config/openvr/openvrpaths.vrpath"
 
 # 1. status on a virgin HOME reports unset rather than crashing
@@ -69,6 +74,13 @@ assert doc['runtime'].get('VALVE_runtime_is_steamvr') is True, doc
 [ -L "$OPENXR" ] || fail "active_runtime.json is a copy, not a symlink to SteamVR's manifest"
 [ "$(readlink "$OPENXR")" = "$(realpath "$VR_RUNTIME_STEAMVR_ROOT/steamxr_linux64.json")" ] \
   || fail "active_runtime.json links to $(readlink "$OPENXR"), not SteamVR's manifest"
+
+# 3b. the 32-bit runtime is linked too. From 2.19 SteamVR also checks
+#     active_runtime.i686.json against steamxr_linux32.json and shows the
+#     "isn't set as the default OpenXR runtime" prompt when it is missing.
+[ -L "$OPENXR_I686" ] || fail "active_runtime.i686.json is not a symlink to SteamVR's 32-bit manifest"
+[ "$(readlink "$OPENXR_I686")" = "$(realpath "$VR_RUNTIME_STEAMVR_ROOT/steamxr_linux32.json")" ] \
+  || fail "active_runtime.i686.json links to $(readlink "$OPENXR_I686"), not SteamVR's 32-bit manifest"
 
 # 4. on a virgin file the config and log paths come from the Steam root, not
 #    from the runtime path — deriving them from the runtime wrote
@@ -116,8 +128,11 @@ assert doc['config'] == ['/media/elsewhere/Steam/config'], doc['config']
 assert doc['log'] == ['/media/elsewhere/Steam/logs'], doc['log']
 " || fail "switching clobbered the existing config/log paths"
 
-# 7. switching to wivrn repoints OpenXR at the wivrn runtime
+# 7. switching to wivrn repoints OpenXR at the wivrn runtime, and drops the
+#    32-bit SteamVR link so 32-bit apps do not still load SteamVR
 grep -q "Monado" "$OPENXR" || fail "active_runtime.json does not name Monado"
+[ ! -e "$OPENXR_I686" ] && [ ! -L "$OPENXR_I686" ] \
+  || fail "active_runtime.i686.json still points at SteamVR after switching to wivrn"
 
 # 8. the files must be writable, not store symlinks — the whole point
 [ -w "$OPENXR" ] || fail "active_runtime.json is not writable; a switcher cannot work"

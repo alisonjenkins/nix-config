@@ -310,6 +310,40 @@ in {
           };
       })
 
+      # home-storage-server-1's mergerfs pool over NFS at /media/storage.
+      # Automounted on first access and unmounted after 10 idle minutes, so
+      # boot never waits on hss1 and a down server only blocks the processes
+      # that touch the mount. The export side, by this host's homeLan
+      # address with root_squash, is in home-storage-server-1/default.nix.
+      ({ outputs, username, ... }:
+        let
+          homeStorage = outputs.lib.homeStorage;
+          hss1 = outputs.lib.homeLan.hosts.home-storage-server-1;
+        in
+        {
+          fileSystems."/media/storage" = {
+            device = "${hss1.ip}:/media/storage";
+            fsType = "nfs";
+            options = homeStorage.poolClientOptions ++ [
+              "noauto"
+              "_netdev"
+              "x-systemd.automount"
+              "x-systemd.idle-timeout=600"
+              # Give up mounting after 30 s instead of the default 90, so a
+              # file manager opening the path while hss1 is down fails fast.
+              "x-systemd.mount-timeout=30"
+              "x-systemd.after=network-online.target"
+              "x-systemd.requires=network-online.target"
+            ];
+          };
+
+          # NFS AUTH_SYS sends the client's gid list, so Alison needs the
+          # same gids here as on hss1 to write where hss1 lets her (e.g.
+          # Movies is radarr:movies 2775).
+          users.groups = builtins.mapAttrs (_: gid: { inherit gid; }) homeStorage.aliGroups;
+          users.users.${username}.extraGroups = builtins.attrNames homeStorage.aliGroups;
+        })
+
       ({ config, pkgs, lib, outputs, username, ... }: {
         modules.niks3CachePush = {
           enable = true;
@@ -333,27 +367,39 @@ in {
           dockerCompat = false;
           dockerSocket = false;
         };
-        # Feed the loopbacks from the bridge's 720p YUY2 node, not the camera:
-        # the camera node has one fixed format the bridges already claim, so
-        # reading it would either fail to link or cost another MJPEG decode.
         modules.virtual-cameras = {
           enable = true;
-          target = config.home-manager.users.${username}.custom.obsbotRawCamera.nodeName720p;
-        };
-        # Zoom reads V4L2 directly and the bridges hold the camera, so it gets
-        # "Virtual Camera 2" instead. The bridges keep the camera on anyway,
-        # so running this feeder all the time costs no extra LED time.
-        systemd.user.services."virtual-camera@2" = {
-          overrideStrategy = "asDropin";
-          wantedBy = [ "graphical-session.target" ];
-          wants = [ "obsbot-raw-camera-720p.service" ];
-          after = [ "obsbot-raw-camera-720p.service" ];
-          # When the camera re-enumerates on USB, the bridge restarts with a
-          # new PipeWire node. pipewiresrc stays on the dead node without
-          # exiting, so Zoom shows a frozen frame. Restart with the bridge.
-          partOf = [ "obsbot-raw-camera-720p.service" ];
-          # The bridge may come up after the feeder, so keep retrying it.
-          startLimitIntervalSec = 0;
+          source = "device";
+          count = 7;
+          cameraCard = "OBSBOT Tiny 2 Lite: OBSBOT Tiny";
+          # Slot 1 is written by OBS, so camera-fanout skips it. Slots 5, 6 and
+          # 7 are the only ones PipeWire sees; the rest default to hidden.
+          # Slot 7 is the camera's own MJPEG for Photon, which decodes it.
+          slots = {
+            "1" = {
+              fed = false;
+              label = "OBS Virtual Camera";
+            };
+            "2".label = "Webcam - Zoom";
+            "3".label = "Webcam - Spare";
+            "4".label = "Webcam - opentrack";
+            "5" = {
+              width = 1920;
+              height = 1080;
+              framerate = 60;
+              pipewire = true;
+              label = "Webcam 1080p60 - OBS";
+            };
+            "6" = {
+              pipewire = true;
+              label = "Webcam - Browser";
+            };
+            "7" = {
+              format = "mjpeg";
+              pipewire = true;
+              label = "Webcam MJPEG - Photon";
+            };
+          };
         };
         modules.opentrack = {
           enable = true;
@@ -494,6 +540,7 @@ in {
           frameControl.enable = true;
           framePort.enable = true;
           frameDongle.disablePowerSave = true;
+          frameDongle.preserveMacAddress = true;
           enableOpenSourceVR = true;
           codec = "av1";
           bitrate = 30000000;
@@ -533,9 +580,20 @@ in {
             }
           ];
           extraRelinkPorts = binauralLinks;
+          # Element Call's surround stream is pinned to the binaural chain,
+          # so friends on a call are only heard in the Frame if its output
+          # is also linked to the headset.
+          steamLinkAudio.links = map (ch: {
+            output = "effect_output.binaural71:output_${ch}";
+            input = "vrlink-sink:playback_${ch}";
+          }) [ "FL" "FR" ];
           # This host's SteamVR install lives on the second Steam library,
           # not ~/.local/share/Steam (see programs.steam.package below).
           steamLibraryRoots = [ "/media/steam-games-1/Steam" ];
+          # GameMode does both of these for flat games, but VR games aren't
+          # launched through gamemoderun. Same 80% cap GameMode uses.
+          session.nixDaemonCpuQuota = "80%";
+          session.gpuProfile = "VR";
         };
 
         modules.desktop = {
@@ -677,11 +735,10 @@ in {
               controls.power_line_frequency = 1;
             }
           ];
-          # The hub also drops on its own (no suspend), leaving the bridges
-          # linked to a dead node and the picture blank.
+          # The hub also drops on its own (no suspend), leaving the daemon
+          # holding a dead device and the picture blank.
           restartUserUnits = [
-            "obsbot-raw-camera.service"
-            "obsbot-raw-camera-720p.service"
+            "camera-fanout.service"
           ];
         };
 
@@ -755,6 +812,12 @@ in {
               group = "root";
               mode = "0710";
             }
+            {
+              directory = "/var/lib/clamav";
+              user = "clamav";
+              group = "clamav";
+              mode = "0755";
+            }
           ];
 
           etc = {
@@ -772,7 +835,6 @@ in {
             unstable.antigravity-ide
             blender
             cifs-utils
-            citron
             cpu-x
             drawio
             # Wayland build: this host's default session is niri, and the plain
@@ -1022,7 +1084,9 @@ in {
           description = "Hold power-profiles-daemon at performance for the duration of a VR session";
           after = [ "power-profiles-daemon.service" ];
           requires = [ "power-profiles-daemon.service" ];
-          wantedBy = [ "multi-user.target" ];
+          # ppd is After=multi-user.target, so wanting this from
+          # multi-user.target as well makes an ordering cycle.
+          wantedBy = [ "graphical.target" ];
           serviceConfig = {
             Type = "simple";
             Restart = "on-failure";
@@ -1268,6 +1332,20 @@ in {
             publish-addresses = true;
           };
 
+          # On-demand file checking only: run `clamdscan <path>` by hand.
+          # clamd keeps the signatures in RAM (~1.5G) so each scan starts
+          # instantly instead of reloading the DB like `clamscan` does.
+          # No clamonacc (on-access) and no scheduled scanner. The signature
+          # DB in /var/lib/clamav is in environment.persistence so freshclam doesn't
+          # redownload it on every boot of the tmpfs root.
+          clamav = {
+            daemon.enable = true;
+            updater.enable = true;
+            fangfrisch.enable = true;
+            clamonacc.enable = false;
+            scanner.enable = false;
+          };
+
           btrfs = {
             autoScrub = {
               enable = true;
@@ -1276,6 +1354,10 @@ in {
               ];
             };
           };
+
+          # Cap persistent journal size so kernel driver warning storms (such as
+          # rtw89_usb WARN_ON(!sband)) cannot grow logs unboundedly.
+          journald.settings.Journal.SystemMaxUse = "1G";
 
           # nixpkgs' niri module turns gnome-keyring on as a side effect of
           # programs.niri.enable. pam_gnome_keyring then starts the daemon
@@ -1334,7 +1416,14 @@ in {
             '';
           };
 
-          lact = {
+          lact = let
+            gpuSettings = {
+              fan_control_enabled = false;
+              performance_level = "auto";
+              power_cap = 374.0;
+              voltage_offset = -40;
+            };
+          in {
             enable = true;
             package = pkgs.unstable.lact;
 
@@ -1356,11 +1445,17 @@ in {
                 disable_clocks_cleanup = false;
                 log_level = "info";
               };
-              gpus."1002:7550-1DA2:E489-0000:03:00.0" = {
-                fan_control_enabled = false;
-                performance_level = "auto";
-                power_cap = 374.0;
-                voltage_offset = -40;
+              gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings;
+              # Held by modules.vr.session.gpuProfile while SteamVR runs.
+              # AMD's VR workload profile ramps clocks up faster and keeps
+              # them up between frames, so a frame doesn't start on clocks
+              # the firmware dropped during the idle gap before it. The
+              # profile replaces the GPU's whole config, so it starts from
+              # the same settings. Index 4 is PP_SMC_POWER_PROFILE_VR, the
+              # VR row of pp_power_profile_mode; it needs the manual level.
+              profiles.VR.gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings // {
+                performance_level = "manual";
+                power_profile_mode_index = 4;
               };
             };
           };

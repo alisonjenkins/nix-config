@@ -1,27 +1,27 @@
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -2,7 +2,7 @@
+@@ -2,7 +2,7 @@ mod steam_keys;
  use steam_keys::KEYS;
-
+ 
  mod wayland;
 -use wayland::get_axes_range;
 +use wayland::{get_axes_range, watch_layout, DisplaySize};
-
+ 
  use evdev::{
-     uinput::{VirtualDevice, VirtualDeviceBuilder},
-@@ -11,6 +11,7 @@
+     uinput::VirtualDevice, AbsInfo, AbsoluteAxisCode, AttributeSet, EventType, InputEvent, KeyCode,
+@@ -10,6 +10,7 @@ use evdev::{
  };
  use once_cell::sync::Lazy;
  use std::ffi::{c_int, c_uint, c_ulong};
 +use std::sync::atomic::{AtomicBool, Ordering};
  use std::sync::Mutex;
-
+ 
  // Opaque type
-@@ -20,42 +21,114 @@
+@@ -19,45 +20,117 @@ pub struct Display {
      _marker: core::marker::PhantomData<(*mut u8, core::marker::PhantomPinned)>,
  }
-
+ 
 +/// Highest absolute value for an axis spanning `len` pixels. libinput scales
 +/// by `(max - min + 1)`, so `len - 1` is what maps positions 1:1.
 +fn axis_max(len: i32) -> i32 {
@@ -29,31 +29,34 @@ diff --git a/src/lib.rs b/src/lib.rs
 +}
 +
 +fn build_device(size: DisplaySize) -> VirtualDevice {
-+    VirtualDeviceBuilder::new()
++    VirtualDevice::builder()
 +        .unwrap()
 +        .name("extest fake device")
 +        .with_keys(&AttributeSet::from_iter(
-+            [Key::BTN_LEFT, Key::BTN_RIGHT, Key::BTN_MIDDLE]
-+                .into_iter()
-+                .chain(KEYS.iter().copied()),
++            [
++                KeyCode::BTN_LEFT,
++                KeyCode::BTN_RIGHT,
++                KeyCode::BTN_MIDDLE,
++                KeyCode::BTN_EXTRA,
++                KeyCode::BTN_SIDE,
++            ]
++            .into_iter()
++            .chain(KEYS.iter().copied()),
 +        ))
 +        .unwrap()
-+        .with_relative_axes(&AttributeSet::from_iter(
-+            [
-+                RelativeAxisType::REL_X,
-+                RelativeAxisType::REL_Y,
-+                RelativeAxisType::REL_WHEEL,
-+            ]
-+            .into_iter(),
-+        ))
++        .with_relative_axes(&AttributeSet::from_iter([
++            RelativeAxisCode::REL_X,
++            RelativeAxisCode::REL_Y,
++            RelativeAxisCode::REL_WHEEL,
++        ]))
 +        .unwrap()
 +        .with_absolute_axis(&UinputAbsSetup::new(
-+            AbsoluteAxisType::ABS_X,
++            AbsoluteAxisCode::ABS_X,
 +            AbsInfo::new(0, 0, axis_max(size.width), 0, 0, 1),
 +        ))
 +        .unwrap()
 +        .with_absolute_axis(&UinputAbsSetup::new(
-+            AbsoluteAxisType::ABS_Y,
++            AbsoluteAxisCode::ABS_Y,
 +            AbsInfo::new(0, 0, axis_max(size.height), 0, 0, 1),
 +        ))
 +        .unwrap()
@@ -76,31 +79,34 @@ diff --git a/src/lib.rs b/src/lib.rs
  static DEVICE: Lazy<Mutex<VirtualDevice>> = Lazy::new(|| {
 -    let size = get_axes_range();
 -    Mutex::new(
--        VirtualDeviceBuilder::new()
+-        VirtualDevice::builder()
 -            .unwrap()
 -            .name("extest fake device")
 -            .with_keys(&AttributeSet::from_iter(
--                [Key::BTN_LEFT, Key::BTN_RIGHT, Key::BTN_MIDDLE]
--                    .into_iter()
--                    .chain(KEYS.iter().copied()),
+-                [
+-                    KeyCode::BTN_LEFT,
+-                    KeyCode::BTN_RIGHT,
+-                    KeyCode::BTN_MIDDLE,
+-                    KeyCode::BTN_EXTRA,
+-                    KeyCode::BTN_SIDE,
+-                ]
+-                .into_iter()
+-                .chain(KEYS.iter().copied()),
 -            ))
 -            .unwrap()
--            .with_relative_axes(&AttributeSet::from_iter(
--                [
--                    RelativeAxisType::REL_X,
--                    RelativeAxisType::REL_Y,
--                    RelativeAxisType::REL_WHEEL,
--                ]
--                .into_iter(),
--            ))
+-            .with_relative_axes(&AttributeSet::from_iter([
+-                RelativeAxisCode::REL_X,
+-                RelativeAxisCode::REL_Y,
+-                RelativeAxisCode::REL_WHEEL,
+-            ]))
 -            .unwrap()
 -            .with_absolute_axis(&UinputAbsSetup::new(
--                AbsoluteAxisType::ABS_X,
+-                AbsoluteAxisCode::ABS_X,
 -                AbsInfo::new(0, 0, size.width, 0, 0, 1),
 -            ))
 -            .unwrap()
 -            .with_absolute_axis(&UinputAbsSetup::new(
--                AbsoluteAxisType::ABS_Y,
+-                AbsoluteAxisCode::ABS_Y,
 -                AbsInfo::new(0, 0, size.height, 0, 0, 1),
 -            ))
 -            .unwrap()
@@ -146,7 +152,7 @@ diff --git a/src/lib.rs b/src/lib.rs
 +
 +    device
  });
-
+ 
 +/// Where a target-local position (0..width, 0..height) lands inside the
 +/// axis range `DEVICE`'s absolute axes are currently calibrated to --
 +/// derived from the target output's position relative to the bounding box
@@ -166,10 +172,10 @@ diff --git a/src/lib.rs b/src/lib.rs
  #[no_mangle]
  pub extern "C" fn XTestFakeKeyEvent(
      _: *mut Display,
-@@ -118,6 +191,16 @@
+@@ -164,6 +237,16 @@ pub extern "C" fn XTestFakeButtonEvent(
      1
  }
-
+ 
 +// Whether Steam ever actually calls the real relative-motion XTest entry
 +// point over Remote Play was never measured, only assumed from "camera
 +// look didn't move before this patch" -- which turned out to be fully
@@ -183,7 +189,7 @@ diff --git a/src/lib.rs b/src/lib.rs
  #[no_mangle]
  pub extern "C" fn XTestFakeRelativeMotionEvent(
      _: *mut Display,
-@@ -125,6 +208,13 @@
+@@ -171,6 +254,13 @@ pub extern "C" fn XTestFakeRelativeMotionEvent(
      y: c_int,
      _: c_ulong,
  ) -> c_int {
@@ -196,11 +202,11 @@ diff --git a/src/lib.rs b/src/lib.rs
 +
      let mut dev = DEVICE.lock().unwrap();
      let events = [
-         InputEvent::new_now(EventType::RELATIVE, RelativeAxisType::REL_X.0, x),
-@@ -134,6 +224,15 @@
+         InputEvent::new_now(EventType::RELATIVE.0, RelativeAxisCode::REL_X.0, x),
+@@ -180,6 +270,15 @@ pub extern "C" fn XTestFakeRelativeMotionEvent(
      1
  }
-
+ 
 +// Steam's Remote Play client is assumed (not yet measured, see
 +// SAW_REAL_RELATIVE_MOTION above) to only ever call XTestFakeMotionEvent
 +// (absolute), even for a game that has grabbed the pointer for camera
@@ -213,7 +219,7 @@ diff --git a/src/lib.rs b/src/lib.rs
  #[no_mangle]
  pub extern "C" fn XTestFakeMotionEvent(
      _: *mut Display,
-@@ -142,11 +241,87 @@
+@@ -188,11 +287,87 @@ pub extern "C" fn XTestFakeMotionEvent(
      y: c_int,
      _: c_ulong,
  ) -> c_int {
@@ -229,16 +235,16 @@ diff --git a/src/lib.rs b/src/lib.rs
      let mut dev = DEVICE.lock().unwrap();
 -    let events = [
 +    let mut events = vec![
-         InputEvent::new_now(EventType::ABSOLUTE, AbsoluteAxisType::ABS_X.0, x),
-         InputEvent::new_now(EventType::ABSOLUTE, AbsoluteAxisType::ABS_Y.0, y),
+         InputEvent::new_now(EventType::ABSOLUTE.0, AbsoluteAxisCode::ABS_X.0, x),
+         InputEvent::new_now(EventType::ABSOLUTE.0, AbsoluteAxisCode::ABS_Y.0, y),
      ];
 +
 +    let mut last_pos = LAST_ABS_POS.lock().unwrap();
 +    if let Some((last_x, last_y)) = *last_pos {
 +        let (dx, dy) = (x - last_x, y - last_y);
 +        if dx != 0 || dy != 0 {
-+            events.push(InputEvent::new_now(EventType::RELATIVE, RelativeAxisType::REL_X.0, dx));
-+            events.push(InputEvent::new_now(EventType::RELATIVE, RelativeAxisType::REL_Y.0, dy));
++            events.push(InputEvent::new_now(EventType::RELATIVE.0, RelativeAxisCode::REL_X.0, dx));
++            events.push(InputEvent::new_now(EventType::RELATIVE.0, RelativeAxisCode::REL_Y.0, dy));
 +        }
 +    }
 +    *last_pos = Some((x, y));
@@ -312,17 +318,17 @@ diff --git a/src/wayland.rs b/src/wayland.rs
  use wayland_client::{
      delegate_noop,
      protocol::{wl_output, wl_registry},
-@@ -8,20 +11,74 @@
+@@ -8,20 +11,74 @@ use wayland_protocols::xdg::xdg_output::zv1::client::{
  };
-
-
+ 
+ 
 -#[derive(Copy, Clone, Default)]
 +#[derive(Copy, Clone, Default, PartialEq, Eq)]
  pub struct DisplaySize {
      pub width: i32,
      pub height: i32
  }
-
+ 
 +/// An output's position and size in the compositor's global (multi-monitor)
 +/// coordinate space, in logical pixels -- what `xdg_output`'s
 +/// `logical_position`/`logical_size` report.
@@ -380,7 +386,7 @@ diff --git a/src/wayland.rs b/src/wayland.rs
 +    pending_outputs: Vec<wl_output::WlOutput>,
 +    max_size: DisplaySize,
  }
-
+ 
 -/// Returns the largest dimensions of the detected monitors
 +/// Returns the largest dimensions of the detected monitors. Used only as
 +/// the very first device calibration before a persistent watcher (see
@@ -391,10 +397,10 @@ diff --git a/src/wayland.rs b/src/wayland.rs
  #[must_use]
  pub fn get_axes_range() -> DisplaySize {
      let conn = Connection::connect_to_env().unwrap();
-@@ -32,27 +89,30 @@
+@@ -32,27 +89,30 @@ pub fn get_axes_range() -> DisplaySize {
      let mut data = OutputData::default();
      queue.roundtrip(&mut data).unwrap();
-
+ 
 -    for output in data.wl_outputs.iter() {
 -        data.output_man
 +    for output in data.pending_outputs.drain(..) {
@@ -412,7 +418,7 @@ diff --git a/src/wayland.rs b/src/wayland.rs
      queue.roundtrip(&mut data).unwrap();
      data.max_size
  }
-
+ 
 -impl Dispatch<zxdg_output_v1::ZxdgOutputV1, ()> for OutputData {
 +impl Dispatch<zxdg_output_v1::ZxdgOutputV1, ObjectId> for OutputData {
      fn event(
@@ -429,7 +435,7 @@ diff --git a/src/wayland.rs b/src/wayland.rs
              state.max_size.width = i32::max(width, state.max_size.width);
              state.max_size.height = i32::max(height, state.max_size.height);
          }
-@@ -77,12 +137,256 @@
+@@ -77,12 +137,256 @@ impl Dispatch<wl_registry::WlRegistry, ()> for OutputData {
          } = event
          {
              if interface == wl_output::WlOutput::interface().name {

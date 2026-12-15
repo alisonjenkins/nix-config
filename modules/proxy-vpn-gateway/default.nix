@@ -97,6 +97,17 @@ in
             description = "List of source IP addresses or subnets allowed to access this port";
             example = [ "192.168.1.100" "192.168.1.0/24" ];
           };
+          interfaces = mkOption {
+            type = types.nullOr (types.listOf types.str);
+            default = null;
+            description = ''
+              Interfaces this rule applies on. null means every entry in
+              lanInterfaces. Use it to keep a source on the one interface it
+              can arrive from, e.g. Tailscale node IPs on tailscale0 only, so
+              a spoofed 100.x source on the LAN NIC is not let in.
+            '';
+            example = [ "tailscale0" ];
+          };
         };
       });
       default = [];
@@ -321,7 +332,11 @@ in
           assertion = !cfg.lanDns.enable || cfg.lanDns.listenAddresses != [];
           message = "services.proxyVpnGateway.lanDns.listenAddresses must list at least one address when lanDns is enabled.";
         }
-      ];
+      ] ++ map (service: {
+        assertion = service.interfaces == null
+          || lib.all (i: lib.elem i cfg.lanInterfaces) service.interfaces;
+        message = "services.proxyVpnGateway.allowedServices: port ${toString service.port} names interfaces ${toString service.interfaces}, but only lanInterfaces (${toString cfg.lanInterfaces}) may be used.";
+      }) cfg.allowedServices;
 
       environment.systemPackages = with pkgs; [
         iproute2
@@ -436,11 +451,12 @@ in
                   ) cfg.lanInterfaces}
 
                   # == ADDITIONAL ALLOWED SERVICES ==
+                  # An IPv6 source (contains ':') needs ip6, not ip.
                   ${lib.concatMapStringsSep "\n" (service:
                     lib.concatMapStringsSep "\n" (source:
                       lib.concatStringsSep "\n" (lib.map (lanInterface:
-                        "  iifname \"${lanInterface}\" ip saddr ${source} tcp dport ${toString service.port} accept"
-                      ) cfg.lanInterfaces)
+                        "  iifname \"${lanInterface}\" ${if lib.hasInfix ":" source then "ip6" else "ip"} saddr ${source} tcp dport ${toString service.port} accept"
+                      ) (if service.interfaces == null then cfg.lanInterfaces else service.interfaces))
                     ) service.sources
                   ) cfg.allowedServices}
 

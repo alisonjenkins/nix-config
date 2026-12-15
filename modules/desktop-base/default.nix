@@ -135,7 +135,7 @@ in
       unrar
       unstable.ghostty
       usbutils
-      virt-manager
+      virtStack.virt-manager
       vmtouch
       vulkan-tools
       vulnix

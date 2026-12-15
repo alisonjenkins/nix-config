@@ -3,48 +3,6 @@
 , ...
 }:
 let
-  # Shared openldap override applied across every channel (top-level
-  # nixpkgs + master/unstable/stable). Multiple openldap derivations
-  # land in the closure (different versions across channels), so the
-  # override has to ride along with each channel's `import nixpkgs`
-  # — overriding only top-level `pkgs.openldap` leaves `pkgs.master`'s
-  # own openldap (2.6.13) un-patched and the build still fails the
-  # same flaky `test018-syncreplication-persist` mdb test.
-  openldapOverlay = _final: prev:
-    let
-      # Patch applied to every openldap derivation. Consumers
-      # (apr-util, libreoffice, kldap, lutris, gnupg, nfs-utils,
-      # cyrus_sasl, ...) often call `openldap.override { withCyrus
-      # = true; }` which re-runs the package function and bypasses
-      # a plain `overrideAttrs`. We re-apply the patch on .override
-      # so EVERY descendant derivation inherits it too.
-      patch = drv: drv.overrideAttrs (oldAttrs: {
-        doCheck = false;
-        preCheck = (oldAttrs.preCheck or "") + ''
-          rm -f tests/scripts/test017-syncreplication-refresh
-          rm -f tests/scripts/test018-syncreplication-persist
-          rm -f tests/scripts/test019-syncreplication-cascade
-          rm -f tests/scripts/test020-proxycache
-          rm -f tests/scripts/test058-syncrepl-asymmetric
-          rm -f tests/scripts/test059-slave-config
-          rm -f tests/scripts/test061-syncreplication-initiation
-          rm -f tests/scripts/test065-syncreplication-distributed
-          rm -f tests/scripts/test067-2master
-          rm -f tests/scripts/test074-multiprovider
-        '';
-      });
-      origOverride = prev.openldap.override;
-      patched = patch prev.openldap;
-    in {
-      openldap = patched // {
-        # Wrap .override so consumer-driven overrides still get the
-        # test deletions baked back in. Important: must wrap the
-        # RESULT of origOverride too, so chained .override.override
-        # paths keep the patch.
-        override = args: patch (origOverride args);
-      };
-    };
-
   # Narrow source scoped to patches/ only: `self + "/path"` points into the
   # single store path Nix copies for the WHOLE flake tree, so any commit
   # anywhere in the repo changes that path's hash and invalidates every
@@ -56,7 +14,11 @@ let
 in
 {
   # This one brings our custom packages from the 'pkgs' directory
-  additions = final: _prev: import ../pkgs { pkgs = final; };
+  additions = final: prev: import ../pkgs { pkgs = final; }
+    // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
+      # nixpkgs builds eden from source, but for Linux only.
+      eden = final.callPackage ../pkgs/eden { };
+    };
 
   # This one contains whatever you want to overlay
   # You can change versions, add patches, set compilation flags, anything really.
@@ -177,13 +139,6 @@ in
       then prev.zsh.overrideAttrs (_: { doCheck = false; })
       else prev.zsh;
 
-    # openldap flaky syncreplication tests: consumers like lutris call
-    # `openldap.override { withCyrus = true; }` which re-runs the package
-    # function and produces an uncached variant that runs the test suite.
-    # The wrapped .override ensures the patch sticks across consumer
-    # overrides.
-    inherit (openldapOverlay null prev) openldap;
-
     # fastmcp's pytest suite takes 2+ hours and is uncached upstream
     # (cache.nixos.org has no narinfo for it), so disabling doCheck
     # costs no cache hits and unblocks anything depending on fastmcp
@@ -274,6 +229,13 @@ in
       env = (old.env or { }) // { NX_DAEMON = "false"; };
     });
 
+    # awscli (v1) is only a test input here, and on nixpkgs 26.11 it fails its
+    # own runtime-deps check (pins botocore 1.42.31, nixpkgs has 1.43.x).
+    git-remote-codecommit = prev.git-remote-codecommit.overridePythonAttrs (old: {
+      nativeCheckInputs = final.lib.remove final.awscli (old.nativeCheckInputs or [ ]);
+      doCheck = false;
+    });
+
     # obs-do 0.1.13 only exposes toggle-stream, so a which-key "start
     # streaming" binding has no way to avoid toggling the wrong direction
     # if a stream is already live. Pull in start-stream/stop-stream, plus
@@ -308,7 +270,20 @@ in
       else prev.fish;
 
     # Electron 43 renders Obsidian blank (webFrame API removed); 44 works.
-    obsidian = prev.obsidian.override { electron = final.electron_44-bin; };
+    # nixpkgs renames the argument when it pins Obsidian to one Electron
+    # (`electron` became `electron_43` in nixos-26.11 on 2026-12-08), and an
+    # override naming the old one breaks evaluation of every desktop host.
+    # Override whichever electron* argument the package takes, and fail with
+    # a clear message if it takes none.
+    obsidian =
+      let
+        electronArgs = builtins.filter (prev.lib.hasPrefix "electron")
+          (builtins.attrNames (prev.lib.functionArgs prev.obsidian.override));
+      in
+      if electronArgs == [ ] then
+        throw "overlays/default.nix: nixpkgs obsidian takes no electron* argument any more; update or drop the Electron 44 override"
+      else
+        prev.obsidian.override (prev.lib.genAttrs electronArgs (_: final.electron_44-bin));
   };
 
   # When applied, the stable nixpkgs set (declared in the flake inputs) will
@@ -324,7 +299,6 @@ in
     stable = import inputs.nixpkgs_stable {
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
-      overlays = [ openldapOverlay ];
     };
   };
 
@@ -333,7 +307,6 @@ in
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
       overlays = [
-        openldapOverlay
         (mfinal: mprev: {
           # `programs.gamescope.capSysNice` puts CAP_SYS_NICE in gamescope's
           # *ambient* set so the game it wraps inherits RT scheduling. Every
@@ -503,7 +476,6 @@ in
       system = final.stdenv.hostPlatform.system;
       config.allowUnfree = true;
       overlays = [
-        openldapOverlay
         (mfinal: mprev: {
           # fastmcp pytest takes 2+ hours, uncached upstream — skip checks
           pythonPackagesExtensions = mprev.pythonPackagesExtensions ++ [
@@ -629,6 +601,23 @@ in
   # tagged release had it; unstable's release (20260916) has since passed it.
   linux-firmware = final: _prev: {
     inherit (final.unstable) linux-firmware;
+  };
+
+  # The virtualisation stack, all from one nixpkgs set so libvirtd, the QEMU
+  # it probes and the virt-manager client never skew. libvirt 10.9.0 driving
+  # a newer QEMU segfaulted in virQEMUCapsProbeQMPCPUDefinitions. Change
+  # `from` to move every piece together. NixVirt's nixpkgs follows
+  # (flake.nix) must name the same input; modules/libvirtd asserts it.
+  virt-stack = final: _prev: let
+    from = final;
+  in {
+    virtStack = {
+      inherit (from) libvirt swtpm virtiofsd virt-manager;
+      qemu = from.qemu_kvm;
+      # Secure boot and TPM, prebuilt on cache.nixos.org. Guests boot QEMU's
+      # own edk2 copies (/run/libvirt/nix-ovmf), not this package.
+      OVMF = from.OVMFFull;
+    };
   };
 
   tmux-sessionizer = final: _prev: {
@@ -822,43 +811,6 @@ in
           swap org.freeplane.plugin.ai jackson-annotations-2.20.jar ${annotations-2_21}
         '';
       });
-    };
-
-  # nix-cachyos-kernel turns RUST off for the LTO kernels when the pahole in
-  # scope is older than 1.33 (nixpkgs has 1.32; upstream 9d100180, before
-  # that it turned DEBUG_INFO_BTF off instead, nix-cachyos-kernel#115). Keep
-  # both on for the LTO zen4 kernel: Rust .ko files need CachyOS's two
-  # dwarf_loader patches to get BTF, so the patched pahole goes first on the
-  # kernel build PATH. Our structuredExtraConfig is merged last with `//`,
-  # so it replaces upstream's mkForce'd values. Applied by modules/base with
-  # enableCachyOSKernel; drop it once upstream ships pahole >= 1.33.
-  cachyos-lto-btf = _final: prev:
-    let
-      # 1.31 (26.05) rejects the patches, which are written against 1.32, so
-      # take pahole 1.32's source from unstable and build it with this stdenv.
-      pahole = prev.pahole.overrideAttrs (old: {
-        inherit (prev.unstable.pahole) version src;
-        patches = (old.patches or [ ]) ++ [
-          "${patchesDir}/pahole/0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch"
-          "${patchesDir}/pahole/0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch"
-        ];
-      });
-    in
-    {
-      cachyosKernels = prev.cachyosKernels // {
-        linuxPackages-cachyos-latest-lto-zen4 =
-          prev.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4.extend
-            (_: kernelPrev: {
-              kernel = (kernelPrev.kernel.override {
-                structuredExtraConfig = {
-                  DEBUG_INFO_BTF = prev.lib.kernel.yes;
-                  RUST = prev.lib.kernel.yes;
-                };
-              }).overrideAttrs (old: {
-                nativeBuildInputs = [ pahole ] ++ (old.nativeBuildInputs or [ ]);
-              });
-            });
-      };
     };
 
   snapper = final: _prev: {

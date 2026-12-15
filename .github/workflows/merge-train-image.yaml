@@ -1,0 +1,85 @@
+# Build and publish the merge-train OCI image (decision git/0006).
+#
+# Builds .#merge-train-image with Nix and pushes it to
+# ghcr.io/alisonjenkins/merge-train:<UTC date>_<HH-MM>-<sha7>. There is no
+# `latest` tag: home-cluster pins the tag and digest in
+# clusters/home-cluster-1/flux-system/merge-train/cronjob.yaml, and Renovate
+# opens the bump there (auto-merged, like caddy-waf and vpn-resolver).
+#
+# Runs when the train's scripts or image change, and when flake.lock moves,
+# so git, gh and openssh in the image follow nixpkgs security fixes.
+#
+# Auth: GITHUB_TOKEN only (packages: write for GHCR).
+
+name: merge-train image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - home/skills/git/scripts/**
+      - pkgs/merge-train-image/**
+      - flake-modules/merge-train-image.nix
+      - flake.lock
+      - .github/workflows/merge-train-image.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: home-nix-builder-amd64
+    timeout-minutes: 60
+    # Backstop: never run fork-PR code on the home self-hosted runner.
+    if: ${{ github.event.pull_request.head.repo.fork != true }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/merge-train
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          lfs: false
+          persist-credentials: false
+
+      - name: Configure host Nix
+        uses: ./.github/actions/setup-host-nix
+
+      - name: Build image and run the entrypoint tests
+        id: build
+        run: |
+          set -euo pipefail
+          nix build --no-link --print-out-paths \
+            .#checks.x86_64-linux.merge-train-entrypoint-bats \
+            .#checks.x86_64-linux.git-skill-bats >/dev/null
+          image_tar="$(nix build --no-link --print-out-paths .#packages.x86_64-linux.merge-train-image)"
+          echo "image_tar=$image_tar" >>"$GITHUB_OUTPUT"
+          ls -lh "$image_tar"
+
+      - name: Push to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          IMAGE_TAR: ${{ steps.build.outputs.image_tar }}
+          # The runner user cannot create /run/containers; keep the login here.
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/skopeo-auth.json
+        run: |
+          set -euo pipefail
+          # skopeo from this flake's nixpkgs, not the floating registry entry.
+          skopeo="$(nix build --no-link --print-out-paths --inputs-from . 'nixpkgs#skopeo^out')/bin/skopeo"
+          tag="$(date -u +%Y-%m-%d_%H-%M)-${GITHUB_SHA::7}"
+
+          echo "$GH_TOKEN" | "$skopeo" --insecure-policy login ghcr.io --username "$ACTOR" --password-stdin
+          "$skopeo" --insecure-policy copy --digestfile "$RUNNER_TEMP/digest" \
+            "docker-archive:$IMAGE_TAR" "docker://$IMAGE:$tag"
+          digest="$(cat "$RUNNER_TEMP/digest")"
+          echo "::notice::Pushed $IMAGE:$tag@$digest"
+          {
+            echo "### merge-train image"
+            echo
+            echo "\`$IMAGE:$tag@$digest\`"
+          } >>"$GITHUB_STEP_SUMMARY"

@@ -8,6 +8,7 @@
   spirv-headers,
   vulkan-headers,
   vulkan-loader,
+  sqlite,
 }:
 
 rustPlatform.buildRustPackage rec {
@@ -38,6 +39,7 @@ rustPlatform.buildRustPackage rec {
     spirv-headers
     vulkan-headers
     vulkan-loader
+    sqlite
   ];
 
   meta = {

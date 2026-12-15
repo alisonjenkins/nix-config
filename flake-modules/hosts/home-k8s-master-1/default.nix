@@ -137,7 +137,7 @@ in {
             # exceeded" — tunnel-server SelfSubjectAccessReview probe hits
             # its hard 15-minute HTTP timeout against the local apiserver.
             # Drop this override once nixos-25.11 picks up the bump.
-            package = pkgs.unstable.k3s_1_34;
+            package = pkgs.k3s_1_34;
             tokenFile = "/run/secrets/k8s-token";
 
             extraFlags = toString ([
@@ -216,9 +216,85 @@ in {
         # directory has to be writable by an unprivileged user. Sticky, so one
         # runner cannot remove another's roots. Blast radius is pinning store
         # paths (disk), by a runner that already executes arbitrary build code.
+        #
+        # Roots expire after a day. The longest job here (build-desktops) has
+        # a 1440-minute timeout and its roots are made after it starts, so a
+        # root older than a day belongs to a job that has ended. The CI-side
+        # sweep (niks3_gcroot_cleanup) only runs when a job ends cleanly and
+        # keeps roots for 48h; evicted pods leak theirs. Age by mtime only
+        # ("mM:"): the daemon readlinks every root on each GC, which keeps
+        # atime fresh and would block cleanup forever.
         systemd.tmpfiles.rules = [
-          "d /nix/var/nix/gcroots/gha 1777 root root -"
+          "d /nix/var/nix/gcroots/gha 1777 root root mM:1d"
         ];
+
+        # Run the tmpfiles clean hourly rather than daily, so an expired root
+        # is gone within an hour rather than lingering up to another day.
+        systemd.timers.systemd-tmpfiles-clean.timerConfig.OnUnitActiveSec = [
+          ""
+          "1h"
+        ];
+
+        # Nix build scratch on its own disk (vdb, a sparse qcow2 on the
+        # hypervisor). CI builds run in this host's nix-daemon, so their
+        # sandbox trees used to land in /nix/var/nix/builds on / and push
+        # kubelet into DiskPressure: free space dropped by up to ~70 GB per
+        # burst and evicted Pharos and the CNPG databases 9 times between
+        # 2026-11-29 and 2026-12-03. A burst can now fill only this disk.
+        #
+        # autoFormat: the image starts empty, so the first boot makes the ext4.
+        # nofail + short timeout: a missing disk must not block boot or
+        # deploys. Nix then falls back to the directory on /, and
+        # nix-builds-mount-check fails loudly so `systemctl --failed` shows it.
+        fileSystems."/var/lib/nix-builds" = {
+          device = "/dev/disk/by-id/virtio-nix-builds";
+          fsType = "ext4";
+          autoFormat = true;
+          options = [ "noatime" "discard" "nofail" "x-systemd.device-timeout=30s" ];
+        };
+
+        # /nix on its own disk (vdc, label nix; a sparse qcow2 on the
+        # hypervisor). Build outputs from the CI runners land in /nix/store,
+        # and the daily build-desktops job adds 60-75 GB in 15-30 min; with
+        # /nix on root that tainted the node and evicted pods every day from
+        # 2026-12-07 to 2026-12-12. Now a build can fill only /nix.
+        #
+        # Mounted in the initrd because the system itself lives in the store,
+        # and deliberately not nofail. Deploy only after /nix has been copied
+        # to the disk: docs/home-k8s-master-1-nix-disk.md.
+        fileSystems."/nix" = {
+          device = "/dev/disk/by-label/nix";
+          fsType = "ext4";
+          neededForBoot = true;
+          options = [ "noatime" "discard" ];
+        };
+
+        systemd.services.nix-builds-mount-check = {
+          description = "Check nix build-dir is on its own disk";
+          wantedBy = [ "multi-user.target" ];
+          # Order after the mount too: on a live switch local-fs.target is
+          # already active, so it alone does not wait for a new mount.
+          wants = [ "var-lib-nix\\x2dbuilds.mount" ];
+          after = [ "local-fs.target" "var-lib-nix\\x2dbuilds.mount" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = ''
+            if ! ${pkgs.util-linux}/bin/mountpoint -q /var/lib/nix-builds; then
+              echo "/var/lib/nix-builds is not mounted: nix builds are using the root disk again." >&2
+              echo "Check vdb (virtio-nix-builds) and home-k8s-master-1-nix-builds-image.service on the hypervisor." >&2
+              exit 1
+            fi
+          '';
+        };
+
+        # Start the daemon after the mount (when the disk is there), and create
+        # build-dir on whichever filesystem ends up at the path. tmpfiles is
+        # not enough: with nofail the mount can land after tmpfiles has run
+        # and hide the directory it made.
+        systemd.services.nix-daemon.after = [ "var-lib-nix\\x2dbuilds.mount" ];
+        systemd.services.nix-daemon.preStart = "mkdir -p -m 0755 /var/lib/nix-builds/build";
 
         # Hosts the home-nix-builder-amd64 GHA runner scale-set; pods
         # hostPath-mount /nix/store + /nix/var and build via the host
@@ -247,6 +323,9 @@ in {
             # values so there is one number to reason about.
             max-jobs = 6;
             cores = 8;
+
+            # Sandbox build trees go to the dedicated disk mounted above.
+            build-dir = "/var/lib/nix-builds/build";
           };
         };
 

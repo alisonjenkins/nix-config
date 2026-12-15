@@ -39,9 +39,32 @@ sessions").
    runs `home-manager switch` (dotfiles in the way become
    `*.hm-backup-<time>`). The first switch builds clipboard-sync from source
    and fetches nvim, so give it a while on mains power.
-4. Reboot once when the installer ends with "Restart once" (keyboard layout
+4. Point the Nix daemon at the binary caches the NixOS hosts use
+   (`modules/base`). The user `steamos` isn't a trusted Nix user, so
+   per-user `extra-substituters` in Home Manager's `nix.settings` would be
+   ignored. The cache has to go in the daemon's own config. The installer's
+   Nix keeps `/etc/nix` across SteamOS updates:
+
+   ```sh
+   f=/etc/nix/nix.conf
+   grep -q '^!include nix.custom.conf' "$f" && f=/etc/nix/nix.custom.conf
+   sudo tee -a "$f" >/dev/null <<'NIXCONF'
+   extra-substituters = https://cache.nixcache.org https://nix-community.cachix.org
+   extra-trusted-public-keys = nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+   NIXCONF
+   sudo systemctl restart nix-daemon
+   nix config show | grep -E '^(substituters|trusted-public-keys)'
+   ```
+
+   If step 3's switch failed, for example on a source fetch timing out, run
+   the step 3 command again: it continues with the switch. Fixed-output
+   derivations (source fetches) are the same on every system, so the x86
+   hosts' pushes already cover them. Anything compiled for aarch64-linux is
+   only cached if something aarch64 pushed it, and the arm64 CI job is
+   currently off.
+5. Reboot once when the installer ends with "Restart once" (keyboard layout
    and the SteamVR dashboard patches are read at process start).
-5. Open a new Konsole: bash hands over to zsh (set `NO_ZSH=1` to stay in
+6. Open a new Konsole: bash hands over to zsh (set `NO_ZSH=1` to stay in
    bash).
 
 ## SSH key (Frame -> ali-desktop)
@@ -79,3 +102,17 @@ cd ~/nix-config && git pull && just switch
 non-NixOS machine. To go back: `home-manager generations`, then run the
 `activate` script of an older one. steam-frame-nix's own undo for what it
 writes outside the store: `nix run github:lhns/steam-frame-nix#cleanup -- --all`.
+
+## Photon
+
+Photon (the Matrix client, `alisonjenkins/photon`) is in `home.packages` and
+compiles on the headset: the binary cache has no aarch64-linux builds. The
+first switch after it lands builds Rust and all of Photon's dependencies, so
+expect it to take a while and to need several GB free in `/nix`; keep the
+Frame on power. Later switches rebuild only Photon's own crates unless its
+`Cargo.lock` changed. The `photon` flake input moves with the nightly update.
+
+It shows up in the app menu as Photon, or run `photon` in Konsole. The
+wrapper in `default.nix` points it at nixpkgs' Mesa (turnip). If the window
+never opens, run it from Konsole and check which Vulkan adapter wgpu reports;
+`VK_DRIVER_FILES` there is the first knob.

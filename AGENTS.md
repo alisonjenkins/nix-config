@@ -22,6 +22,10 @@ just build [hostname] [extraargs]  # alias: just B
 # Test temporarily (reverts on reboot)
 just test [extraargs]  # alias: just t
 
+# Build an open PR (merged onto main) for this machine and activate it
+# until reboot, before it merges (docs/try-pr.md)
+just try-pr <pr> [--switch|--boot|--build] [--host NAME]
+
 # Update flake inputs
 just update  # alias: just u
 
@@ -142,7 +146,7 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 - **`build-and-cache.yaml`**: builds all nixosConfigurations on push to main -> niks3 cache. Dry-run skips cached; parallel build+push via queue drain.
 - **`update.yaml`**: daily flake lock update (02:00 UTC, inside the cheap-power window for the home runners): opens an auto-merge PR and exits
 - **`update-shepherd.yaml`**: follows that PR (rebases it when behind, only 00:30-04:30 UTC; opens a "Nightly flake update is stuck" issue when it fails or stalls)
-- **`ami-build-and-upload.yaml`**: builds+uploads NixOS AMIs to AWS, retention cleanup
+- **`ami-build-and-upload.yaml`**: builds+uploads NixOS AMIs to AWS, retention cleanup. Nightly at 03:30 UTC (cheap-power window), never on push; the nightly run is off until the repo variable `AMI_NIGHTLY` is `true` (AMIs unused). `workflow_dispatch` always runs
 - **`closure-report.yaml`**: closure size reports for desktop/laptop configs
 - **`cve-daily.yaml`**: daily CVE scan of main (`scripts/cve-status.sh`). It keeps the "CVE status of main" issue, alerts on new exploitable CVEs, and opens fix PRs for packages that nixos-unstable has fixed (`scripts/cve_fix.py`, `overlays/cve-fixes.json`). See `docs/update-policy.md` gate 4.
 
@@ -160,6 +164,7 @@ Detail in `docs/subsystems.md`; read the entry before touching the code.
 - **Kernel livepatch** (`scripts/livepatch`, skill `.claude/skills/kernel-livepatch`): hand-written rebootless kernel patches for the Hetzner nodes (x86_64, `CONFIG_LIVEPATCH`).
 - **`modules.rustBuildCache`** (`home/modules/rust-build-cache`): ADR 0043.
 - **Cloud kit** (`pkgs/cloud-kit`, `flake-modules/cloud-kit.nix`, `.github/workflows/cloud-kit.yaml`): skills, mandates and tools for Claude cloud sessions, `docs/cloud-kit.md`. Edit `home/skills/`, never the `cloud-kit` release.
+- **Camera fan-out** (`pkgs/camera-fanout`, `modules/virtual-cameras`): one daemon owns the webcam and feeds every virtual camera slot, `docs/subsystems.md`, `specs/010-camera-fanout/`.
 
 ## Development Workflow
 
