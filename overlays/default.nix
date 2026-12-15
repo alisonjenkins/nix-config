@@ -722,46 +722,6 @@ in
     });
   };
 
-  # nix-cachyos-kernel turns RUST off for the LTO kernels when the pahole in
-  # scope is older than 1.33 (nixpkgs has 1.32; upstream 9d100180, before
-  # that it turned DEBUG_INFO_BTF off instead, nix-cachyos-kernel#115). Keep
-  # both on for the LTO zen4 kernel: Rust .ko files need CachyOS's two
-  # dwarf_loader patches to get BTF, so the patched pahole goes first on the
-  # kernel build PATH. Our structuredExtraConfig is merged last with `//`,
-  # so it replaces upstream's mkForce'd values. Applied by modules/base with
-  # enableCachyOSKernel; drop it once upstream ships pahole >= 1.33.
-  cachyos-lto-btf = _final: prev:
-    let
-      # Everything that reaches the kernel's build inputs must come from the
-      # kernel flake's own locked nixpkgs or from patches/pahole. Anything from
-      # `prev` gives the kernel a new hash on each nixpkgs update, and it then
-      # compiles for over an hour. Guarded by checks.cachyos-kernel-stable.
-      kernelPkgs = inputs.nix-cachyos-kernel.inputs.nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
-      paholePatches = builtins.path { path = self + "/patches/pahole"; name = "pahole-patches"; };
-      pahole = kernelPkgs.pahole.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          "${paholePatches}/0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch"
-          "${paholePatches}/0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch"
-        ];
-      });
-    in
-    {
-      cachyosKernels = prev.cachyosKernels // {
-        linuxPackages-cachyos-latest-lto-zen4 =
-          prev.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4.extend
-            (_: kernelPrev: {
-              kernel = (kernelPrev.kernel.override {
-                structuredExtraConfig = {
-                  DEBUG_INFO_BTF = prev.lib.kernel.yes;
-                  RUST = prev.lib.kernel.yes;
-                };
-              }).overrideAttrs (old: {
-                nativeBuildInputs = [ pahole ] ++ (old.nativeBuildInputs or [ ]);
-              });
-            });
-      };
-    };
-
   snapper = final: _prev: {
     snapper = _prev.snapper.overrideAttrs (oldAttrs: {
       buildInputs = oldAttrs.buildInputs ++ [ _prev.zlib ];
