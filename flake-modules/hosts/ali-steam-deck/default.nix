@@ -113,18 +113,8 @@ in {
           '';
         };
       in {
-        # deploy-rs wraps the system profile in an `activatable-nixos-system`
-        # layer, adding a symlink hop. jovian-stubs' steamos-update compares
-        # `readlink /run/booted-system/kernel` vs `readlink
-        # /nix/var/nix/profiles/system/kernel` shallowly, so that wrapper
-        # makes the strings differ even when they resolve to the same kernel
-        # → the stub returns 8 ("reboot needed") forever and Steam's
-        # first-run OOBE loops on "update & restart". Resolve fully
-        # (readlink -f) so it compares real kernels (exit 7 = no update).
-        # mkOrder 2000 forces this AFTER Jovian's own overlay (which
-        # re-defines jovian-stubs and otherwise clobbers a plain/mkAfter
-        # override); it reaches steamos-manager + Steam's FHS, both built
-        # with final.jovian-stubs.
+        # mkOrder 2000 forces these AFTER Jovian's own overlay, which defines
+        # jovianPackages and otherwise clobbers a plain/mkAfter override.
         nixpkgs.overlays = lib.mkOrder 2000 [
           (_final: prev: {
             jovianPackages = prev.jovianPackages.overrideScope (_: jprev: {
@@ -138,25 +128,28 @@ in {
                   hash = "sha256-LbJLrl8M+IGn6xPqogAhp10htANwJdwOh4aQJs+r1Zo=";
                 };
               };
-            });
-          })
-          (_final: prev: {
-            jovian-stubs = prev.jovian-stubs.overrideAttrs (old: {
-              # NB: jovian-stubs uses `buildCommand`, which bypasses the
-              # postInstall hook — the patch must be appended to
-              # buildCommand. steamos-update and holo-update are the same
-              # source file, installed to two paths (Jovian now drops
-              # steamos-update under bin/steamos-polkit-helpers/); patch
-              # both. `readlink -f` resolves through deploy-rs's activatable
-              # wrapper so the kernel comparison matches and the stub
-              # returns 7 instead of 8.
-              buildCommand = old.buildCommand + ''
-                substituteInPlace \
-                  "$out/bin/holo-update" \
-                  "$out/bin/steamos-polkit-helpers/steamos-update" \
-                  --replace-fail 'readlink /run' 'readlink -f /run' \
-                  --replace-fail 'readlink /nix' 'readlink -f /nix'
-              '';
+              # deploy-rs makes the system profile an `activatable-nixos-system`
+              # buildEnv: a separate directory that symlinks into the real
+              # toplevel. The stub's `test -ef` sees a different directory, so
+              # steamos-update reports a pending update forever and Steam's
+              # first-run OOBE loops on "update & restart". Compare store paths
+              # instead: a system's toplevel is the directory holding the real
+              # `init`. Strings, not inodes: store optimisation hard-links
+              # identical files across generations. Reaches steamos-manager,
+              # the polkit helpers and Steam's FHS, all built from this scope.
+              jovian-stubs = jprev.jovian-stubs.overrideAttrs (old: {
+                buildCommand = old.buildCommand + ''
+                  for stub in "$out/bin/holo-update" "$out/bin/steamos-polkit-helpers/steamos-update"; do
+                    substituteInPlace "$stub" \
+                      --replace-fail 'same() {' 'system_root() {
+                  if [ -e "$1/init" ]; then dirname "$(readlink -f "$1/init")"; else readlink -f "$1"; fi
+                }
+
+                same() {' \
+                      --replace-fail 'test "$1" -ef "$2"' 'test "$(system_root "$1")" = "$(system_root "$2")"'
+                  done
+                '';
+              });
             });
           })
           (final: prev:
