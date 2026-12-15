@@ -737,6 +737,21 @@ in
     });
   };
 
+  # EasyEffects 8.3 has a DPDFNet backend for its Deep Noise Remover, but
+  # nixpkgs ships no plugin for it. The wrapper --sets LADSPA_PATH from a list
+  # bound inside preFixup, so the plugin is prefixed after that --set.
+  easyeffects-dpdfnet = final: prev: {
+    easyeffects =
+      if prev.lib.meta.availableOn final.stdenv.hostPlatform final.dpdfnet-ladspa then
+        prev.easyeffects.overrideAttrs (old: {
+          preFixup = (old.preFixup or "") + ''
+            qtWrapperArgs+=(--prefix LADSPA_PATH : "${final.dpdfnet-ladspa}/lib/ladspa")
+          '';
+        })
+      else
+        prev.easyeffects;
+  };
+
   snapper = final: _prev: {
     snapper = _prev.snapper.overrideAttrs (oldAttrs: {
       buildInputs = oldAttrs.buildInputs ++ [ _prev.zlib ];
