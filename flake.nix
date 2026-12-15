@@ -79,7 +79,7 @@
       # compiles once and then comes from our own cache. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
-      url = "github:xddxdd/nix-cachyos-kernel/c157f8ddd2c830e8dd5ef6cf11a288668fb96189";
+      url = "github:xddxdd/nix-cachyos-kernel/bd6bee82c917133a4992ed83e11306806a46a274";
     };
     niks3 = {
       # Pinned to v1.7.0 to match the server running in aws-k3s.
