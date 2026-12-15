@@ -317,6 +317,14 @@ EOF
   [[ "$output" == *"nixosModules, homeModules, overlays, devShells.x86_64-linux: ok"* ]]
 }
 
+@test "a pahole patch change runs the CachyOS kernel hash check" {
+  export STUB_DIFF=$'patches/pahole/0002-some.patch\n'
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"CachyOS kernel hash does not follow nixpkgs: ok"* ]]
+  [[ "$output" == *"packages.x86_64-linux (evaluated; changed ones built): skipped"* ]]
+}
+
 @test "a flake.lock change runs every section" {
   export STUB_DIFF=$'flake.lock\n'
   run bash .github/scripts/pr-check-x86_64-linux.sh

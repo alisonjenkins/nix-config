@@ -14,7 +14,11 @@ let
 in
 {
   # This one brings our custom packages from the 'pkgs' directory
-  additions = final: _prev: import ../pkgs { pkgs = final; };
+  additions = final: prev: import ../pkgs { pkgs = final; }
+    // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
+      # nixpkgs builds eden from source, but for Linux only.
+      eden = final.callPackage ../pkgs/eden { };
+    };
 
   # This one contains whatever you want to overlay
   # You can change versions, add patches, set compilation flags, anything really.
@@ -728,13 +732,16 @@ in
   # enableCachyOSKernel; drop it once upstream ships pahole >= 1.33.
   cachyos-lto-btf = _final: prev:
     let
-      # 1.31 (26.05) rejects the patches, which are written against 1.32, so
-      # take pahole 1.32's source from unstable and build it with this stdenv.
-      pahole = prev.pahole.overrideAttrs (old: {
-        inherit (prev.unstable.pahole) version src;
+      # Everything that reaches the kernel's build inputs must come from the
+      # kernel flake's own locked nixpkgs or from patches/pahole. Anything from
+      # `prev` gives the kernel a new hash on each nixpkgs update, and it then
+      # compiles for over an hour. Guarded by checks.cachyos-kernel-stable.
+      kernelPkgs = inputs.nix-cachyos-kernel.inputs.nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
+      paholePatches = builtins.path { path = self + "/patches/pahole"; name = "pahole-patches"; };
+      pahole = kernelPkgs.pahole.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
-          "${patchesDir}/pahole/0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch"
-          "${patchesDir}/pahole/0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch"
+          "${paholePatches}/0002-dwarf_loader-Take-the-merged-CU-language-from-a-CU-t.patch"
+          "${paholePatches}/0003-dwarf_loader-Load-types-that-kept-CUs-use-from-exclu.patch"
         ];
       });
     in
