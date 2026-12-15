@@ -63,6 +63,7 @@
   nbt-studio = pkgs.callPackage ./nbt-studio {};
   claude-desktop = pkgs.callPackage ./claude-desktop {};
   scopebuddy = pkgs.callPackage ./scopebuddy {};
+  dpdfnet-ladspa = pkgs.callPackage ./dpdfnet-ladspa {};
   pup = pkgs.callPackage ./pup {};
   pup-claude = pkgs.callPackage ./pup-claude {};
   cache-tax = pkgs.callPackage ./cache-tax {};
