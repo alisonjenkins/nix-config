@@ -74,9 +74,8 @@
       # default cryptoModules (xts, cbc, aesni-intel auto-included from the
       # NixOS default list), LUKS opens fine. Kept as a rev pin (not
       # branch-following), with no nixpkgs `follows`: either one would give
-      # the kernel a new hash and force a full LTO rebuild. Our BTF/Rust
-      # overlay (cachyos-lto-btf) is not in upstream's caches, so a bump here
-      # compiles once and then comes from our own cache. Rev tracks
+      # the kernel a new hash and force a full LTO rebuild. We use the stock
+      # kernel, so it comes from upstream's cache. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
       url = "github:xddxdd/nix-cachyos-kernel/bd6bee82c917133a4992ed83e11306806a46a274";
