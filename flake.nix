@@ -132,10 +132,8 @@
     };
 
     darwin = {
-      # Must match nixpkgs release (26.11).
-      # TODO(26.11): switch to nix-darwin-26.11 once it is cut; master
-      # targets 26.11 until then.
-      url = "github:lnl7/nix-darwin";
+      # Must match the nixpkgs release (26.11); master moves to the next one.
+      url = "github:lnl7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
