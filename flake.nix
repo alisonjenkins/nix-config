@@ -81,12 +81,11 @@
       url = "github:xddxdd/nix-cachyos-kernel/bd6bee82c917133a4992ed83e11306806a46a274";
     };
     niks3 = {
-      # Pinned to v1.7.0 to match the server running in aws-k3s.
-      # Bump in lockstep with the server deployment to avoid 404s on
-      # client/server API drift. v1.6.1 (server) switched small NARs
-      # (<=~10MB) to single-PUT presigned URLs; clients <1.6.1 reject
-      # that response with "NAR files should use multipart upload".
-      url = "github:Mic92/niks3/v1.7.0";
+      # Pinned to match the niks3 server image in home-cluster
+      # (clusters/hetzner/flux-system/niks3, ghcr.io/mic92/niks3:v1.15.0).
+      # Bump in lockstep with the server to avoid 404s on client/server
+      # API drift; see pins/registry.json and .github/scripts/install-niks3.sh.
+      url = "github:Mic92/niks3/v1.15.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
