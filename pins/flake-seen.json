@@ -92,6 +92,10 @@
         {
           "rev": "3985e23bbe4234fe15af7a5c43137b2288db3a45",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "803ebcd779f6695fdf8b9a58ce7da27a4c79aeb9",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -160,6 +164,10 @@
         {
           "rev": "6a4d8dfe4ae5803b9a16c7312cd37376afe2cdcb",
           "first_seen": "2026-12-14"
+        },
+        {
+          "rev": "a4a30114d91417e1cb2e211418eb8a952cbfd760",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -237,6 +245,10 @@
         {
           "rev": "02f06fe6040dc6b54603cb2fbb0eba6313248683",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "2c8aa5a4973099bf80e8664a6203ac5f35341036",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -350,11 +362,11 @@
       ]
     },
     "niks3": {
-      "source": "github:mic92/niks3@v1.7.0",
+      "source": "github:mic92/niks3@v1.15.0",
       "seen": [
         {
-          "rev": "6c40621993fa46f186d512f3060872c005d307b2",
-          "first_seen": "2026-11-23"
+          "rev": "2d5a6b14e0df5c8fecc27571b79c40563c98ec32",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -551,6 +563,10 @@
         {
           "rev": "58ac2f0e900fb9d4929b18f4e4c5864aeabeb978",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "1a164748c5d5451df848db85587cb879247d700a",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -644,6 +660,10 @@
         {
           "rev": "09dc63daaa2c3f5e96acefafb2203d287b7b958b",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "b9dd39d76f0a58ba23e9f8a954c600dc6a9dc792",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -677,6 +697,10 @@
         {
           "rev": "58ac2f0e900fb9d4929b18f4e4c5864aeabeb978",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "1a164748c5d5451df848db85587cb879247d700a",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -719,6 +743,10 @@
         {
           "rev": "39b5f66b5e5b20ccd09f8bb68dfb44126068fe94",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -809,6 +837,10 @@
         {
           "rev": "ea8902243da1fa3f97ff151cdea4e3554a9169e1",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "eb5fdb2fbfef43e19ff10a534484e714e583844b",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -902,6 +934,10 @@
         {
           "rev": "c4093720a852ccd09464c43a598d74798ad58c8c",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "b451477e6e11b6fc78ca57e14affde64e3ab3ed1",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -960,6 +996,10 @@
         {
           "rev": "e1875bc841b4461cb41fde538302fbc4b5f6cbe3",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "3c447df9503216cbe8fa114624ba414fad822326",
+          "first_seen": "2026-12-17"
         }
       ]
     },
@@ -1125,6 +1165,10 @@
         {
           "rev": "bfaa6483e0a88b3f71ad888bb90301eb44a83e4e",
           "first_seen": "2026-12-15"
+        },
+        {
+          "rev": "4e50f8583c504ec76f270d7ad481f6e63ada0b30",
+          "first_seen": "2026-12-17"
         }
       ]
     }
