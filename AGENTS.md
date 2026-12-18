@@ -144,7 +144,7 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 
 ### CI/CD Workflows
 
-In `.github/workflows/`; each file's header comment says what it does and when it runs. Scheduled jobs sit in the 00:30-04:30 UTC cheap-power window.
+In `.github/workflows/`; read the workflow itself (most open with a comment saying what it does). Scheduled jobs sit in the 00:30-04:30 UTC cheap-power window.
 
 ### Subsystems
 
