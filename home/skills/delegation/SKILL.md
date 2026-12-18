@@ -1,9 +1,9 @@
 ---
 name: delegation
 description: >-
-  Use before doing a multi-step task yourself, not only once you're already considering a sub-agent: a multi-file sweep, several similar gh/GraphQL/API lookups, a log trawl, a round of mechanical edits across files, 2+ independent research questions, or any batch of same-shaped calls — check whether it belongs on a cheaper model, in a sub-agent, or fanned out in parallel before touching it inline. Also use when picking a model tier (haiku/sonnet/opus/fable), choosing Explore vs general-purpose, batching parallel Agent calls in one message, or when a delegated result came back wrong or incomplete. Covers background execution, self-contained prompts, Copilot CLI delegation, delegating to a locally-hosted model, setting one up or benchmarking it (`local-llm-setup`), and caveman-style sub-agents (`cavecrew`). Not for escalating to a stronger model — see `consulting`.
+  Use before doing a multi-step task yourself, not only once you're already considering a sub-agent: a multi-file sweep, several similar gh/GraphQL/API lookups, a log trawl, a round of mechanical edits across files, 2+ independent research questions, or any batch of same-shaped calls — check whether it belongs on a cheaper model, in a sub-agent, or fanned out in parallel before touching it inline. Also use when picking a model tier (haiku/sonnet/opus/fable), choosing Explore vs general-purpose, batching parallel Agent calls in one message, or when a delegated result came back wrong or incomplete. Also use before starting a command that runs for minutes (a build, a test suite, a mutation run, waiting on CI), to run it in the background instead of polling. Covers background execution, self-contained prompts, Copilot CLI delegation, delegating to a locally-hosted model, setting one up or benchmarking it (`local-llm-setup`), and caveman-style sub-agents (`cavecrew`). Not for escalating to a stronger model — see `consulting`.
 metadata:
-  summary: "Use before any multi-file sweep, batch of similar lookups, or mechanical edits: pick a cheaper model or sub-agent, fan out in parallel."
+  summary: "Use before any multi-file sweep, batch of similar lookups, or mechanical edits: pick a cheaper model or sub-agent, fan out in parallel. Long builds or runs: background, never poll."
 ---
 
 # Delegation
@@ -38,7 +38,27 @@ sub-agents in parallel" below — they're the moment this skill gets skipped:
 | "I already started, I'll just finish it inline" | Sunk cost. If the remaining items are independent and same-shaped, hand the rest off. |
 | "The user wants this done now" | Parallel sub-agents are faster wall-clock, not slower — fanning out serves urgency, it doesn't fight it. |
 | "Luna can't handle code or commands, so I'll do it inline" (work machine) | It wrote and ran tests, edited manifests and reviewed diffs in testing; `read-shell` and `write-shell` run commands. Inline work burns the Claude balance. Try the Copilot delegate first. |
+| "I'll just wait for this build/run/CI to finish" | Start it in the background and keep working; its exit wakes you. See "Long-running commands". |
 | "I need the output to reason over anyway" | Only true if you need the raw content, not a conclusion. A sweep whose result you'll summarize or act on belongs in a sub-agent even then (see `fork` in the Agent tool). |
+
+## Long-running commands
+
+A build, a test suite, a mutation run or a CI wait that takes minutes is
+work to hand off, like a sub-agent:
+
+- **Start it with `run_in_background: true`**, not in the foreground until
+  the harness backgrounds it for you. A command under ~2 minutes whose
+  output you need right away can stay in the foreground. Do the next step
+  that does not depend on it while it runs.
+- **Let the exit notification wake you.** Never poll your own job with
+  `until grep ...; do sleep N; done`, `while kill -0 <pid>` or repeated
+  `tail` calls. In one month those loops held sessions for about 14 hours.
+  Polling is fine for outside state the harness cannot see, such as a pod,
+  a remote host or a deploy, in the background with a widening interval.
+- **If nothing else can proceed, end the turn** and say what you are waiting
+  on. Sleeping in a loop does not make the job finish sooner.
+- **Before starting it, pick the smallest run** that answers the question
+  (`testing`'s "Pick the fastest run").
 
 ## Cost and speed by tier
 

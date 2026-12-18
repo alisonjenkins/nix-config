@@ -4,6 +4,7 @@
     "which model tier should I use for this sweep",
     "run these lookups in parallel",
     "do this mechanical edit across many files",
-    "spawn a sub-agent for this"
+    "spawn a sub-agent for this",
+    "this build takes 20 minutes, kick it off"
   ]
 }
