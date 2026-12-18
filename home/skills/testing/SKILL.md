@@ -1,9 +1,9 @@
 ---
 name: testing
 description: >-
-  Use when adding or changing a test, fixing a failing or flaky test, deciding whether something is testable, or verifying a change by running its tests before saying it works. Not for verifying a fix to already-running software (see debugging). Covers cargo test, pytest, vitest/jest, nix flake check, NixOS VM tests, bats, go test. Carries the TDD loop, mocking policy, property-based testing.
+  Use when adding or changing a test, fixing a failing or flaky test, deciding whether something is testable, or verifying a change by running its tests before saying it works. Not for verifying a fix to already-running software (see debugging). Also before any slow run: a mutation pass, a full suite or a long check, to pick the incremental or scoped run instead. Covers cargo test, cargo mutants, pytest, vitest/jest, nix flake check, NixOS VM tests, bats, go test. Carries the TDD loop, mocking policy, property-based testing.
 metadata:
-  summary: "Use when adding or fixing tests, verifying a change works, flaky tests, TDD, mocking, property tests, cargo test, pytest, vitest, nix flake check, bats."
+  summary: "Use when adding or fixing tests, verifying a change works, choosing a fast (incremental) test or mutation run, flaky tests, TDD, mocking, property tests, cargo test, pytest, vitest, nix flake check, bats."
 ---
 
 # Testing
@@ -62,6 +62,43 @@ Verifying a fix to *running* software is harder than running a test suite: the
 environment must match the one the user runs, and many signals report success
 while the fix never applied. The `debugging` family's `verifying-a-fix.md`
 covers that case.
+
+## Pick the fastest run that answers the question
+
+Every run answers one question, such as "does my change break this test?" or
+"do the tests catch a bug in the lines I changed?". Pick the smallest run
+that answers it. A run that blocks you for an hour gives no better answer.
+
+Before any run you expect to take more than ~5 minutes:
+
+1. **Estimate it.** Use the last run's time, or count the work (mutants ×
+   suite time, hosts × build time). Say the estimate before you start.
+2. **Scope it to the change.** One test, one file, one package, the diff.
+   Then widen once, only if that run passes.
+3. **Use the incremental mode** when the tool has one (table below).
+4. **Run it in the background** when it will take minutes. Keep working on
+   what does not depend on it, and check back when it ends. Do not end a
+   turn on "waiting for the run".
+
+Mutation runners and their incremental modes:
+
+| Tool | Incremental run | Full run |
+|---|---|---|
+| `mutate-scripts.sh` (skill scripts) | default `--changed`, or name the script | `--all` |
+| `cargo mutants` | `--in-diff <patch>` (from `git diff <base>`), or `-f <file>` | no scope flags |
+| StrykerJS | `--incremental`, or `--mutate <changed files>` | `--force` |
+| `gremlins` | `unleash ./<changed pkg>` | `unleash ./...` |
+
+A full run is right only when the user asks for one, when there is no
+baseline yet, or when the mutation tool, its config or the test runner
+changed. Even then, ask first if it will take more than ~30 minutes. The
+scheduled CI run may already cover it (the `ci` skill's `scoping.md`).
+
+| Excuse | Why it doesn't hold |
+|---|---|
+| "A full run is more thorough" | The full run re-checks code you did not touch, which the baseline already covers |
+| "It is only one command" | One command that runs for four hours blocks the task for four hours |
+| "I'll re-run everything to be safe" | Re-run what failed. Run everything again only when more than a fifth failed |
 
 ## Routing
 
