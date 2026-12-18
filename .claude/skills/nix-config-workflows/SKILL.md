@@ -19,8 +19,8 @@ paths:
      `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
      take seconds to a few minutes. `nix build --dry-run` on the toplevel
      lists what would rebuild. Build only the package you changed
-     (`nix build .#<pkg>`). A full toplevel build ran over 30 minutes 13
-     times in one month, mostly as a check. Do one when you need the closure
+     (`nix build .#<pkg>`). In one month 80 full toplevel builds ran, most
+     as a check, and none had a `--dry-run` first. Do one when you need the closure
      itself: before `just switch` or a deploy, after a `flake.lock` bump,
      a kernel or boot change, or an overlay change that touches every
      host, or when an eval passed but the build is what failed. Run it in the background.
