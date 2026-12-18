@@ -1,6 +1,6 @@
 ---
 name: nix-config-workflows
-description: How to modify and build this nix-config repo, editing configs, adding hosts, NixOS modules, flake-modules, and secrets. Use when adding a new host / module / flake-module / secret, or when unsure of the test→build→switch→deploy flow. Covers haumea auto-discovery and the git-add-before-build gotcha.
+description: How to modify and build this nix-config repo, editing configs, adding hosts, NixOS modules, flake-modules, and secrets. Use when adding a new host / module / flake-module / secret, or when unsure of the test→build→switch→deploy flow, or how to check a change quickly without a full host build. Covers haumea auto-discovery and the git-add-before-build gotcha.
 paths:
   - "**/*.nix"
   - "justfile"
@@ -15,6 +15,13 @@ paths:
 
 ## Modify configs
 1. Edit `modules/`, `home/`, or `flake-modules/hosts/<hostname>/`
+   - To check the edit, evaluate before you build. `just check` and
+     `nix eval .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`
+     take seconds to a few minutes. `nix build --dry-run` on the toplevel
+     lists what would rebuild. Build only the package you changed
+     (`nix build .#<pkg>`). A full toplevel build ran over 30 minutes 13
+     times in one month, mostly as a check. Do one only when you need the
+     closure itself, and run it in the background.
 2. `just test`: temporary activation (reverts on reboot)
 3. `just build`: build without activating (error check)
 4. `just switch`: activate + permanent
