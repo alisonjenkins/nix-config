@@ -4,6 +4,12 @@ Use a worktree when feature work needs isolation from the current checkout:
 long-running changes, anything that would otherwise force you to stash, or
 parallel agent sessions on the same repo.
 
+Spec and design work counts: a spec-kit (`/speckit-*`) or design-doc branch
+goes in its own worktree too, never on the main checkout. After the branch
+merges, remove its worktree. Check `git status --ignored --short` in it
+first: an ignored file (`.env`, scratch notes) may exist nowhere else, so
+ask before removing one.
+
 ## Native tool first
 
 Check for a native worktree tool before running raw `git worktree` commands —

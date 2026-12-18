@@ -23,7 +23,9 @@ inlined function, or anything needing a symbol the kernel does not export.
 - `.replace = true` makes each module cumulative: it replaces all earlier
   patches, so a later module must carry every fix still wanted.
 - The in-tree `klp-build` exists only from 6.19; the pinned kernel is 6.18.x.
-  nixpkgs has no kpatch. Without klp relocations a module can call only
+  nixpkgs has no kpatch, and this repo's `pkgs/kpatch` (0.9.9, used by the
+  AMI images) packages only the runtime `kpatch` loader and its systemd unit,
+  not `kpatch-build`. Without klp relocations a module can call only
   exported symbols.
 
 ## Workflow
@@ -71,7 +73,7 @@ does not export (`build-module.sh` exit 3). It generates the module from a sourc
 klp relocations for those symbols. It was parked on 2026-10-31 because of the blocker below; the
 work is unmerged on branch `kpatch-pkg` (three commits: `72a77c20` packages `kpatch-build` 0.9.11
 as `pkgs/kpatch-build`, `2ac75978` runs its scripts under `bashInteractive`, `a280a894` ignores
-`__pfx_` locals when matching vmlinux symbols). Its `kpatch-build` builds with `nix build .#kpatch-build`.
+`__pfx_` locals when matching vmlinux symbols). Its `kpatch-build` builds with `nix build .#kpatch-build`. That branch is not on GitHub (checked 2026-12-18), so look for it in a local clone. It is separate from `pkgs/kpatch` on main, which is only the runtime loader.
 
 **Blocker.** `kpatch-build` rejects `CONFIG_X86_KERNEL_IBT=y` ("kernel option not supported"), and the
 image kernel has it on. As of 2026-10-31 upstream has no IBT support. A deployable module therefore

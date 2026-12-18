@@ -159,6 +159,10 @@
     - Tenacity: retry transient failures with backoff before giving up; when a
       subtask is unrecoverable, degrade gracefully — deliver the rest and
       report the gap.
+    - A failed remote-device, Remote Control or folder-access call means the
+      connection dropped, not that the device is offline: they redial on
+      their own. Retry with backoff for 2+ minutes and re-check the device
+      before saying it is offline (decision 0072).
     - Infrastructure as code first: propose the change in the IaC repo and let
       CI/CD apply it. Direct mutation of live infrastructure (consoles, ad-hoc
       kubectl/aws edits) is sometimes acceptable for personal infra, but

@@ -135,7 +135,7 @@ in {
     restartUserUnits = mkOption {
       type = types.listOf types.str;
       default = [];
-      example = ["obsbot-raw-camera.service"];
+      example = ["camera-fanout.service"];
       description = ''
         User units to restart whenever a tracked camera enumerates, whether
         after suspend or because its hub dropped by itself. They hold links to

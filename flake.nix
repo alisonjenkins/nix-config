@@ -51,6 +51,14 @@
       url = "github:lhns/steam-frame-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Alison's Matrix client. Built from source on the Steam Frame
+    # (homeConfigurations.steamos): the binary cache has no aarch64-linux
+    # builds. Follows nixpkgs so its libraries and the Mesa the Frame wrapper
+    # adds (home/machines/steam-frame) share one glibc.
+    photon = {
+      url = "github:alisonjenkins/photon";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     luks-controller-unlock = {
       url = "github:alisonjenkins/luks-controller-unlock";
       # Follow nixpkgs_unstable: upstream's flake.nix tracks nixos-unstable
@@ -65,19 +73,19 @@
       # modules/base/default.nix stripping xts.ko from the initrd. With
       # default cryptoModules (xts, cbc, aesni-intel auto-included from the
       # NixOS default list), LUKS opens fine. Kept as a rev pin (not
-      # branch-following) so upstream Hydra/Garnix caches keep hitting —
-      # following nixpkgs forces full LTO rebuild from source. Rev tracks
+      # branch-following), with no nixpkgs `follows`: either one would give
+      # the kernel a new hash and force a full LTO rebuild. We use the stock
+      # kernel, so it comes from upstream's cache. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
-      url = "github:xddxdd/nix-cachyos-kernel/c157f8ddd2c830e8dd5ef6cf11a288668fb96189";
+      url = "github:xddxdd/nix-cachyos-kernel/bd6bee82c917133a4992ed83e11306806a46a274";
     };
     niks3 = {
-      # Pinned to v1.7.0 to match the server running in aws-k3s.
-      # Bump in lockstep with the server deployment to avoid 404s on
-      # client/server API drift. v1.6.1 (server) switched small NARs
-      # (<=~10MB) to single-PUT presigned URLs; clients <1.6.1 reject
-      # that response with "NAR files should use multipart upload".
-      url = "github:Mic92/niks3/v1.7.0";
+      # Pinned to match the niks3 server image in home-cluster
+      # (clusters/hetzner/flux-system/niks3, ghcr.io/mic92/niks3:v1.15.0).
+      # Bump in lockstep with the server to avoid 404s on client/server
+      # API drift; see pins/registry.json and .github/scripts/install-niks3.sh.
+      url = "github:Mic92/niks3/v1.15.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
@@ -101,9 +109,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
-      # TODO(26.11): switch to release-26.11 once stylix cuts it; master
-      # targets 26.11 until then.
-      url = "github:danth/stylix";
+      url = "github:danth/stylix/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -117,18 +123,15 @@
         nixpkgs.follows = "nixpkgs";
         nixpkgs-master.follows = "nixpkgs_master";
         nixpkgs-stable.follows = "nixpkgs_stable";
-        # TODO(26.11): switch to nixos-26.11 once nixvim cuts it; main
-        # targets 26.11 until then.
-        nixvim.url = "github:nix-community/nixvim";
+        nixvim.url = "github:nix-community/nixvim/nixos-26.11";
         nixvim.inputs.nixpkgs.follows = "nixpkgs";
+        neovim-nightly-overlay.inputs.neovim-src.url = "github:neovim/neovim/d7178fb4939f128d9d62b08e347a1c290277a64f";
       };
     };
 
     darwin = {
-      # Must match nixpkgs release (26.11).
-      # TODO(26.11): switch to nix-darwin-26.11 once it is cut; master
-      # targets 26.11 until then.
-      url = "github:lnl7/nix-darwin";
+      # Must match the nixpkgs release (26.11); master moves to the next one.
+      url = "github:lnl7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -152,9 +155,7 @@
 
     home-manager = {
       # Tracks the release matching our nixpkgs (26.11).
-      # TODO(26.11): switch to release-26.11 once it is cut; master
-      # targets 26.11 until then.
-      url = "github:nix-community/home-manager";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

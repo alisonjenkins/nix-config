@@ -73,7 +73,8 @@ current tuning and how to triage a GPU hang.
 
 | # | Decision | Status |
 |---|---|---|
-| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Accepted |
+| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Superseded by 0072 |
+| [0072](0072-one-decoder-owns-the-webcam.md) | One decoder owns the webcam: decode once in a Rust daemon, one loopback per consumer | Accepted, final numbers pending |
 
 ## Hetzner cluster
 
@@ -93,13 +94,16 @@ for the live-maintenance runbook.
 | # | Decision | Status |
 |---|---|---|
 | [0063](0063-unlock-homelab-luks-over-initrd-ssh-with-static-addresses.md) | Unlock homelab LUKS over initrd SSH, with static addresses and an on-host key | Accepted, pending live test |
+| [0071](0071-run-homelab-vms-under-cloud-hypervisor.md) | Run homelab VMs under cloud-hypervisor, from an in-repo module | Proposed |
 
 ## CI
 
 | # | Decision | Status |
 |---|---|---|
 | [0044](0044-parallel-pr-check.md) | Run the PR check's sections in parallel, one eval per output set | Accepted |
+| [0074](0074-reuse-the-previous-trains-host-evaluation.md) | Reuse the previous train's host evaluation as the next train's base | Accepted |
 | [0051](0051-register-time-box-and-probe-every-pin.md) | Register, time-box and probe every pin | Accepted |
+| [0073](0073-try-a-pr-on-the-host-before-it-merges.md) | Try a PR on the host before it merges | Accepted |
 
 ## Build environment
 
@@ -145,6 +149,7 @@ works, how to enable it, and the benchmark results.
 | [0038](0038-shorten-the-skill-listing-at-install-and-cap-injected-tokens.md) | Shorten the skill listing at install, and cap injected tokens | Proposed; built, off by default |
 | [0039](0039-do-not-add-more-retrieval-machinery-to-the-memory-hook.md) | Do not add more retrieval machinery to the memory hook | Accepted; research closed |
 | [0055](0055-hide-user-typed-and-unused-skills-from-the-listing.md) | Hide user-typed and unused skills from the model's listing | Accepted |
+| [0072](0072-treat-a-failed-device-call-as-a-dropped-connection.md) | Treat a failed device call as a dropped connection, not an offline device | Accepted |
 
 ## Skills
 

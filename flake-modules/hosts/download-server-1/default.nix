@@ -17,6 +17,15 @@ let
   # home-kvm-hypervisor-1, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.home-kvm-hypervisor-1; [ ip plannedIp ]));
+  # The same admin devices over Tailscale, by their tailnet addresses (IPv4
+  # and IPv6, lib/tailnet.nix). On ali-desktop the bare name
+  # download-server-1 resolves (MagicDNS) to this host's tailnet address, so
+  # without these the web UIs time out by name. Allowed on tailscale0 only:
+  # there a source address is bound to the peer's WireGuard key.
+  qbittorrentAllowedTailnetIPs = self.lib.tailnet.addressesOf [
+    "ali-desktop"
+    "ali-framework-laptop"
+  ];
   # LAN IPs of the home-cluster-1 k8s nodes. Pod traffic leaving the cluster
   # is masqueraded to the IP of the node the pod runs on, so in-cluster
   # clients (Prometheus, the Jellyseerr WAF) arrive from one of these.
@@ -33,6 +42,9 @@ let
     (with homeLan.hosts.download-server-1; [ ip plannedIp ]));
   # The host's own resolver. Also a kill-switch DNS exception below.
   hostResolver = "9.9.9.9";
+  # MAC of the second NIC, on the jumbo storage bridge (br-storage).
+  # Set by the hypervisor's VM definition; must match it.
+  storageMac = "52:54:00:0a:29:40";
   # Sources allowed to scrape the Prometheus exporters: the LAN admin hosts
   # plus the k8s nodes, which is where the in-cluster Prometheus scrapes from.
   monitoringSources = qbittorrentAllowedIPs ++ k8sNodeIPs;
@@ -49,7 +61,9 @@ let
   # 127.0.0.1 was whitelisted. Shared by serverConfig and the config-merger
   # enforcer below so they can't drift.
   qbtAuthWhitelist = lib.concatStringsSep ", "
-    ([ "127.0.0.1/32" "::1/128" ] ++ map (ip: "${ip}/32") qbittorrentAllowedIPs);
+    ([ "127.0.0.1/32" "::1/128" ]
+      ++ map (ip: "${ip}/${if lib.hasInfix ":" ip then "128" else "32"}")
+        (qbittorrentAllowedIPs ++ qbittorrentAllowedTailnetIPs));
 
   # Cap the .NET ThreadPool so a blocked download-client / indexer poll can't
   # trigger runaway worker injection. On 2026-06-20 Sonarr's ThreadPool ran
@@ -93,7 +107,6 @@ in {
       self.nixosModules.nohang
       self.nixosModules.servers
       self.nixosModules.proxy-vpn-gateway
-      self.nixosModules.btfs-streaming
       self.nixosModules.storage-server
       self.nixosModules.initrd-ssh
       self.nixosModules.download-server-1-hardware
@@ -174,8 +187,8 @@ in {
         time.timeZone = "Europe/London";
 
         # 3.8 GB RAM is structurally tight for the full media stack (sonarr +
-        # radarr + prowlarr + bazarr + qbittorrent + flaresolverr + i2pd +
-        # btfs). The base module enables zram (zstd); override it larger here
+        # radarr + prowlarr + bazarr + qbittorrent + flaresolverr + i2pd).
+        # The base module enables zram (zstd); override it larger here
         # because this box has 16 idle cores (cpu PSI ~0) but is memory-bound
         # (memory PSI was ~60% full-stall) — trade cheap CPU for effective RAM.
         # 200% + ~2.7:1 zstd ratio yields roughly 2-3x usable memory and keeps
@@ -186,10 +199,18 @@ in {
 
         boot = {
           kernelPackages = pkgs.linuxPackages_latest;
+          # Serial console as the LUKS unlock fallback. ttyS0 is last, so it
+          # is /dev/console: systemd's LUKS passphrase prompt, the emergency
+          # shell and a serial getty appear there. Use it when initrd SSH
+          # (port 2222) fails: `virsh console download-server-1` under
+          # libvirt, `sudo cloud-hypervisor-console download-server-1` on
+          # home-kvm-hypervisor-1 under cloud-hypervisor.
           kernelParams = [
             "irqpoll"
+            "console=tty0"
+            "console=ttyS0,115200"
           ];
-          # Enable NFS client and server support (server for BTFS streaming export)
+          # NFS client, for /media/storage from home-storage-server-1.
           supportedFilesystems = [ "nfs" "nfs4" ];
         };
 
@@ -225,6 +246,12 @@ in {
               directories = [
                 {
                   directory = "/var/lib/qBittorrent";
+                  user = "root";
+                  group = "root";
+                  mode = "0755";
+                }
+                {
+                  directory = "/var/lib/radicle";
                   user = "root";
                   group = "root";
                   mode = "0755";
@@ -275,48 +302,20 @@ in {
                   group = "nginx";
                   mode = "0755";
                 }
-                {
-                  directory = "/var/lib/btfs-streaming";
-                  user = "root";
-                  group = "root";
-                  mode = "0755";
-                }
-                {
-                  directory = "/var/lib/btfs-cache";
-                  user = "root";
-                  group = "root";
-                  mode = "0755";
-                }
-                {
-                  directory = "/var/lib/btfs-bridge";
-                  user = "root";
-                  group = "root";
-                  mode = "0755";
-                }
               ];
             };
           };
         };
 
-        # BTFS torrent streaming via FUSE
-        modules.btfsStreaming = {
-          enable = true;
-          mountRoot = "/media/btfs-streaming";
-          cacheDir = "/var/lib/btfs-cache";
-          cacheEvictionDays = 14;
-        };
-
-        # NFS server to export BTFS streaming mounts to storage server
-        services.nfs.server = {
-          enable = true;
-          exports = ''
-            /media/btfs-streaming 192.168.1.0/24(ro,sync,no_subtree_check,no_root_squash,fsid=10,crossmnt)
-          '';
-        };
-
         networking = {
           hostName = "download-server-1";
           networkmanager.enable = true;
+          # No automatic "Wired connection N" DHCP profiles. With them, NM
+          # started DHCP on stor0 before ensureProfiles had written
+          # storage-jumbo, so stor0 had no address when network-online was
+          # reached and the first /media/storage mount hung for 2 minutes
+          # (2026-12-13). Every NIC here has a declarative profile.
+          networkmanager.settings.main.no-auto-default = "*";
 
           firewall = {
             enable = true;
@@ -325,14 +324,8 @@ in {
             allowedTCPPorts = [
               22
               80
-              111   # NFS portmapper
               443
-              2049  # NFS server (for BTFS streaming export)
               8118
-            ];
-            allowedUDPPorts = [
-              111   # NFS portmapper
-              2049  # NFS server
             ];
 
             # VPN leak protection - only allow Wireguard and internal network traffic
@@ -421,7 +414,7 @@ in {
                 autoconnect = true;
               };
               ethernet = {
-                mac-address = "52:54:00:0A:29:40";
+                mac-address = storageMac;
                 mtu = 9000;
               };
               ipv4 = {
@@ -481,6 +474,23 @@ in {
           # };
         };
 
+        # Stable NIC names, matched by MAC. The kernel's names come from the
+        # PCI slot, which the hypervisor picks (libvirt gave enp1s0/enp7s0;
+        # cloud-hypervisor lays devices out differently). The kill switch
+        # matches interfaces by name, so a rename would fail it closed.
+        # udev applies .link files, so this works with NetworkManager.
+        # Takes effect at the next boot.
+        systemd.network.links = {
+          "10-lan0" = {
+            matchConfig.MACAddress = homeLan.hosts.download-server-1.mac;
+            linkConfig.Name = "lan0";
+          };
+          "10-stor0" = {
+            matchConfig.MACAddress = storageMac;
+            linkConfig.Name = "stor0";
+          };
+        };
+
         # Add route for VPN endpoint via physical interface BEFORE wg-quick starts
         systemd.services.wg-quick-primary-vpn = {
           serviceConfig = {
@@ -491,11 +501,13 @@ in {
             # makes systemd ignore non-zero exit when the iface is absent.
             # The whole-home DNS chain depends on this tunnel — restart
             # hygiene matters.
+            # No "dev": the kernel picks the interface that reaches the
+            # gateway, so this does not depend on the NIC's name.
             ExecStartPre = [
               "-${pkgs.iproute2}/bin/ip link delete primary-vpn"
-              "-${pkgs.iproute2}/bin/ip route add ${vpnEndpointIP}/32 via 192.168.1.1 dev enp1s0"
+              "-${pkgs.iproute2}/bin/ip route add ${vpnEndpointIP}/32 via ${homeLan.gateway}"
             ];
-            ExecStopPost = "-${pkgs.iproute2}/bin/ip route del ${vpnEndpointIP}/32 via 192.168.1.1 dev enp1s0";
+            ExecStopPost = "-${pkgs.iproute2}/bin/ip route del ${vpnEndpointIP}/32 via ${homeLan.gateway}";
           };
         };
 
@@ -1112,7 +1124,7 @@ in {
             MOUNT=/media/storage
             # Services that hold open filehandles on the mount and therefore both
             # (a) pin the old superblock and (b) need restarting once it is
-            # replaced. btfs-bridge is partOf qbittorrent, so it follows along.
+            # replaced.
             CONSUMERS=(qbittorrent sonarr radarr bazarr seerr)
 
             # Repairing stops the entire media stack, so it must stay rare: at
@@ -1405,29 +1417,6 @@ in {
           serviceConfig = {
             UMask = lib.mkForce "0002";
             SupplementaryGroups = [ "media" "tv" "movies" ];
-          };
-        };
-
-        # BTFS Bridge: watches qBittorrent for "stream" category and mounts via BTFS
-        systemd.services.btfs-bridge = {
-          description = "BTFS Bridge - qBittorrent to BTFS streaming";
-          after = [ "network-online.target" "btfs-restore.service" "qbittorrent.service" ];
-          wants = [ "network-online.target" ];
-          requires = [ "qbittorrent.service" ];
-          # partOf so a qbittorrent *restart* propagates a restart here instead
-          # of just stopping us: protonvpn-portforward restarts qbittorrent when
-          # the forwarded port changes, and with requires= alone that left
-          # btfs-bridge dead (requires propagates stop, never re-start).
-          # wantedBy qbittorrent.service also pull-starts us whenever qbittorrent
-          # comes up, not only at boot.
-          partOf = [ "qbittorrent.service" ];
-          wantedBy = [ "multi-user.target" "qbittorrent.service" ];
-
-          serviceConfig = {
-            ExecStart = "${pkgs.btfs-bridge}/bin/btfs-bridge --qbt-host 127.0.0.1 --qbt-port 8080 --qbt-username admin --qbt-password-file ${config.sops.secrets."qbittorrent/webui/password".path} --category stream --poll-interval 15";
-            Restart = "always";
-            RestartSec = "10s";
-            StateDirectory = "btfs-bridge";
           };
         };
 
@@ -1761,21 +1750,6 @@ EOF
 
           nginx = {
             enable = true;
-            # nginx 1.30.7 fixes the HTTP/2 flaws CVE-2026-123007 and
-            # CVE-2026-123633; the pinned nixpkgs still has 1.30.6. The
-            # override switches itself off once nixpkgs catches up; drop it
-            # then (see pins/registry.json).
-            package =
-              if lib.versionAtLeast pkgs.nginxStable.version "1.30.7" then
-                pkgs.nginxStable
-              else
-                pkgs.nginxStable.overrideAttrs (_: rec {
-                  version = "1.30.7";
-                  src = pkgs.fetchurl {
-                    url = "https://nginx.org/download/nginx-${version}.tar.gz";
-                    hash = "sha256-JWW1yDcFDpWPcPsPc8SOK8pFQq00n9NW9G+wxyYQvG4=";
-                  };
-                });
             recommendedProxySettings = true;
             recommendedTlsSettings = true;
             recommendedOptimisation = true;
@@ -2004,6 +1978,18 @@ EOF
             openFirewall = true;
           };
 
+          # Radicle seed node (https://radicle.dev). Identity key lives in sops;
+          # profile state under /var/lib/radicle is persisted (impermanence).
+          # Seeding is manual: the default policy is block, so after deploy run
+          # `rad seed <rid>` for each public repo. An allow-all policy would also
+          # seed private repos, which is what the insecure-package permit warns about.
+          radicle = {
+            enable = true;
+            publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
+            privateKey = config.sops.secrets."radicle/private_key".path;
+            node.openFirewall = true;
+          };
+
           flaresolverr = {
             enable = true;
             package = pkgs.unstable.flaresolverr;
@@ -2215,13 +2201,18 @@ EOF
               "10.10.10.0/24"
             ];
 
+            # lan0/stor0 are pinned by MAC (systemd.network.links below), so
+            # they survive a change of hypervisor or PCI layout. The first
+            # entry must be the LAN NIC: microsocks binds to its address.
+            # enp1s0/enp7s0 are the pre-rename names. They keep SSH, NFS and
+            # DNS working if this is switched to before the reboot that
+            # applies the rename. Remove them after the cloud-hypervisor
+            # cutover.
             lanInterfaces = [
-              "enp1s0"
+              "lan0"
+              "stor0"
               "tailscale0"
-              # Second NIC on br-storage carrying NFS to the storage server.
-              # Name is the libvirt-assigned PCI slot (persisted in the domain
-              # XML, so stable across restarts). If a future domain recreation
-              # renames it, update this to match `ip -br link` on the guest.
+              "enp1s0"
               "enp7s0"
             ];
 
@@ -2269,7 +2260,13 @@ EOF
               { port = 9708; sources = monitoringSources; }  # exportarr sonarr
               { port = 9709; sources = monitoringSources; }  # exportarr bazarr
               { port = 9710; sources = monitoringSources; }  # exportarr prowlarr
-            ];
+            ]
+            # The web UIs above, from the admin devices over Tailscale.
+            ++ map (port: {
+              inherit port;
+              sources = qbittorrentAllowedTailnetIPs;
+              interfaces = [ "tailscale0" ];
+            }) [ 443 6767 8080 8112 5055 7878 8989 9696 ];
 
             vpnIncomingPorts = {
               tcp = [ "10000-65535" ];
@@ -2313,6 +2310,10 @@ EOF
           };
         };
 
+        # radicle-node is flagged insecure only for *private* repos (traffic
+        # unencrypted/unauthenticated). This host seeds public repos only.
+        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" ];
+
         sops = {
           defaultSopsFile = self + "/secrets/main.enc.yaml";
           defaultSopsFormat = "yaml";
@@ -2344,6 +2345,15 @@ EOF
               owner = config.users.users.root.name;
               restartUnits = ["microsocks-proxy.service"];
               sopsFile = ./secrets/microsocks.yaml;
+            };
+
+            "radicle/private_key" = {
+              format = "yaml";
+              group = config.users.users.root.group;
+              mode = "0400";
+              owner = config.users.users.root.name;
+              restartUnits = ["radicle-node.service"];
+              sopsFile = ./secrets/radicle.yaml;
             };
 
             "qbittorrent/webui/password" = {

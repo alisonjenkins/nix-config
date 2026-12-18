@@ -22,6 +22,10 @@ just build [hostname] [extraargs]  # alias: just B
 # Test temporarily (reverts on reboot)
 just test [extraargs]  # alias: just t
 
+# Build an open PR (merged onto main) for this machine and activate it
+# until reboot, before it merges (docs/try-pr.md)
+just try-pr <pr> [--switch|--boot|--build] [--host NAME]
+
 # Update flake inputs
 just update  # alias: just u
 
@@ -119,18 +123,19 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 
 ### Key Systems
 
-- **Overlays** (system-independent, channel access): `pkgs.stable` (nixpkgs 26.05), `pkgs.unstable` (nixos-unstable), `pkgs.master` (master). In `overlays/default.nix`, exported `flake-modules/overlays.nix`, applied per-host.
+- **Overlays** (system-independent, channel access): `pkgs.stable` (nixpkgs 26.11), `pkgs.unstable` (nixos-unstable), `pkgs.master` (master). In `overlays/default.nix`, exported `flake-modules/overlays.nix`, applied per-host.
 - **Impermanence**: some hosts tmpfs root + selective persistence; per-host paths.
 - **Secrets Management**: sops-nix with age encryption. Keys + path rules in `.sops.yaml`.
 - **Remote Deployment**: `deploy` attr via deploy-rs, in `flake-modules/deploy.nix`.
 
 ### Active Hosts
 
-- **Desktop/Laptop**: `ali-desktop`, `ali-framework-laptop`, `ali-work-laptop`, `ali-mba-linux` (M1 MacBook Air, NixOS-on-Asahi, aarch64-linux)
-- **macOS**: `Alisons-MacBook-Pro` (Darwin, work)
+- **Desktop/Laptop**: `ali-desktop`, `ali-framework-laptop`, `ali-work-laptop`, `ali-mba-linux` (M1 MacBook Air, NixOS-on-Asahi, aarch64-linux), `ali-steam-deck` (NixOS on the Steam Deck)
+- **macOS**: `Alisons-MacBook-Pro` (Darwin, work), `ali-mba` (Darwin, M1 MacBook Air)
 - **Servers**: `home-storage-server-1`, `home-kvm-hypervisor-1`, `home-k8s-master-1`, `home-k8s-server-1`, `home-vpn-gateway-1`, `download-server-1`
 - **Netboot (RAM-only, no disk)**: `garage-node-x86_64`, served by `modules.netbootServer` on `home-k8s-master-1` (`docs/garage-netboot.md`)
-- **Dev/Test**: `dev-vm` (aarch64-linux VM)
+- **Dev/Test**: `dev-vm` (aarch64-linux VM), `home-vpn-gateway-1-vm` (VM of the VPN gateway)
+- **Installer**: `installer-iso`
 - **Home-Manager Only**: `ali` (Arch Linux), `deck` (Steam Deck)
 
 ### Notable Flake Inputs
@@ -139,12 +144,7 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 
 ### CI/CD Workflows
 
-- **`build-and-cache.yaml`**: builds all nixosConfigurations on push to main -> niks3 cache. Dry-run skips cached; parallel build+push via queue drain.
-- **`update.yaml`**: daily flake lock update, dispatched at 02:00 UK time by the `nightly-update-trigger` timer on home-k8s-master-1 (cheap-power window for the home runners; no GitHub cron, it ran hours late): opens an auto-merge PR and exits
-- **`update-shepherd.yaml`**: follows that PR (rebases it when behind, only 00:30-04:30 UTC; opens a "Nightly flake update is stuck" issue when it fails, stalls or no nightly started for 26h)
-- **`ami-build-and-upload.yaml`**: builds+uploads NixOS AMIs to AWS, retention cleanup. Nightly at 03:30 UTC (cheap-power window), never on push; the nightly run is off until the repo variable `AMI_NIGHTLY` is `true` (AMIs unused). `workflow_dispatch` always runs
-- **`closure-report.yaml`**: closure size reports for desktop/laptop configs
-- **`cve-daily.yaml`**: daily CVE scan of main (`scripts/cve-status.sh`). It keeps the "CVE status of main" issue, alerts on new exploitable CVEs, and opens fix PRs for packages that nixos-unstable has fixed (`scripts/cve_fix.py`, `overlays/cve-fixes.json`). See `docs/update-policy.md` gate 4.
+In `.github/workflows/`; read the workflow itself (most open with a comment saying what it does). Scheduled jobs sit in the 00:30-04:30 UTC cheap-power window.
 
 ### Subsystems
 
@@ -160,6 +160,7 @@ Detail in `docs/subsystems.md`; read the entry before touching the code.
 - **Kernel livepatch** (`scripts/livepatch`, skill `.claude/skills/kernel-livepatch`): hand-written rebootless kernel patches for the Hetzner nodes (x86_64, `CONFIG_LIVEPATCH`).
 - **`modules.rustBuildCache`** (`home/modules/rust-build-cache`): ADR 0043.
 - **Cloud kit** (`pkgs/cloud-kit`, `flake-modules/cloud-kit.nix`, `.github/workflows/cloud-kit.yaml`): skills, mandates and tools for Claude cloud sessions, `docs/cloud-kit.md`. Edit `home/skills/`, never the `cloud-kit` release.
+- **Camera fan-out** (`pkgs/camera-fanout`, `modules/virtual-cameras`): one daemon owns the webcam and feeds every virtual camera slot, `docs/subsystems.md`, `specs/010-camera-fanout/`.
 
 ## Development Workflow
 

@@ -85,7 +85,7 @@ let
 
       frequency = lib.mkOption {
         type = lib.types.str;
-        default = "*:0/15";
+        default = "*:0/2";
         description = "systemd OnCalendar expression for runs.";
       };
     };

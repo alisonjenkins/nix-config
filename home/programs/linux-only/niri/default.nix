@@ -18,22 +18,16 @@ let
   noctalia-shell = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
     patches = (old.patches or [ ]) ++ [
       (noctaliaPatch {
-        rev = "c24ff5a0317624266a47d9b6bfde0db2f233e3df";
-        hash = "sha256-cpIV7m1fYt7WHZLy186Jmh/tF62SjUnxd3CQgldyiU8=";
+        rev = "b46bab958408584abe6062390850c0273594aa4f";
+        hash = "sha256-qnZWaLPeo2nzL5AKMmaTw5Mv2JKkuPkghKY8ygnlfKE=";
       })
       (noctaliaPatch {
-        rev = "6900fb7ec441a78b83666e3bad2262f91b078f39";
-        hash = "sha256-eJ9UUseZPu+fgeqv6kVL4JbnEDvmCARIUUBokiMZAnE=";
+        rev = "92f62f342c51757c44715021e1cd9d0a31da21a7";
+        hash = "sha256-VyoSCg8PbSTsSLV6wv9L69ZviAC7DyFlmwpjE3qtZkw=";
       })
       (noctaliaPatch {
-        rev = "14f83b82433348cd993c571d2ddcd5e427d2345e";
-        hash = "sha256-pqTQ8vFhpLl75UXWCPKS99dLPTfzfnY3SsK7DIl7aGo=";
-        # The pinned noctalia files the lock screen settings under Security;
-        # upstream main moved them to LockScreen/"general".
-        postFetch = ''
-          substituteInPlace $out \
-            --replace-fail 'SettingsSection::LockScreen, "general"' 'SettingsSection::Security, "lock-screen"'
-        '';
+        rev = "548e9e15cb13bc529d8b56cf357c80433dff20fa";
+        hash = "sha256-SAmWu7rwF+/nGDDKWrJrteK94dYjjgMSGyPONqMLRJc=";
       })
     ];
   });

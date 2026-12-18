@@ -79,8 +79,19 @@ let
   # Steam package's own bin/steam for both CLI and the desktop launcher.
   steamWithRunnerUpdate = pkgs.writeShellApplication {
     name = "steam";
-    runtimeInputs = [ updateProtonRunners ];
+    runtimeInputs = [ updateProtonRunners pkgs.systemd ];
     text = ''
+      # The portal keys Remote Play's saved capture grant to an app id taken
+      # from the caller's systemd unit. Launched from tofi-drun, Steam was app
+      # "tofi-drun", missed the grant, and got a picker no headset can answer.
+      # app-launch-steam-<pid>.scope reads as "steam", like the autostart unit.
+      if [ -z "''${STEAM_NO_EXTRA_FLAGS:-}" ] \
+          && [ -S "''${XDG_RUNTIME_DIR:-/nonexistent}/bus" ] \
+          && ! [[ "$(< /proc/self/cgroup)" =~ /app-([^/]*-)?steam([-@][^/]*)?\.(scope|service)$ ]]; then
+        exec systemd-run --user --scope --collect --quiet --slice=app.slice \
+          --unit="app-launch-steam-$$" -- "$0" "$@"
+      fi
+
       PROTON_RUNNERS=${lib.escapeShellArg protonRunnerLines} update-proton-runners || true
 
       # The extra flags suit the desktop session and actively break others.
@@ -423,6 +434,69 @@ let
       playbackExtra = remotePlayOutput;
     })
   ];
+
+  # GameMode's [custom] start/end hooks. gamemoded reads gamemode.ini with
+  # inih, whose lines stop at 200 bytes, so a hook written inline (two store
+  # paths plus arguments) lost its tail: the end hook ended in an unclosed
+  # quote, sh failed on it, and nix-daemon's cap was never released. Each
+  # hook is one store path here, well under the limit.
+  # Through nix-daemon-cap, which shares the cap with the SteamVR session
+  # watcher (modules/vr) and sets it with --runtime. A plain set-property
+  # writes /etc/systemd/system.control, which outranks the unit's drop-ins,
+  # so the old `CPUQuota=` at the end removed the host's declared cap for
+  # good.
+  nixDaemonQuota = config.systemd.services.nix-daemon.serviceConfig.CPUQuota or "";
+  gamemodeStartHook = pkgs.writeShellScript "gamemode-start-hook" ''
+    ${pkgs.libnotify}/bin/notify-send 'GameMode started' || true
+    exec ${lib.getExe pkgs.nix-daemon-cap} hold gamemode 80% ${lib.escapeShellArg nixDaemonQuota}
+  '';
+  gamemodeEndHook = pkgs.writeShellScript "gamemode-end-hook" ''
+    ${pkgs.libnotify}/bin/notify-send 'GameMode ended' || true
+    exec ${lib.getExe pkgs.nix-daemon-cap} release gamemode ${lib.escapeShellArg nixDaemonQuota}
+  '';
+
+  # gamemoded is a user service, and switch-to-configuration does not
+  # restart user services, so after a switch that rebuilds GameMode the old
+  # daemon keeps calling `pkexec <old store path>/libexec/cpugovctl`. The
+  # polkit policy now names only the new store path, so pkexec falls back to
+  # org.freedesktop.policykit.exec and asks for the admin password at every
+  # game start and end. This runs from system.userActivationScripts (as the
+  # user, on every switch) and restarts a daemon whose binary is not the
+  # current one. Mid-game it waits for the game to end first, so the game
+  # keeps its GameMode session.
+  gamemodePackage = config.programs.gamemode.package;
+  gamemodeRestartStale = pkgs.writeShellApplication {
+    name = "gamemode-restart-stale";
+    runtimeInputs = [ pkgs.systemd pkgs.coreutils pkgs.gnugrep gamemodePackage ];
+    text = ''
+      want=${lib.escapeShellArg "${gamemodePackage}/bin/gamemoded"}
+
+      pid=$(systemctl --user show --property=MainPID --value gamemoded.service 2>/dev/null || true)
+      if [ -z "$pid" ] || [ "$pid" = 0 ]; then
+        exit 0 # not running; the next start uses the current unit
+      fi
+      # gamemoded holds CAP_SYS_NICE, so it is not dumpable and
+      # /proc/<pid>/exe is unreadable; argv[0] is the store path the
+      # security wrapper exec'd.
+      have=$(tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | head -n 1 || true)
+      if [ -z "$have" ] || [ "$have" = "$want" ]; then
+        exit 0
+      fi
+
+      if gamemoded -s 2>/dev/null | grep -q 'is active'; then
+        echo "gamemode-restart-stale: gamemoded is from an old build ($have) and a game is running; restarting it once the game ends" >&2
+        systemd-run --user --collect --quiet --unit=gamemoded-restart-after-game \
+          --property=Type=oneshot -- sh -c \
+          'while gamemoded -s 2>/dev/null | grep -q "is active"; do sleep 30; done; systemctl --user restart gamemoded.service' \
+          || echo "gamemode-restart-stale: could not queue the restart; run: systemctl --user restart gamemoded" >&2
+        exit 0
+      fi
+
+      echo "gamemode-restart-stale: restarting gamemoded from an old build ($have)" >&2
+      systemctl --user restart gamemoded.service \
+        || echo "gamemode-restart-stale: restart failed; run: systemctl --user restart gamemoded" >&2
+    '';
+  };
 in
 {
   imports = [
@@ -1619,7 +1693,7 @@ in
         unstable.devenv
         unstable.github-copilot-cli
         unstable.mission-center
-        unstable.nvtopPackages.amd
+        unstable.nvtop
         unstable.opencode
         unstable.teamtype
         unzip
@@ -1739,6 +1813,7 @@ in
     nixpkgs.overlays = mkMerge [
       (mkIf cfg.logitech.enable [ outputs.overlays.solaar-pro-x3-superstrike ])
       (mkIf cfg.rustBuildCache.enable [ outputs.overlays.sccache-rust-basedirs ])
+      [ outputs.overlays.deepfilternet-latency-ratchet ]
     ];
 
     hardware = {
@@ -1819,8 +1894,24 @@ in
     # and end pops an "Authentication Required" dialog and the GPU tweak fails.
     users.users.${username}.extraGroups = mkIf cfg.gaming.enable [ "gamemode" ];
 
+    # Restart a gamemoded left running from before this switch; see
+    # gamemodeRestartStale.
+    system.userActivationScripts.gamemodeRestartStale = mkIf cfg.gaming.enable ''
+      if [ "$(id -un)" = ${lib.escapeShellArg username} ]; then
+        ${lib.getExe gamemodeRestartStale} || true
+      fi
+    '';
+
     programs = {
       zsh.enable = true;
+
+      # AppImages link against the generic /lib64 loader, which NixOS lacks.
+      # binfmt routes `./Foo.AppImage` through appimage-run's FHS env, so
+      # downloaded AppImages start directly instead of failing with stub-ld.
+      appimage = {
+        enable = true;
+        binfmt = true;
+      };
 
       # Solaar GUI for Logitech receivers (was hardware.logitech.wireless.enableGraphical).
       solaar.enable = mkIf cfg.logitech.enable true;
@@ -1848,13 +1939,9 @@ in
 
             custom = {
               # Throttle nix-daemon to 80% CPU when gaming, restore when done.
-              # Through nix-daemon-cap, which shares the cap with the SteamVR
-              # session watcher (modules/vr) and sets it with --runtime. A
-              # plain set-property writes /etc/systemd/system.control, which
-              # outranks the unit's drop-ins, so the old `CPUQuota=` at the
-              # end removed the host's declared cap for good.
-              start = "${pkgs.libnotify}/bin/notify-send 'GameMode started'; ${lib.getExe pkgs.nix-daemon-cap} hold gamemode 80% '${config.systemd.services.nix-daemon.serviceConfig.CPUQuota or ""}'";
-              end = "${pkgs.libnotify}/bin/notify-send 'GameMode ended'; ${lib.getExe pkgs.nix-daemon-cap} release gamemode '${config.systemd.services.nix-daemon.serviceConfig.CPUQuota or ""}'";
+              # See gamemodeStartHook for why these are script paths.
+              start = "${gamemodeStartHook}";
+              end = "${gamemodeEndHook}";
             };
           }
 
