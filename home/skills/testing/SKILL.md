@@ -91,14 +91,30 @@ Mutation runners and their incremental modes:
 | StrykerJS | `--incremental`, or `--mutate <changed files>` | `--force` |
 | `gremlins` | `unleash ./<changed pkg>` | `unleash ./...` |
 
-A full run is right only when the user asks for one, when there is no
-baseline yet, or when the mutation tool, its config or the test runner
-changed. Even then, ask first if it will take more than ~30 minutes. The
-scheduled CI run may already cover it (the `ci` skill's `scoping.md`).
+### When the slow run is the right one
+
+The goal is the fastest *correct* answer, not the shortest run. Pick the
+full run, without apology, when a scoped run cannot answer the question:
+
+- The user asked for it.
+- It is the final gate: before you report the work done, open a PR, merge,
+  release or deploy, run the full suite once.
+- There is no baseline yet, or the tool, its config, the toolchain or the
+  test runner changed, so old results no longer hold.
+- The change is cross-cutting: a shared library, a cross-crate API, a
+  lockfile or flake input bump, an overlay every host uses. "The changed code" is then most of
+  the code.
+- The scoped run passed but the bug persists, or its result looks wrong.
+  Widen it rather than trust it.
+
+When one of these holds, start the full run in the background and say why
+and how long it should take. Ask first only when none holds and it will take
+more than ~30 minutes. The scheduled CI run may already cover it (the `ci`
+skill's `scoping.md`).
 
 | Excuse | Why it doesn't hold |
 |---|---|
-| "A full run is more thorough" | The full run re-checks code you did not touch, which the baseline already covers |
+| "A full run is more thorough" | The full run re-checks code you did not touch, which the baseline already covers. Unless a reason under "When the slow run is the right one" holds |
 | "It is only one command" | One command that runs for four hours blocks the task for four hours |
 | "I'll re-run everything to be safe" | Re-run what failed. Run everything again only when more than a fifth failed |
 

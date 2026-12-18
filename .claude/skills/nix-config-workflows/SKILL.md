@@ -20,8 +20,10 @@ paths:
      take seconds to a few minutes. `nix build --dry-run` on the toplevel
      lists what would rebuild. Build only the package you changed
      (`nix build .#<pkg>`). A full toplevel build ran over 30 minutes 13
-     times in one month, mostly as a check. Do one only when you need the
-     closure itself, and run it in the background.
+     times in one month, mostly as a check. Do one when you need the closure
+     itself: before `just switch` or a deploy, after a `flake.lock` bump,
+     a kernel or boot change, or an overlay change that touches every host, or when an eval passed but
+     the build is what failed. Run it in the background.
 2. `just test`: temporary activation (reverts on reboot)
 3. `just build`: build without activating (error check)
 4. `just switch`: activate + permanent
