@@ -3,6 +3,10 @@ let
   system = "x86_64-linux";
   lib = inputs.nixpkgs.lib;
 
+  # ali-desktop's LAN addresses, both ip and plannedIp while it moves.
+  aliDesktopIPs = lib.unique (lib.filter (ip: ip != null)
+    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]));
+
   # IPs allowed to access the qBittorrent WebUI (used in both firewall
   # allowedServices and qBittorrent's AuthSubnetWhitelist)
   qbittorrentAllowedIPs = [
@@ -11,9 +15,7 @@ let
   # ali-framework-laptop, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.ali-framework-laptop-wifi; [ ip plannedIp ]))
-  # ali-desktop, at both addresses while it moves.
-  ++ lib.unique (lib.filter (ip: ip != null)
-    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]))
+  ++ aliDesktopIPs
   # home-kvm-hypervisor-1, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.home-kvm-hypervisor-1; [ ip plannedIp ]));
