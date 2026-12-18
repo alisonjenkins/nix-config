@@ -156,7 +156,7 @@
       "removal": "Delete the radicle-node permittedInsecurePackages line in flake-modules/hosts/download-server-1/default.nix, delete this entry, then build download-server-1.",
       "probe": {
         "type": "command",
-        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta.knownVulnerabilities)\" = '[]'"],
+        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta --apply 'm: m.knownVulnerabilities or []')\" = '[]'"],
         "timeout": 600
       }
     },
