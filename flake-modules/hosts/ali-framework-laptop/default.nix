@@ -366,6 +366,7 @@ in {
             fw-ectool
             framework-tool
             framework-tool-tui
+            freeplane
             fuzzel
             gnome-keyring
             inputs.framework-inputmodule-rs-flake.packages.${pkgs.stdenv.hostPlatform.system}.inputmodule-control
