@@ -91,6 +91,12 @@ context_of() {
     [ ! -f "$CLAUDE_TIME_HOOKS_STATE/s1/t1" ]
 }
 
+@test "post: a call that hit the 10-minute cap gets the sub-agent nudge" {
+    fake_start 599
+    run bash "$SCRIPT" post <<<"$(post_input false 'command moved to the background')"
+    [[ "$(context_of "$output")" == *"sub-agent"* ]]
+}
+
 @test "post: command over the threshold asks for a background sub-agent" {
     fake_start 900
     run bash "$SCRIPT" post <<<"$(post_input false ok)"
@@ -106,7 +112,7 @@ context_of() {
 }
 
 @test "post: just under the threshold is quiet" {
-    fake_start 590
+    fake_start 530
     run bash "$SCRIPT" post <<<"$(post_input false ok)"
     [ -z "$output" ]
 }

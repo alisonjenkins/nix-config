@@ -81,7 +81,7 @@ fix and the time saved, as a proposal or a branch in its own worktree. It
 changes nothing shared (CI config, flake inputs) without the user's OK.
 
 The `claude-time-hooks` package backs this up: it warns before a polling
-command and nudges after a Bash call that blocked for 10 minutes or more.
+command and nudges after a Bash call that blocked for 9 minutes or more.
 
 ## Cost and speed by tier
 

@@ -24,8 +24,9 @@ the slow thing is the tooling, Claude should look into a fix in parallel.
   `$XDG_RUNTIME_DIR/claude-time-hooks/<session>/<tool_use_id>`. If the
   command polls, it adds one line of context saying to use
   `run_in_background` and the exit notification instead.
-- `post` (PostToolUse) reads that start time. A call that blocked for 10
-  minutes or more (`CLAUDE_SLOW_STEP_SECONDS`) gets one line asking for a
+- `post` (PostToolUse) reads that start time. A call that blocked for 9
+  minutes or more (`CLAUDE_SLOW_STEP_SECONDS`, below the 10-minute
+  foreground cap so a call that hits the cap counts) gets one line asking for a
   background sub-agent that looks for a faster route while the task carries
   on. A call over ~100 s that the harness had to background, and that was not
   started with `run_in_background`, gets a hint to background it up front.
@@ -47,11 +48,15 @@ Both hooks print nothing otherwise, never block a call, and always exit 0.
 - About 5 ms of `jq` per Bash call, and a state file that is deleted on
   PostToolUse, or after a day if PostToolUse never comes.
 - The notes ask Claude not to mention them to the user.
-- An explicit `run_in_background` call returns at once, so it never trips
-  the slow-step nudge. Its run time is not measured here.
+- Only foreground time is seen. PostToolUse fires when a call returns or
+  is backgrounded, so a job that then runs for hours in the background, such
+  as a full mutation pass, never trips the nudge. The skill rules carry that
+  case.
+- The measured time starts at PreToolUse, so it includes any wait for a
+  permission prompt. A long wait for approval can draw a false nudge.
 
 ## Evidence
-- `pkgs/claude-time-hooks/tests/claude-time-hooks.bats`: 19 cases, run by
+- `pkgs/claude-time-hooks/tests/claude-time-hooks.bats`: 20 cases, run by
   the package build (`doCheck`), plus `shellcheck`.
 - The audit figures are in the project's 2026-12-18 audit and PR 1374.
 

@@ -15,12 +15,15 @@
 # always exits 0: a broken hook must not break a session.
 #
 # Environment:
-#   CLAUDE_SLOW_STEP_SECONDS   threshold for the slow-step nudge (default 600)
+#   CLAUDE_SLOW_STEP_SECONDS   threshold for the slow-step nudge (default 540)
 #   CLAUDE_TIME_HOOKS_STATE    state directory (default under XDG_RUNTIME_DIR
 #                              or TMPDIR)
 set +e -uo pipefail
 
-readonly DEFAULT_SLOW_SECONDS=600
+# A foreground Bash call is capped at 10 minutes, after which the harness
+# backgrounds it, so the bar sits below the cap: a call that hits it measures
+# 599 or 600 seconds depending on where the clock ticks.
+readonly DEFAULT_SLOW_SECONDS=540
 # The harness moves a foreground Bash call to the background after about two
 # minutes; a call that ran this long and came back backgrounded was not
 # started with run_in_background.
