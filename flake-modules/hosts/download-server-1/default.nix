@@ -251,6 +251,12 @@ in {
                   mode = "0755";
                 }
                 {
+                  directory = "/var/lib/radicle";
+                  user = "root";
+                  group = "root";
+                  mode = "0755";
+                }
+                {
                   directory = "/var/lib/radarr";
                   user = "root";
                   group = "root";
@@ -1744,21 +1750,6 @@ EOF
 
           nginx = {
             enable = true;
-            # nginx 1.30.7 fixes the HTTP/2 flaws CVE-2026-123007 and
-            # CVE-2026-123633; the pinned nixpkgs still has 1.30.6. The
-            # override switches itself off once nixpkgs catches up; drop it
-            # then (see pins/registry.json).
-            package =
-              if lib.versionAtLeast pkgs.nginxStable.version "1.30.7" then
-                pkgs.nginxStable
-              else
-                pkgs.nginxStable.overrideAttrs (_: rec {
-                  version = "1.30.7";
-                  src = pkgs.fetchurl {
-                    url = "https://nginx.org/download/nginx-${version}.tar.gz";
-                    hash = "sha256-JWW1yDcFDpWPcPsPc8SOK8pFQq00n9NW9G+wxyYQvG4=";
-                  };
-                });
             recommendedProxySettings = true;
             recommendedTlsSettings = true;
             recommendedOptimisation = true;
@@ -1985,6 +1976,18 @@ EOF
           bazarr = {
             enable = true;
             openFirewall = true;
+          };
+
+          # Radicle seed node (https://radicle.dev). Identity key lives in sops;
+          # profile state under /var/lib/radicle is persisted (impermanence).
+          # Seeding is manual: the default policy is block, so after deploy run
+          # `rad seed <rid>` for each public repo. An allow-all policy would also
+          # seed private repos, which is what the insecure-package permit warns about.
+          radicle = {
+            enable = true;
+            publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
+            privateKey = config.sops.secrets."radicle/private_key".path;
+            node.openFirewall = true;
           };
 
           flaresolverr = {
@@ -2307,6 +2310,10 @@ EOF
           };
         };
 
+        # radicle-node is flagged insecure only for *private* repos (traffic
+        # unencrypted/unauthenticated). This host seeds public repos only.
+        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" ];
+
         sops = {
           defaultSopsFile = self + "/secrets/main.enc.yaml";
           defaultSopsFormat = "yaml";
@@ -2338,6 +2345,15 @@ EOF
               owner = config.users.users.root.name;
               restartUnits = ["microsocks-proxy.service"];
               sopsFile = ./secrets/microsocks.yaml;
+            };
+
+            "radicle/private_key" = {
+              format = "yaml";
+              group = config.users.users.root.group;
+              mode = "0400";
+              owner = config.users.users.root.name;
+              restartUnits = ["radicle-node.service"];
+              sopsFile = ./secrets/radicle.yaml;
             };
 
             "qbittorrent/webui/password" = {

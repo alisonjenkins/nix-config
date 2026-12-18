@@ -709,6 +709,21 @@ in
     });
   };
 
+  # DeepFilterNet's LADSPA plugin (EasyEffects' "Deep Noise Remover") adds a
+  # 10 ms frame of delay on every underrun, but its "reduce delay" branch pops
+  # one sample per channel instead of a frame per channel, so the mic delay
+  # only ever grows (seconds after a CPU stall). Upstream v0.5.6 is the latest
+  # release and main still has the bug; drop this once a release fixes it. The
+  # patch also trims all excess delay in one step after ~10 s of keeping up.
+  # Applied by modules/desktop.
+  deepfilternet-latency-ratchet = _final: prev: {
+    deepfilternet = prev.deepfilternet.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        "${patchesDir}/deepfilternet-ladspa-latency-ratchet.patch"
+      ];
+    });
+  };
+
   # sccache 0.15 applies SCCACHE_BASEDIRS to C/C++ only: the Rust hash key
   # still holds the cwd and CARGO_MANIFEST_DIR, so one crate built in two
   # worktrees never shares a cache entry. Upstream PR mozilla/sccache#2678
