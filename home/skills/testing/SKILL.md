@@ -73,8 +73,10 @@ Before any run you expect to take more than ~5 minutes:
 
 1. **Estimate it.** Use the last run's time, or count the work (mutants ×
    suite time, hosts × build time). Say the estimate before you start.
-2. **Scope it to the change.** One test, one file, one package, the diff.
-   Then widen once, only if that run passes.
+2. **Scope it to the change.** One test, one file, one package, the diff
+   (`cargo test -p <crate> --test <file> <name>`, `nix build
+   .#checks.<system>.<check>` rather than `nix flake check`). Run the whole
+   workspace once, as the last gate before you report.
 3. **Use the incremental mode** when the tool has one (table below).
 4. **Run it in the background** when it will take minutes. Keep working on
    what does not depend on it, and check back when it ends. Do not end a
@@ -84,8 +86,8 @@ Mutation runners and their incremental modes:
 
 | Tool | Incremental run | Full run |
 |---|---|---|
-| `mutate-scripts.sh` (skill scripts) | default `--changed`, or name the script | `--all` |
-| `cargo mutants` | `--in-diff <patch>` (from `git diff <base>`), or `-f <file>` | no scope flags |
+| `mutate-scripts.sh` (skill scripts) | name the script you touched (`--changed` alone also re-runs every pair with open survivors) | `--all` |
+| `cargo mutants` | `--in-diff <patch>` (from `git diff <base>`), or `-f <file>`; after fixing misses, `--iterate` re-tests only those | no scope flags |
 | StrykerJS | `--incremental`, or `--mutate <changed files>` | `--force` |
 | `gremlins` | `unleash ./<changed pkg>` | `unleash ./...` |
 

@@ -19,8 +19,11 @@
 
 ## Validate the tests: `cargo-mutants`
 Green tests prove nothing until they can go red. Run `cargo mutants` on the
-code you changed (`--in-diff <patch>` or `-f <file>`) to validate them: it
-rewrites functions (return defaults, flip operators) and re-runs the suite.
+code you changed (`--in-diff <patch>` or `-f <file>`), never the whole crate
+while iterating: an unscoped run here took over an hour. After adding tests
+for missed mutants, re-check with `--iterate`, which skips the mutants an
+earlier run already caught. Each run rewrites functions (return defaults,
+flip operators) and re-runs the suite.
 A *missed* mutant is a test gap: add an assertion that kills it, or justify
 the survivor (`#[mutants::skip]` with a reason; needs the `mutants` crate as a
 dependency). Only a clean run supports
