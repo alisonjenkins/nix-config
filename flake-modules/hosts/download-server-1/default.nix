@@ -3,6 +3,10 @@ let
   system = "x86_64-linux";
   lib = inputs.nixpkgs.lib;
 
+  # ali-desktop's LAN addresses, both ip and plannedIp while it moves.
+  aliDesktopIPs = lib.unique (lib.filter (ip: ip != null)
+    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]));
+
   # IPs allowed to access the qBittorrent WebUI (used in both firewall
   # allowedServices and qBittorrent's AuthSubnetWhitelist)
   qbittorrentAllowedIPs = [
@@ -11,9 +15,7 @@ let
   # ali-framework-laptop, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.ali-framework-laptop-wifi; [ ip plannedIp ]))
-  # ali-desktop, at both addresses while it moves.
-  ++ lib.unique (lib.filter (ip: ip != null)
-    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]))
+  ++ aliDesktopIPs
   # home-kvm-hypervisor-1, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.home-kvm-hypervisor-1; [ ip plannedIp ]));
@@ -1987,7 +1989,6 @@ EOF
             enable = true;
             publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
             privateKey = config.sops.secrets."radicle/private_key".path;
-            node.openFirewall = true;
             # rad rejects an empty config.json: `node` is required.
             settings.node = {
               alias = "download-server-1";
@@ -2256,6 +2257,9 @@ EOF
                 port = 9696;
                 sources = qbittorrentAllowedIPs;
               }
+              # Radicle node, from ali-desktop only. proxyVpnGateway's own input
+              # chain drops everything else, so node.openFirewall would not open it.
+              { port = 8776; sources = aliDesktopIPs; interfaces = [ "lan0" ]; }
               # Prometheus exporters (scraped by the k8s cluster + LAN admins)
               { port = 9100; sources = monitoringSources; }  # node exporter
               { port = 9558; sources = monitoringSources; }  # systemd exporter
