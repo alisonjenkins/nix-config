@@ -226,12 +226,12 @@
         "file": "flake.nix",
         "match": "neovim-nightly-overlay.inputs.neovim-src.url"
       },
-      "pinned": "neovim d7178fb4 (2026-12-11)",
+      "pinned": "neovim d7178fb4 (2026-12-11) with neovim-nightly-overlay 684bbb62 (2026-12-13)",
       "since": "2026-12-14",
       "reviewed": "2026-12-14",
       "review_by": "2027-01-28",
-      "reason": "neovim c6486be (2026-12-12) and master (37e2ee4) build against libghostty-vt 1.1.0 (cmake.deps/deps.txt), but nixpkgs-unstable, nixos-unstable and master all package 1.0.2, so neovim-unwrapped fails to compile (GhosttyTerminalWriteStop, GhosttyCursorStyle and GHOSTTY_TERMINAL_BOUNDARY_OSC_END undeclared) and ali-desktop does not build. neovim d7178fb, the rev locked before the 2026-12-14 nightly update, does not use libghostty and builds. Following nixpkgs_unstable instead of the overlay's own nixpkgs was tried and fails the same way.",
-      "removal": "Delete the neovim-nightly-overlay.inputs.neovim-src.url line from ali-neovim's inputs in flake.nix, run nix flake lock, and build ali-desktop.",
+      "reason": "neovim c6486be (2026-12-12) and master (37e2ee4) build against libghostty-vt 1.1.0 (cmake.deps/deps.txt), but nixpkgs-unstable, nixos-unstable and master all package 1.0.2, so neovim-unwrapped fails to compile (GhosttyTerminalWriteStop, GhosttyCursorStyle and GHOSTTY_TERMINAL_BOUNDARY_OSC_END undeclared) and ali-desktop does not build. neovim d7178fb, the rev locked before the 2026-12-14 nightly update, does not use libghostty and builds. Following nixpkgs_unstable instead of the overlay's own nixpkgs was tried and fails the same way. The overlay is held at 684bbb62 as well: from 5d889dc (2026-12-15) its tree-sitter.nix carries the cargoHash for neovim master's tree-sitter (4f55ce6), so with neovim d7178fb, which bundles tree-sitter v0.27.2, tree-sitter-bundled fails with 'cargoHash or cargoSha256 is out of date'. 684bbb62 carries the matching hash.",
+      "removal": "Delete the neovim-nightly-overlay.url and neovim-nightly-overlay.inputs.neovim-src.url lines from ali-neovim's inputs in flake.nix, run nix flake lock, and build ali-desktop.",
       "upstream": "https://github.com/nix-community/neovim-nightly-overlay",
       "probe": {
         "type": "command",
