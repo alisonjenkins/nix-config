@@ -152,11 +152,11 @@
       "since": "2026-12-18",
       "reviewed": "2026-12-18",
       "review_by": "2027-03-18",
-      "reason": "nixpkgs marks radicle-node-1.10.3 insecure (knownVulnerabilities: \"Private repositories are insecure: traffic between nodes is not encrypted and not authenticated.\"), so download-server-1 failed to evaluate once services.radicle was enabled. Accepted risk: the host seeds public repositories only, so the missing private-repo encryption does not apply. Upstream releases/1.10.3 is the newest tag as of 2026-12-18.",
+      "reason": "nixpkgs marks radicle-node-1.10.3 insecure (knownVulnerabilities: \"Private repositories are insecure: traffic between nodes is not encrypted and not authenticated.\"), so download-server-1 failed to evaluate once services.radicle was enabled. Accepted risk: the host seeds public repositories only, so the missing private-repo encryption does not apply. Advisory: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol. Upstream releases/1.10.3 is the newest tag as of 2026-12-18.",
       "removal": "Delete the radicle-node permittedInsecurePackages line in flake-modules/hosts/download-server-1/default.nix, delete this entry, then build download-server-1.",
       "probe": {
         "type": "command",
-        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta.knownVulnerabilities)\" = '[]'"],
+        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta --apply 'm: m.knownVulnerabilities or []')\" = '[]'"],
         "timeout": 600
       }
     },
