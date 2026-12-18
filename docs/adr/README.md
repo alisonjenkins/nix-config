@@ -179,6 +179,7 @@ Design: [`specs/007-local-observability-stack/`](../../specs/007-local-observabi
 | [0048](0048-route-agy-work-to-flash-through-a-pinned-subagent.md) | Route agy's work to Flash through a pinned subagent, and enforce it with an orchestrator | Accepted |
 | [0052](0052-readiness-counts-from-the-first-probe.md) | Treat a store's first readiness answer as a probe artefact, not an outage | Accepted |
 | [0075](0075-nudge-towards-faster-routes-with-silent-bash-hooks.md) | Nudge towards faster routes with silent Bash hooks | Accepted |
+| [0076](0076-keep-working-after-a-question-and-read-offline-notices-as-reconnects.md) | Keep working after a question, and read "went offline" notices as reconnects | Accepted |
 
 ## AI control centre
 
