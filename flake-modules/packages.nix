@@ -22,6 +22,8 @@ in
       home-lan-json = inputs.nixpkgs.legacyPackages.${system}.writeText "home-lan.json"
         (builtins.toJSON self.lib.homeLan);
       positional-audio-bench = (pkgsFor system).positional-audio-bench;
+      # Builds with doCheck, so the PR check runs its bats suite.
+      claude-time-hooks = (pkgsFor system).claude-time-hooks;
       # Renovate bumps these packages' lockfiles, but cannot update the Nix
       # hash of their dependencies, so a bump can break the build while still
       # evaluating. Exposed here so the PR check builds them when they change.

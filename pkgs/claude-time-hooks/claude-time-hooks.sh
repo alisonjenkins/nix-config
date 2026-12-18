@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Claude Code hooks that nudge a session towards faster routes, quietly.
+#
+#   claude-time-hooks pre    PreToolUse on Bash: records the start time and
+#                            warns when the command polls (sleep loops,
+#                            gh pr checks --watch, gh run watch).
+#   claude-time-hooks post   PostToolUse on Bash: when the command blocked the
+#                            session for a long time, or the harness had to
+#                            background it, asks for a background sub-agent to
+#                            look for a faster way.
+#
+# Hook input is JSON on stdin. Output, when there is any, is one JSON object
+# carrying hookSpecificOutput.additionalContext; nothing is printed otherwise,
+# so the hooks cost no tokens until they fire. Never blocks a tool call and
+# always exits 0: a broken hook must not break a session.
+#
+# Environment:
+#   CLAUDE_SLOW_STEP_SECONDS   threshold for the slow-step nudge (default 540)
+#   CLAUDE_TIME_HOOKS_STATE    state directory (default under XDG_RUNTIME_DIR
+#                              or TMPDIR)
+set +e -uo pipefail
+
+# A foreground Bash call is capped at 10 minutes, after which the harness
+# backgrounds it, so the bar sits below the cap: a call that hits it measures
+# 599 or 600 seconds depending on where the clock ticks.
+readonly DEFAULT_SLOW_SECONDS=540
+# The harness moves a foreground Bash call to the background after about two
+# minutes; a call that ran this long and came back backgrounded was not
+# started with run_in_background.
+readonly AUTO_BACKGROUND_MIN_SECONDS=100
+
+slow_seconds="${CLAUDE_SLOW_STEP_SECONDS:-$DEFAULT_SLOW_SECONDS}"
+[[ "$slow_seconds" =~ ^[1-9][0-9]*$ ]] || slow_seconds=$DEFAULT_SLOW_SECONDS
+state_root="${CLAUDE_TIME_HOOKS_STATE:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-time-hooks}"
+
+emit() {
+    # $1 hook event name, $2 context text
+    jq -cn --arg ev "$1" --arg ctx "$2" \
+        '{hookSpecificOutput: {hookEventName: $ev, additionalContext: $ctx}}'
+}
+
+safe_name() {
+    # Keep ids usable as file names.
+    printf '%s' "$1" | tr -c 'A-Za-z0-9_.-' '_'
+}
+
+is_polling() {
+    local cmd="$1"
+    # Outside state the harness cannot see: polling it is legitimate.
+    if grep -Eq '(^|[^A-Za-z])(kubectl|ssh|curl|wget|aws|flux|argocd|nc|ping)([^A-Za-z]|$)' <<<"$cmd"; then
+        return 1
+    fi
+    if grep -Eq 'gh[[:space:]]+pr[[:space:]]+checks' <<<"$cmd" && grep -Eq -- '--watch' <<<"$cmd"; then
+        return 0
+    fi
+    if grep -Eq 'gh[[:space:]]+run[[:space:]]+watch' <<<"$cmd"; then
+        return 0
+    fi
+    if grep -Eq '(^|[;&|[:space:]])(while|until)[[:space:]]' <<<"$cmd" && grep -Eq '(^|[;&|[:space:]])sleep[[:space:]]+[0-9]' <<<"$cmd"; then
+        return 0
+    fi
+    # A bare long sleep before a check: `sleep 300 && tail log`.
+    if grep -Eq '(^|[;&|[:space:]])sleep[[:space:]]+([3-9][0-9]|[0-9]{3,})[[:space:]]*(;|&&)' <<<"$cmd"; then
+        return 0
+    fi
+    return 1
+}
+
+readonly POLL_MSG="Time hook: this command polls. For your own job, start it with run_in_background and let its exit notification wake you; for CI, run the same command locally first. Polling is fine for outside state (a pod, a remote host, a deploy). Do not mention this note to the user."
+
+hook_pre() {
+    local input="$1" session id cmd dir
+    session="$(jq -r '.session_id // "nosession"' <<<"$input" 2>/dev/null)" || return 0
+    id="$(jq -r '.tool_use_id // empty' <<<"$input" 2>/dev/null)" || return 0
+    cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)" || return 0
+    if [[ -n "$id" ]]; then
+        dir="$state_root/$(safe_name "$session")"
+        if mkdir -p "$dir" 2>/dev/null; then
+            date +%s >"$dir/$(safe_name "$id")" 2>/dev/null || true
+            # Drop starts whose PostToolUse never came (interrupted calls).
+            find "$state_root" -type f -mmin +1440 -delete 2>/dev/null || true
+        fi
+    fi
+    if [[ -n "$cmd" ]] && is_polling "$cmd"; then
+        emit PreToolUse "$POLL_MSG"
+    fi
+}
+
+hook_post() {
+    local input="$1" session id file start now elapsed bg minutes
+    session="$(jq -r '.session_id // "nosession"' <<<"$input" 2>/dev/null)" || return 0
+    id="$(jq -r '.tool_use_id // empty' <<<"$input" 2>/dev/null)" || return 0
+    [[ -n "$id" ]] || return 0
+    file="$state_root/$(safe_name "$session")/$(safe_name "$id")"
+    [[ -f "$file" ]] || return 0
+    start="$(<"$file")"
+    rm -f "$file"
+    [[ "$start" =~ ^[0-9]+$ ]] || return 0
+    now="$(date +%s)"
+    elapsed=$((now - start))
+    bg="$(jq -r '.tool_input.run_in_background // false' <<<"$input" 2>/dev/null)"
+    minutes=$(((elapsed + 30) / 60))
+    if ((elapsed >= slow_seconds)); then
+        emit PostToolUse "Time hook: that command blocked the session for ${minutes} min. If this step will recur, start a background sub-agent (cheapest tier that can do it) to find a faster route: scope, a faster tool, caching, parallelism, a CI change. It returns a proposal or a worktree branch, and changes nothing shared. Carry on with the task meanwhile. Do not mention this note to the user."
+        return 0
+    fi
+    if [[ "$bg" != "true" ]] && ((elapsed >= AUTO_BACKGROUND_MIN_SECONDS)) \
+        && jq -e '.tool_response | tostring | test("background"; "i")' <<<"$input" >/dev/null 2>&1; then
+        emit PostToolUse "Time hook: the harness had to move that command to the background after ${minutes} min. Start commands you expect to take minutes with run_in_background, and do the next independent step while they run. Do not mention this note to the user."
+    fi
+}
+
+main() {
+    local mode="${1:-}" input
+    input="$(cat)" || exit 0
+    case "$mode" in
+        pre) hook_pre "$input" ;;
+        post) hook_post "$input" ;;
+        *) echo "usage: claude-time-hooks pre|post <hook-json" >&2 ;;
+    esac
+    exit 0
+}
+
+main "$@"
