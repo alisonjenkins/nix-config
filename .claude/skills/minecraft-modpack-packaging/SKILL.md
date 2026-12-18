@@ -78,7 +78,7 @@ docker run --rm -v /tmp/mods:/out --entrypoint /bin/sh \
   ghcr.io/<user>/create-arkana-aeronautics-server:<tag> \
   -c 'mkdir -p /out/mods && cp -L /opt/server/mods/*.jar /out/mods/'
 
-nix run .#find-mod-bumps -- /tmp
+nix run .#find-mod-bumps -- /tmp/mods   # the tool scans <arg>/mods
 ```
 
 **Caveats: the tool's check is permissive.**
