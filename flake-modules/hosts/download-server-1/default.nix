@@ -251,6 +251,12 @@ in {
                   mode = "0755";
                 }
                 {
+                  directory = "/var/lib/radicle";
+                  user = "root";
+                  group = "root";
+                  mode = "0755";
+                }
+                {
                   directory = "/var/lib/radarr";
                   user = "root";
                   group = "root";
@@ -1972,6 +1978,15 @@ EOF
             openFirewall = true;
           };
 
+          # Radicle seed node (https://radicle.dev). Identity key lives in sops;
+          # profile state under /var/lib/radicle is persisted (impermanence).
+          radicle = {
+            enable = true;
+            publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
+            privateKey = config.sops.secrets."radicle/private_key".path;
+            node.openFirewall = true;
+          };
+
           flaresolverr = {
             enable = true;
             package = pkgs.unstable.flaresolverr;
@@ -2292,6 +2307,10 @@ EOF
           };
         };
 
+        # radicle-node is flagged insecure only for *private* repos (traffic
+        # unencrypted/unauthenticated). This host seeds public repos only.
+        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" ];
+
         sops = {
           defaultSopsFile = self + "/secrets/main.enc.yaml";
           defaultSopsFormat = "yaml";
@@ -2323,6 +2342,15 @@ EOF
               owner = config.users.users.root.name;
               restartUnits = ["microsocks-proxy.service"];
               sopsFile = ./secrets/microsocks.yaml;
+            };
+
+            "radicle/private_key" = {
+              format = "yaml";
+              group = config.users.users.root.group;
+              mode = "0400";
+              owner = config.users.users.root.name;
+              restartUnits = ["radicle-node.service"];
+              sopsFile = ./secrets/radicle.yaml;
             };
 
             "qbittorrent/webui/password" = {
