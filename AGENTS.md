@@ -123,18 +123,19 @@ Custom modules via `self.nixosModules.*` (exported in `nixos-modules.nix`), enab
 
 ### Key Systems
 
-- **Overlays** (system-independent, channel access): `pkgs.stable` (nixpkgs 26.05), `pkgs.unstable` (nixos-unstable), `pkgs.master` (master). In `overlays/default.nix`, exported `flake-modules/overlays.nix`, applied per-host.
+- **Overlays** (system-independent, channel access): `pkgs.stable` (nixpkgs 26.11), `pkgs.unstable` (nixos-unstable), `pkgs.master` (master). In `overlays/default.nix`, exported `flake-modules/overlays.nix`, applied per-host.
 - **Impermanence**: some hosts tmpfs root + selective persistence; per-host paths.
 - **Secrets Management**: sops-nix with age encryption. Keys + path rules in `.sops.yaml`.
 - **Remote Deployment**: `deploy` attr via deploy-rs, in `flake-modules/deploy.nix`.
 
 ### Active Hosts
 
-- **Desktop/Laptop**: `ali-desktop`, `ali-framework-laptop`, `ali-work-laptop`, `ali-mba-linux` (M1 MacBook Air, NixOS-on-Asahi, aarch64-linux)
-- **macOS**: `Alisons-MacBook-Pro` (Darwin, work)
+- **Desktop/Laptop**: `ali-desktop`, `ali-framework-laptop`, `ali-work-laptop`, `ali-mba-linux` (M1 MacBook Air, NixOS-on-Asahi, aarch64-linux), `ali-steam-deck` (NixOS on the Steam Deck)
+- **macOS**: `Alisons-MacBook-Pro` (Darwin, work), `ali-mba` (Darwin, M1 MacBook Air)
 - **Servers**: `home-storage-server-1`, `home-kvm-hypervisor-1`, `home-k8s-master-1`, `home-k8s-server-1`, `home-vpn-gateway-1`, `download-server-1`
 - **Netboot (RAM-only, no disk)**: `garage-node-x86_64`, served by `modules.netbootServer` on `home-k8s-master-1` (`docs/garage-netboot.md`)
-- **Dev/Test**: `dev-vm` (aarch64-linux VM)
+- **Dev/Test**: `dev-vm` (aarch64-linux VM), `home-vpn-gateway-1-vm` (VM of the VPN gateway)
+- **Installer**: `installer-iso`
 - **Home-Manager Only**: `ali` (Arch Linux), `deck` (Steam Deck)
 
 ### Notable Flake Inputs
