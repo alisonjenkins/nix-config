@@ -60,6 +60,29 @@ work to hand off, like a sub-agent:
 - **Before starting it, pick the smallest run** that answers the question
   (`testing`'s "Pick the fastest run").
 
+## Look for a faster way while working
+
+Ask "is there a faster way to reach the goal?" at four points, not only at
+the start:
+
+1. **Planning:** the quickest route to the goal, not the first one.
+2. **Before a step over ~5 minutes:** skip it (is the answer known?), narrow
+   it, use a faster tool, fan it out, or run it in the background.
+3. **The second or third time you do the same thing:** script it, or fan
+   the rest out in parallel.
+4. **While waiting:** do the next step that does not depend on the wait.
+
+Act on the answer quietly. Do not narrate the choice to the user.
+
+When the slow thing is the tooling itself (a CI job, a build, a script) and
+it will recur, start a background sub-agent on the cheapest tier that can do
+it to find the fix, and carry on with the task. It returns the cause, the
+fix and the time saved, as a proposal or a branch in its own worktree. It
+changes nothing shared (CI config, flake inputs) without the user's OK.
+
+The `claude-time-hooks` package backs this up: it warns before a polling
+command and nudges after a Bash call that blocked for 10 minutes or more.
+
 ## Cost and speed by tier
 
 Haiku costs a tenth of Haiku 4.5, and "haiku" in this skill means Haiku 5.5
