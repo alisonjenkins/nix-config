@@ -7,6 +7,12 @@ setup() {
     export CLAUDE_TIME_HOOKS_STATE="$BATS_TEST_TMPDIR/state"
 }
 
+post_raw() {
+    # $1 tool_response JSON
+    jq -cn --argjson r "$1" \
+        '{session_id: "s1", tool_use_id: "t1", tool_name: "Bash", tool_input: {command: "x", run_in_background: false}, tool_response: $r}'
+}
+
 pre_input() {
     # $1 command, $2 run_in_background (true|false)
     jq -cn --arg c "$1" --argjson bg "${2:-false}" \
@@ -21,6 +27,7 @@ post_input() {
 
 fake_start() {
     # $1 seconds ago
+    mkdir -m 700 -p "$CLAUDE_TIME_HOOKS_STATE"
     mkdir -p "$CLAUDE_TIME_HOOKS_STATE/s1"
     echo $(($(date +%s) - $1)) >"$CLAUDE_TIME_HOOKS_STATE/s1/t1"
 }
@@ -93,7 +100,7 @@ context_of() {
 
 @test "post: a call that hit the 10-minute cap gets the sub-agent nudge" {
     fake_start 599
-    run bash "$SCRIPT" post <<<"$(post_input false 'command moved to the background')"
+    run bash "$SCRIPT" post <<<"$(post_input false 'Command was moved to the background with ID: abc')"
     [[ "$(context_of "$output")" == *"sub-agent"* ]]
 }
 
@@ -119,7 +126,7 @@ context_of() {
 
 @test "post: auto-backgrounded foreground command gets the background hint" {
     fake_start 125
-    run bash "$SCRIPT" post <<<"$(post_input false 'Command running in background with ID: abc')"
+    run bash "$SCRIPT" post <<<"$(post_input false 'Command was moved to the background with ID: abc')"
     [[ "$(context_of "$output")" == *"move that command to the background after 2 min"* ]]
 }
 
@@ -146,4 +153,68 @@ context_of() {
     [ "$status" -eq 0 ]
     run bash "$SCRIPT" post <<<"not json"
     [ "$status" -eq 0 ]
+}
+
+@test "pre: zero-padded short sleep is quiet" {
+    run bash "$SCRIPT" pre <<<"$(pre_input 'sleep 010 && ls')"
+    [ -z "$output" ]
+}
+
+@test "pre: sleep with a unit over 30 s warns" {
+    run bash "$SCRIPT" pre <<<"$(pre_input 'sleep 10m; tail log')"
+    [[ "$(context_of "$output")" == *"polls"* ]]
+}
+
+@test "pre: fractional short sleep is quiet" {
+    run bash "$SCRIPT" pre <<<"$(pre_input 'sleep 2.5 && ls')"
+    [ -z "$output" ]
+}
+
+@test "post: slow command whose output says background is not called backgrounded" {
+    fake_start 105
+    run bash "$SCRIPT" post <<<"$(post_input false 'background tests passed')"
+    [ -z "$output" ]
+}
+
+@test "post: a backgroundTaskId field marks a harness move" {
+    fake_start 125
+    run bash "$SCRIPT" post <<<"$(post_raw '{"stdout": "", "backgroundTaskId": "b1"}')"
+    [[ "$(context_of "$output")" == *"move that command to the background"* ]]
+}
+
+@test "pre: state root is created private" {
+    run bash "$SCRIPT" pre <<<"$(pre_input 'ls')"
+    [ "$(stat -c '%a' "$CLAUDE_TIME_HOOKS_STATE")" = "700" ]
+    [ -f "$CLAUDE_TIME_HOOKS_STATE/s1/t1" ]
+}
+
+@test "pre: a state root open to others is not used" {
+    mkdir -m 777 -p "$CLAUDE_TIME_HOOKS_STATE"
+    chmod 777 "$CLAUDE_TIME_HOOKS_STATE"
+    run bash "$SCRIPT" pre <<<"$(pre_input 'ls')"
+    [ "$status" -eq 0 ]
+    [ ! -e "$CLAUDE_TIME_HOOKS_STATE/s1" ]
+}
+
+@test "pre: a symlinked state root is not used" {
+    mkdir -m 700 "$BATS_TEST_TMPDIR/elsewhere"
+    ln -s "$BATS_TEST_TMPDIR/elsewhere" "$CLAUDE_TIME_HOOKS_STATE"
+    run bash "$SCRIPT" pre <<<"$(pre_input 'ls')"
+    [ "$status" -eq 0 ]
+    [ ! -e "$BATS_TEST_TMPDIR/elsewhere/s1" ]
+}
+
+@test "pre: an existing name is never written through" {
+    mkdir -m 700 -p "$CLAUDE_TIME_HOOKS_STATE/s1"
+    echo keep >"$BATS_TEST_TMPDIR/target"
+    ln -s "$BATS_TEST_TMPDIR/target" "$CLAUDE_TIME_HOOKS_STATE/s1/t1"
+    run bash "$SCRIPT" pre <<<"$(pre_input 'ls')"
+    [ "$(cat "$BATS_TEST_TMPDIR/target")" = "keep" ]
+}
+
+@test "post: a state root open to others is not read" {
+    fake_start 900
+    chmod 777 "$CLAUDE_TIME_HOOKS_STATE"
+    run bash "$SCRIPT" post <<<"$(post_input false ok)"
+    [ -z "$output" ]
 }

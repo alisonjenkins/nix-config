@@ -21,7 +21,11 @@ the slow thing is the tooling, Claude should look into a fix in parallel.
 `home/programs/claude-code/default.nix`:
 
 - `pre` (PreToolUse) records the call's start time under
-  `$XDG_RUNTIME_DIR/claude-time-hooks/<session>/<tool_use_id>`. If the
+  `$XDG_RUNTIME_DIR/claude-time-hooks-<uid>/<session>/<tool_use_id>`
+  (`TMPDIR` when there is no runtime directory). The root is used only when
+  it is a real directory owned by the user with mode `0700`, and the write
+  never follows an existing name, so another local account cannot read the
+  timings or redirect the write. If the
   command polls, it adds one line of context saying to use
   `run_in_background` and the exit notification instead.
 - `post` (PostToolUse) reads that start time. A call that blocked for 9
@@ -56,7 +60,7 @@ Both hooks print nothing otherwise, never block a call, and always exit 0.
   permission prompt. A long wait for approval can draw a false nudge.
 
 ## Evidence
-- `pkgs/claude-time-hooks/tests/claude-time-hooks.bats`: 20 cases, run by
+- `pkgs/claude-time-hooks/tests/claude-time-hooks.bats`: 30 cases, run by
   the package build (`doCheck`), plus `shellcheck`.
 - The audit figures are in the project's 2026-12-18 audit and PR 1374.
 

@@ -16,8 +16,10 @@
 #
 # Environment:
 #   CLAUDE_SLOW_STEP_SECONDS   threshold for the slow-step nudge (default 540)
-#   CLAUDE_TIME_HOOKS_STATE    state directory (default under XDG_RUNTIME_DIR
-#                              or TMPDIR)
+#   CLAUDE_TIME_HOOKS_STATE    state directory (default claude-time-hooks-<uid>
+#                              under XDG_RUNTIME_DIR or TMPDIR). Used only when
+#                              it is a real directory owned by this user and
+#                              closed to others; otherwise the hooks skip timing.
 set +e -uo pipefail
 
 # A foreground Bash call is capped at 10 minutes, after which the harness
@@ -31,12 +33,39 @@ readonly AUTO_BACKGROUND_MIN_SECONDS=100
 
 slow_seconds="${CLAUDE_SLOW_STEP_SECONDS:-$DEFAULT_SLOW_SECONDS}"
 [[ "$slow_seconds" =~ ^[1-9][0-9]*$ ]] || slow_seconds=$DEFAULT_SLOW_SECONDS
-state_root="${CLAUDE_TIME_HOOKS_STATE:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-time-hooks}"
+state_root="${CLAUDE_TIME_HOOKS_STATE:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/claude-time-hooks-$(id -u)}"
 
 emit() {
     # $1 hook event name, $2 context text
     jq -cn --arg ev "$1" --arg ctx "$2" \
         '{hookSpecificOutput: {hookEventName: $ev, additionalContext: $ctx}}'
+}
+
+# Succeeds when the state root is safe to use: create it private if missing,
+# then require a real directory (not a symlink), owned by this user, with no
+# group or other permissions. Another account must not be able to read or
+# plant files in it.
+state_root_ok() {
+    if [[ ! -e "$state_root" && ! -L "$state_root" ]]; then
+        mkdir -p "$(dirname "$state_root")" 2>/dev/null || return 1
+        mkdir -m 700 "$state_root" 2>/dev/null || return 1
+    fi
+    [[ -d "$state_root" && ! -L "$state_root" && -O "$state_root" ]] || return 1
+    local mode
+    mode="$(stat -c '%a' "$state_root" 2>/dev/null || stat -f '%Lp' "$state_root" 2>/dev/null)" || return 1
+    [[ "$mode" =~ ^[0-7]*00$ ]]
+}
+
+# Seconds in a sleep argument (300, 2.5, 10m, 1h, 1d), or nothing when it is
+# not a plain duration.
+sleep_seconds() {
+    awk -v a="$1" 'BEGIN {
+        if (a !~ /^[0-9]*\.?[0-9]+[smhd]?$/) exit 1
+        m = 1; u = substr(a, length(a), 1)
+        if (u == "m") m = 60; else if (u == "h") m = 3600; else if (u == "d") m = 86400
+        if (u ~ /[smhd]/) a = substr(a, 1, length(a) - 1)
+        printf "%d\n", a * m
+    }'
 }
 
 safe_name() {
@@ -59,10 +88,15 @@ is_polling() {
     if grep -Eq '(^|[;&|[:space:]])(while|until)[[:space:]]' <<<"$cmd" && grep -Eq '(^|[;&|[:space:]])sleep[[:space:]]+[0-9]' <<<"$cmd"; then
         return 0
     fi
-    # A bare long sleep before a check: `sleep 300 && tail log`.
-    if grep -Eq '(^|[;&|[:space:]])sleep[[:space:]]+([3-9][0-9]|[0-9]{3,})[[:space:]]*(;|&&)' <<<"$cmd"; then
-        return 0
-    fi
+    # A bare sleep of 30 s or more before a check: `sleep 300 && tail log`.
+    local arg secs
+    while read -r arg; do
+        secs="$(sleep_seconds "$arg")" || continue
+        if ((secs >= 30)); then
+            return 0
+        fi
+    done < <(grep -Eo '(^|[;&|[:space:]])sleep[[:space:]]+[0-9.]+[smhd]?[[:space:]]*(;|&&)' <<<"$cmd" \
+        | sed -E 's/^.*sleep[[:space:]]+([0-9.]+[smhd]?).*$/\1/')
     return 1
 }
 
@@ -73,10 +107,11 @@ hook_pre() {
     session="$(jq -r '.session_id // "nosession"' <<<"$input" 2>/dev/null)" || return 0
     id="$(jq -r '.tool_use_id // empty' <<<"$input" 2>/dev/null)" || return 0
     cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)" || return 0
-    if [[ -n "$id" ]]; then
+    if [[ -n "$id" ]] && state_root_ok; then
         dir="$state_root/$(safe_name "$session")"
         if mkdir -p "$dir" 2>/dev/null; then
-            date +%s >"$dir/$(safe_name "$id")" 2>/dev/null || true
+            # noclobber: never write through a name that already exists.
+            (set -C; date +%s >"$dir/$(safe_name "$id")") 2>/dev/null || true
             # Drop starts whose PostToolUse never came (interrupted calls).
             find "$state_root" -type f -mmin +1440 -delete 2>/dev/null || true
         fi
@@ -91,8 +126,9 @@ hook_post() {
     session="$(jq -r '.session_id // "nosession"' <<<"$input" 2>/dev/null)" || return 0
     id="$(jq -r '.tool_use_id // empty' <<<"$input" 2>/dev/null)" || return 0
     [[ -n "$id" ]] || return 0
+    state_root_ok || return 0
     file="$state_root/$(safe_name "$session")/$(safe_name "$id")"
-    [[ -f "$file" ]] || return 0
+    [[ -f "$file" && ! -L "$file" ]] || return 0
     start="$(<"$file")"
     rm -f "$file"
     [[ "$start" =~ ^[0-9]+$ ]] || return 0
@@ -105,7 +141,8 @@ hook_post() {
         return 0
     fi
     if [[ "$bg" != "true" ]] && ((elapsed >= AUTO_BACKGROUND_MIN_SECONDS)) \
-        && jq -e '.tool_response | tostring | test("background"; "i")' <<<"$input" >/dev/null 2>&1; then
+        && jq -e '([.tool_response | objects | .backgroundTaskId?, .background_task_id? | select(. != null)] | length > 0)
+            or (.tool_response | tostring | test("moved to the background"; "i"))' <<<"$input" >/dev/null 2>&1; then
         emit PostToolUse "Time hook: the harness had to move that command to the background after ${minutes} min. Start commands you expect to take minutes with run_in_background, and do the next independent step while they run. Do not mention this note to the user."
     fi
 }
