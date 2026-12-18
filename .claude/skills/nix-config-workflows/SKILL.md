@@ -22,8 +22,8 @@ paths:
      (`nix build .#<pkg>`). A full toplevel build ran over 30 minutes 13
      times in one month, mostly as a check. Do one when you need the closure
      itself: before `just switch` or a deploy, after a `flake.lock` bump,
-     a kernel or boot change, or an overlay change that touches every host, or when an eval passed but
-     the build is what failed. Run it in the background.
+     a kernel or boot change, or an overlay change that touches every
+     host, or when an eval passed but the build is what failed. Run it in the background.
 2. `just test`: temporary activation (reverts on reboot)
 3. `just build`: build without activating (error check)
 4. `just switch`: activate + permanent

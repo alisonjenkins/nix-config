@@ -48,8 +48,8 @@ work to hand off, like a sub-agent:
 
 - **Start it with `run_in_background: true`**, not in the foreground until
   the harness backgrounds it for you. A command under ~2 minutes whose
-  output you need right away can stay in the foreground. Do the next step that does not depend
-  on it while it runs.
+  output you need right away can stay in the foreground. Do the next step
+  that does not depend on it while it runs.
 - **Let the exit notification wake you.** Never poll your own job with
   `until grep ...; do sleep N; done`, `while kill -0 <pid>` or repeated
   `tail` calls. In one month those loops held sessions for about 14 hours.

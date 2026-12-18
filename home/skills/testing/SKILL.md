@@ -74,13 +74,13 @@ Before any run you expect to take more than ~5 minutes:
 1. **Estimate it.** Use the last run's time, or count the work (mutants ×
    suite time, hosts × build time). Say the estimate before you start.
 2. **Scope it to the change.** One test, one file, one package, the diff
-   (`cargo test -p <crate> --test <file> <name>`, `nix build
+   (`cargo test -p <crate> --test <target> <name>`, `nix build
    .#checks.<system>.<check>` rather than `nix flake check`). Run the whole
    workspace once, as the last gate before you report.
 3. **Use the incremental mode** when the tool has one (table below).
 4. **Run it in the background** when it will take minutes. Keep working on
-   what does not depend on it, and check back when it ends. Do not end a
-   turn on "waiting for the run".
+   what does not depend on it, and let its exit wake you; never poll it
+   (`delegation`'s "Long-running commands").
 
 Mutation runners and their incremental modes:
 
@@ -98,12 +98,14 @@ full run, without apology, when a scoped run cannot answer the question:
 
 - The user asked for it.
 - It is the final gate: before you report the work done, open a PR, merge,
-  release or deploy, run the full suite once.
+  release or deploy, run the full test suite once. This is not a full
+  mutation pass: per PR, mutation stays scoped to the change, and the full
+  pass runs on a schedule (`ci`'s `scoping.md`).
 - There is no baseline yet, or the tool, its config, the toolchain or the
   test runner changed, so old results no longer hold.
 - The change is cross-cutting: a shared library, a cross-crate API, a
-  lockfile or flake input bump, an overlay every host uses. "The changed code" is then most of
-  the code.
+  lockfile or flake input bump, an overlay every host uses. "The changed
+  code" is then most of the code.
 - The scoped run passed but the bug persists, or its result looks wrong.
   Widen it rather than trust it.
 
