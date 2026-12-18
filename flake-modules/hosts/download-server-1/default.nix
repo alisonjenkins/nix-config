@@ -1988,6 +1988,11 @@ EOF
             publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
             privateKey = config.sops.secrets."radicle/private_key".path;
             node.openFirewall = true;
+            # rad rejects an empty config.json: `node` is required.
+            settings.node = {
+              alias = "download-server-1";
+              seedingPolicy.default = "block";
+            };
           };
 
           flaresolverr = {
