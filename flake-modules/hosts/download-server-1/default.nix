@@ -1980,6 +1980,9 @@ EOF
 
           # Radicle seed node (https://radicle.dev). Identity key lives in sops;
           # profile state under /var/lib/radicle is persisted (impermanence).
+          # Seeding is manual: the default policy is block, so after deploy run
+          # `rad seed <rid>` for each public repo. An allow-all policy would also
+          # seed private repos, which is what the insecure-package permit warns about.
           radicle = {
             enable = true;
             publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
