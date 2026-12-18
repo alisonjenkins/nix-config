@@ -234,10 +234,11 @@
       "removal": "Delete the neovim-nightly-overlay.inputs.neovim-src.url line from ali-neovim's inputs in flake.nix, run nix flake lock, and build ali-desktop.",
       "upstream": "https://github.com/nix-community/neovim-nightly-overlay",
       "probe": {
-        "type": "version-at-least",
-        "input": "nixpkgs_unstable",
-        "attr": "libghostty-vt",
-        "version": "1.1.0"
+        "type": "command",
+        "cmd": ["nix", "eval", "--impure", "--expr",
+                "let f = builtins.getFlake (toString ./.); in assert builtins.compareVersions f.inputs.ali-neovim.inputs.neovim-nightly-overlay.inputs.nixpkgs.legacyPackages.x86_64-linux.libghostty-vt.version \"1.1.0\" >= 0; true"],
+        "timeout": 600,
+        "meaning": "removable"
       }
     }
   ]
