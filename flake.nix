@@ -125,6 +125,7 @@
         nixpkgs-stable.follows = "nixpkgs_stable";
         nixvim.url = "github:nix-community/nixvim/nixos-26.11";
         nixvim.inputs.nixpkgs.follows = "nixpkgs";
+        neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay/684bbb62cafdb1262aa6a94fd0854ec03fbf946f";
         neovim-nightly-overlay.inputs.neovim-src.url = "github:neovim/neovim/d7178fb4939f128d9d62b08e347a1c290277a64f";
       };
     };
