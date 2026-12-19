@@ -7,6 +7,7 @@
   kpatch = pkgs.callPackage ./kpatch {};
   lock-session = pkgs.callPackage ./lock-session { inherit pkgs; };
   claude-time-hooks = pkgs.callPackage ./claude-time-hooks { };
+  steamvr-ipc-patch = pkgs.callPackage ./steamvr-ipc-patch { };
   steamvr-ready = pkgs.callPackage ./steamvr-ready { };
   steamvr-session-watch = pkgs.callPackage ./steamvr-session-watch { };
   nix-daemon-cap = pkgs.callPackage ./nix-daemon-cap { };

@@ -47,6 +47,10 @@ in
         # Webcam fan-out daemon for ali-desktop; Linux-only (V4L2).
         camera-fanout = (pkgsFor system).camera-fanout;
 
+        # Manual SteamVR vrclient.so patcher; builds with doCheck, so the PR
+        # check runs its unit tests and flake8.
+        steamvr-ipc-patch = (pkgsFor system).steamvr-ipc-patch;
+
         # Pinned upstream llama.cpp (compiles from source); exposed so a bump
         # that breaks the override's patch/npm-deps assumptions shows up in CI.
         llama-cpp-upstream = (pkgsFor system).llama-cpp-upstream;

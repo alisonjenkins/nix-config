@@ -1,0 +1,21 @@
+{
+  "build": "27305959",
+  "files": {
+    "vrclient.so": {
+      "edits": [
+        {
+          "new": "4889004989c4e997ffffff4c8b4af84983e1fe4c39cf751c4889c64883e6fe74134c8b064983e0fe4c39c77507488942f848890ee95f020000cccccccccccccccccc",
+          "offset": "0x425330",
+          "old": "e8bba3ffffbad900000041b801000000b9010000004c8d0dfc43dcff4889c731c0488d351809ddffe8f3a0ffff498b5424f8498b8600000000448b5dbce960ffffff"
+        },
+        {
+          "new": "498b4c2420498b442418660fefc0498d7c24204889ca4883e2fe7406e974fdffff90",
+          "offset": "0x4255a6",
+          "old": "498b542420660fefc0498b4424184883e2fe488942f8498b5424204883e0fe488910"
+        }
+      ],
+      "original_sha256": "4be67944606a24dcf15872e2b4535f0712cb228873eb86b0f0e261fbcda23213",
+      "patched_sha256": "464ad1cbcc2abc3f51d60448dd95b2a0fe70c47b3fcd49de42480b809043a49b"
+    }
+  }
+}
