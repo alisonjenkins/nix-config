@@ -118,3 +118,5 @@ repo's own skills also said "stop and ask" for cases that can be undone.
 - A thread still stops on a reversible question, or still reports the PC
   offline, after the paste text is applied: find which context it ran with.
 - Claude Projects changes the wording or meaning of its offline events.
+- Extended by 0077 (2026-12-19): start recommended reversible work
+  without asking, and give every wait a wake.

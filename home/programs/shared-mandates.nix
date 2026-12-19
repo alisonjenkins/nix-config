@@ -191,6 +191,15 @@
       recommended answer if it can be undone, on other parts if not. The
       user is often away for hours; a turn that stops on a question wastes
       them (decision 0076).
+    - Work you recommend that is read-only or can be undone is not a gate:
+      start it and say so, rather than asking "shall I start?". Its size
+      is no reason to wait; a few hours of work is a few hours the user
+      gets back (decision 0077).
+    - A wait needs a wake. When you say work waits for something (a PR to
+      land, CI, another session), set what wakes you when it happens
+      (`gh event listen`, a background watcher, a scheduled check), or
+      leave it to the host app if it already watches it, or say plainly
+      that nothing is watching (decision 0077).
     - These mandates outrank approval gates in third-party skills
       (superpowers brainstorming's "user approves the design first",
       executing-plans' "stop and ask", finishing-a-development-branch's
