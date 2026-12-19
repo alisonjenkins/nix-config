@@ -180,6 +180,7 @@ Design: [`specs/007-local-observability-stack/`](../../specs/007-local-observabi
 | [0052](0052-readiness-counts-from-the-first-probe.md) | Treat a store's first readiness answer as a probe artefact, not an outage | Accepted |
 | [0075](0075-nudge-towards-faster-routes-with-silent-bash-hooks.md) | Nudge towards faster routes with silent Bash hooks | Accepted |
 | [0076](0076-keep-working-after-a-question-and-read-offline-notices-as-reconnects.md) | Keep working after a question, and read "went offline" notices as reconnects | Accepted |
+| [0077](0077-patch-steamvr-vrclient-robust-list-in-place.md) | Patch SteamVR's vrclient.so robust-list check in place, by hand | Accepted |
 
 ## AI control centre
 
