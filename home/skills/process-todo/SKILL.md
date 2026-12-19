@@ -38,7 +38,10 @@ Then make both files invisible to git **without touching the checked-in `.gitign
 
 - Work each open item under the `# TODO` section, top to bottom.
 - If an argument filter was given, only process items matching it.
-- Ambiguous or underspecified item: ask the user, don't guess.
+- Ambiguous or underspecified item: pick the reading a careful colleague
+  would pick, note the assumption next to the item, and do it. Ask only if
+  every reading would be irreversible or outward-facing; then leave the item
+  open with the question and move on to the next one.
 - Empty `# TODO` section: report there is nothing to do and stop.
 
 **Invariant:** top-level section headers in `todo.md` stay in place even when their sections empty out. Remove completed items only, never headers.

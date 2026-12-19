@@ -27,6 +27,15 @@ is provably safe. When in doubt, run it.
   (`just check`, `make test`, a script under `.github/scripts/`) holds the
   logic. The workflow YAML only sets up the machine and calls it. Logic
   buried in YAML cannot be run, tested or bisected locally.
+- **Get the answer locally before waiting on CI.** CI runs the same
+  entrypoint, so run that entrypoint (or the one failing job's command) on
+  your machine first. Do not sit in `gh pr checks --watch` or a
+  `sleep` loop for a result you could get locally in minutes: that pattern
+  cost about 17 hours of waiting in one month. Wait on CI for the merge
+  gate, and for what this machine cannot run: another platform or host,
+  a job that needs CI's secrets, or a matrix too big for it. Let a PR
+  notification or a background watcher (`git`'s `scripts/watch-pr.sh`)
+  wake you.
 - **The gate's own logic is code, with tests.** A path filter or affected-test
   selector that skips too much fails silently. Test it like any other code
   (see `testing`).

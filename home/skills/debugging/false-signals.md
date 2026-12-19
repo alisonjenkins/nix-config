@@ -38,7 +38,15 @@ your only evidence, get better evidence.
   2 minutes, then re-check with `get_device_info` or `list_devices` and one
   cheap read such as `device_list_dir`. Only several failures spread across
   that window count. When reporting, quote the error and say "the
-  connection dropped", not "the device went offline".
+  connection dropped", not "the device went offline". Retrying a failed
+  call is not polling: it is how a dropped call is finished.
+- **A "session went offline" notice is not the PC going off.** Claude
+  Projects posts "~/git went offline" (or "A member's own session went
+  offline; messages wait for it") when the Remote Control session idles or
+  its stream drops. It reconnects by itself, often within minutes, and
+  queued messages are delivered then. Say "the session is reconnecting";
+  never tell the user their PC is off or ask them to check it unless a
+  device call has also failed for the full retry window (decision 0076).
 
 ## Storage and mounts
 

@@ -10,7 +10,7 @@
     # niri with virtual outputs and projections: upstream niri plus the
     # fork's commits, used when modules.desktop.niriVirtualOutputs is on.
     niri-virtual = {
-      url = "github:alisonjenkins/niri/sync/upstream-2026-11-28";
+      url = "github:alisonjenkins/niri/sync/upstream-2026-12-18";
       inputs.nixpkgs.follows = "nixpkgs_unstable";
     };
     # eks-creds = {
@@ -125,6 +125,7 @@
         nixpkgs-stable.follows = "nixpkgs_stable";
         nixvim.url = "github:nix-community/nixvim/nixos-26.11";
         nixvim.inputs.nixpkgs.follows = "nixpkgs";
+        neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay/684bbb62cafdb1262aa6a94fd0854ec03fbf946f";
         neovim-nightly-overlay.inputs.neovim-src.url = "github:neovim/neovim/d7178fb4939f128d9d62b08e347a1c290277a64f";
       };
     };

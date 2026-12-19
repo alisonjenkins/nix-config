@@ -1,9 +1,9 @@
 ---
 name: testing
 description: >-
-  Use when adding or changing a test, fixing a failing or flaky test, deciding whether something is testable, or verifying a change by running its tests before saying it works. Not for verifying a fix to already-running software (see debugging). Covers cargo test, pytest, vitest/jest, nix flake check, NixOS VM tests, bats, go test. Carries the TDD loop, mocking policy, property-based testing.
+  Use when adding or changing a test, fixing a failing or flaky test, deciding whether something is testable, or verifying a change by running its tests before saying it works. Not for verifying a fix to already-running software (see debugging). Also before any slow run: a mutation pass, a full suite or a long check, to pick the incremental or scoped run instead. Covers cargo test, cargo mutants, pytest, vitest/jest, nix flake check, NixOS VM tests, bats, go test. Carries the TDD loop, mocking policy, property-based testing.
 metadata:
-  summary: "Use when adding or fixing tests, verifying a change works, flaky tests, TDD, mocking, property tests, cargo test, pytest, vitest, nix flake check, bats."
+  summary: "Use when adding or fixing tests, verifying a change works, choosing a fast (incremental) test or mutation run, flaky tests, TDD, mocking, property tests, cargo test, pytest, vitest, nix flake check, bats."
 ---
 
 # Testing
@@ -62,6 +62,63 @@ Verifying a fix to *running* software is harder than running a test suite: the
 environment must match the one the user runs, and many signals report success
 while the fix never applied. The `debugging` family's `verifying-a-fix.md`
 covers that case.
+
+## Pick the fastest run that answers the question
+
+Every run answers one question, such as "does my change break this test?" or
+"do the tests catch a bug in the lines I changed?". Pick the smallest run
+that answers it. A run that blocks you for an hour gives no better answer.
+
+Before any run you expect to take more than ~5 minutes:
+
+1. **Estimate it.** Use the last run's time, or count the work (mutants ×
+   suite time, hosts × build time). Say the estimate before you start.
+2. **Scope it to the change.** One test, one file, one package, the diff
+   (`cargo test -p <crate> --test <target> <name>`, `nix build
+   .#checks.<system>.<check>` rather than `nix flake check`). Run the whole
+   workspace once, as the last gate before you report.
+3. **Use the incremental mode** when the tool has one (table below).
+4. **Run it in the background** when it will take minutes. Keep working on
+   what does not depend on it, and let its exit wake you; never poll it
+   (`delegation`'s "Long-running commands").
+
+Mutation runners and their incremental modes:
+
+| Tool | Incremental run | Full run |
+|---|---|---|
+| `mutate-scripts.sh` (skill scripts) | name the script you touched (`--changed` alone also re-runs every pair with open survivors) | `--all` |
+| `cargo mutants` | `--in-diff <patch>` (from `git diff <base>`), or `-f <file>`; after fixing misses, `--iterate` re-tests only those | no scope flags |
+| StrykerJS | `--incremental`, or `--mutate <changed files>` | `--force` |
+| `gremlins` | `unleash ./<changed pkg>` | `unleash ./...` |
+
+### When the slow run is the right one
+
+The goal is the fastest *correct* answer, not the shortest run. Pick the
+full run, without apology, when a scoped run cannot answer the question:
+
+- The user asked for it.
+- It is the final gate: before you report the work done, open a PR, merge,
+  release or deploy, run the full test suite once. This is not a full
+  mutation pass: per PR, mutation stays scoped to the change, and the full
+  pass runs on a schedule (`ci`'s `scoping.md`).
+- There is no baseline yet, or the tool, its config, the toolchain or the
+  test runner changed, so old results no longer hold.
+- The change is cross-cutting: a shared library, a cross-crate API, a
+  lockfile or flake input bump, an overlay every host uses. "The changed
+  code" is then most of the code.
+- The scoped run passed but the bug persists, or its result looks wrong.
+  Widen it rather than trust it.
+
+When one of these holds, start the full run in the background and say why
+and how long it should take. Ask first only when none holds and it will take
+more than ~30 minutes. The scheduled CI run may already cover it (the `ci`
+skill's `scoping.md`).
+
+| Excuse | Why it doesn't hold |
+|---|---|
+| "A full run is more thorough" | The full run re-checks code you did not touch, which the baseline already covers. Unless a reason under "When the slow run is the right one" holds |
+| "It is only one command" | One command that runs for four hours blocks the task for four hours |
+| "I'll re-run everything to be safe" | Re-run what failed. Run everything again only when more than a fifth failed |
 
 ## Routing
 

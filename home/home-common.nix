@@ -137,7 +137,10 @@
         pamixer
         pavucontrol
         prek
-        prismlauncher
+        # SteamVR's vrclient.so links libuuid.so.1, which the Prism wrapper's
+        # LD_LIBRARY_PATH lacks: Vivecraft fails with "vrclient Shared Lib
+        # Not Found (102)" without it.
+        (prismlauncher.override { additionalLibs = [ util-linux.lib ]; })
         qpwgraph
         screen
         slurp

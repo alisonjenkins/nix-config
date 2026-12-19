@@ -17,7 +17,10 @@ pick a side. Resolve to the intent of both.
    continuing the rebase or merge; a conflict resolution is unreviewed code
    until verified.
 5. If the two sides solve the same problem two incompatible ways, that's a
-   decision for the user, not a coin flip — stop and ask.
+   decision for the user, not a coin flip. Resolve every other hunk first,
+   then ask about that one with a recommended side. On a local branch not
+   yet pushed, take the recommended side, say so, and keep going; the user
+   can flip it later.
 
 ## In this repo's flow
 
