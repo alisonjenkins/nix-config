@@ -534,6 +534,8 @@ fn camera_failed(
 }
 
 // One wakeup: wait for the camera, then drain every buffer it has ready. Camera errors are returned to the caller.
+// A drain can run for as long as frames take as long to process as the camera takes to send them, so the
+// watchdog is fed from inside it, at most once per WATCHDOG_SLICE.
 fn stream_batch(
     open: &mut Camera,
     device: &Path,
@@ -543,11 +545,17 @@ fn stream_batch(
 ) -> Result<(), RunError> {
     wait_readable(open, device)?;
     let mut processed = false;
+    let mut last_ping = Instant::now();
     while let Some(dequeued) = open.dev.dequeue().map_err(RunError::Camera)? {
         match pipeline.process_dequeued(&mut open.dev, dequeued) {
             Ok(()) => {
-                supervisor.on_frame(Instant::now());
+                let now = Instant::now();
+                supervisor.on_frame(now);
                 processed = true;
+                if now.duration_since(last_ping) >= WATCHDOG_SLICE {
+                    notify(&[NotifyState::Watchdog]);
+                    last_ping = now;
+                }
                 if !*ready_sent {
                     notify(&[NotifyState::Ready]);
                     *ready_sent = true;
