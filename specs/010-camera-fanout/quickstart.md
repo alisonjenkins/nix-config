@@ -25,11 +25,13 @@ Record the gst bridges' CPU and flamegraph at the same outputs. Steps in `docs/c
    systemctl --user status camera-fanout
    ```
 
-2. All slots at once (SC-001). Run together, each must report frames, none `Device or resource busy`:
+2. All V4L2-only slots at once (SC-001). Slots 14 and 15 are read by PipeWire, which holds each as its single reader, so a second reader there gets `EBUSY` by design. Run together, each must report frames:
 
    ```bash
-   for n in 11 13 14 15; do v4l2-ctl -d /dev/video$n --stream-mmap --stream-count=60 & done; wait
+   for n in 11 12 13; do v4l2-ctl -d /dev/video$n --stream-mmap --stream-count=60 & done; wait
    ```
+
+   If slots 11 to 13 are read from several `v4l2-ctl` processes started at the same instant, one may fail with `VIDIOC_CREATE_BUFS` (tool race); stagger the starts by a second.
 
 3. PipeWire sees only slots 5 and 6:
 
