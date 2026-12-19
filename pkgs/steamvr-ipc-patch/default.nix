@@ -4,7 +4,7 @@
   python3,
   makeWrapper,
 }:
-# Patches SteamVR 2.19.7's vrclient.so so a game quit cannot trip the
+# Patches SteamVR 2.19.7's vrclient.so and vrcompositor so a game quit cannot trip the
 # "robust_list is corrupt" abort (ValveSoftware/SteamVR-for-Linux#1106).
 # Nothing runs it automatically: it is a manual, reversible tool.
 # docs/adr/0077-patch-steamvr-vrclient-robust-list-in-place.md has the why.
