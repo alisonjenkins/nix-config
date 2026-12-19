@@ -19,6 +19,7 @@ in {
       self.nixosModules.k8s-dns-vip
       self.nixosModules.netboot-server
       self.nixosModules.nohang
+      self.nixosModules.nightly-update-trigger
       self.nixosModules.home-k8s-master-1-hardware
       self.nixosModules.home-k8s-master-1-disko-config
 
@@ -44,6 +45,16 @@ in {
         modules.netbootServer = {
           enable = true;
           nodeSystem = self.nixosConfigurations.garage-node-x86_64;
+        };
+        # Starts the nightly flake update at 02:00 UK time, in the cheap-power
+        # window for the home runners this host serves (GitHub's cron ran it
+        # hours late). It logs in as the dispatch-only GitHub App; its private
+        # key is nightly-dispatch-app-key in
+        # secrets/home-k8s-master-1/secrets.yaml.
+        modules.nightlyUpdateTrigger = {
+          enable = true;
+          # Set to the App's ID; evaluation fails until it is.
+          appId = null;
         };
         modules.k8sDnsVip = {
           enable = true;
