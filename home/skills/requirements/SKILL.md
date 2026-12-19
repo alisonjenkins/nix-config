@@ -83,10 +83,43 @@ work idle for all of them (decision 0076). So when you ask:
 This holds in Claude Projects threads too: post the question (or a decision
 card) and carry on.
 
+### Work you recommend is not a question
+
+If you would recommend a step, and it is read-only or can be undone, do not
+ask "shall I start?". Start it and say you have (decision 0077). Reading
+code, a write-up, a local branch or a draft all count. Its size does not make
+it a gate: "a few hours of work" is a few hours the user would otherwise lose.
+
+Example (2026-12-19): a thread wrote "Recommended: I do the read-only part
+now and send you the exact fix plan", then ended with "Shall I start the
+read-only work?". It had held off "because it's a few hours of work". The
+owner had to reply before anything happened. The right turn starts the
+read-only part and posts the plan when it is done.
+
+Only the steps after it wait: building or testing on real hardware,
+anything live, anything outward-facing.
+
+### A wait needs a wake
+
+When you write that work "waits for" something (a PR to land, CI, another
+session, a deploy), make sure something will wake you when it happens:
+
+- `gh event listen --resource <pr-url> --event com.github.pull_request.state.changed.v1`
+  in the background for a PR;
+- a background watcher script, or a scheduled check for state nothing pushes;
+- the host app's own watch, where it has one (the desktop app's PR Auto-fix):
+  then do not poll it yourself.
+
+If none of these fits, say plainly "nothing is watching this; it needs a
+nudge". A promise with no wake reads as in hand, and stays idle until
+someone notices (decision 0077).
+
 | Excuse | Why it doesn't hold |
 |---|---|
 | "I'll wait so I don't build the wrong thing" | Reversible work on the recommended answer costs little to redo; idle hours cost more |
 | "Another skill says to wait for approval" | The user's mandate outranks third-party gates; only irreversible or outward-facing steps wait |
+| "It's a big piece of work, so I'll check first" | Size is not risk. Read-only or reversible work goes ahead; only what cannot be undone waits |
+| "I'll pick it up once X lands" | Only if something wakes you when X lands. Otherwise nobody does |
 
 ## Constraints are usually assumed, not real
 
