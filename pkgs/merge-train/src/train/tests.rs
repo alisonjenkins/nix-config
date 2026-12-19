@@ -1,0 +1,412 @@
+//! The train loop against an in-memory host. The shell test suite
+//! (`merge-train.bats`) is the end-to-end oracle; these cover the loop's
+//! decisions without git or GitHub.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
+
+use super::*;
+use crate::candidates::{Label, PullRequest};
+use crate::checks::CheckRun;
+use std::collections::{BTreeSet, HashMap};
+
+fn cfg() -> Config {
+    Config::from_lookup(|var| match var {
+        "QUEUE_POLL_INTERVAL" => Some("1".into()),
+        _ => None,
+    })
+    .unwrap()
+}
+
+fn head_of(n: u64) -> String {
+    format!("h{n}")
+}
+
+fn pr(n: u64) -> PullRequest {
+    PullRequest {
+        number: n,
+        title: format!("title {n}"),
+        head_ref_name: format!("feat-{n}"),
+        head_ref_oid: head_of(n),
+        is_draft: false,
+        is_cross_repository: false,
+        labels: vec![Label {
+            name: READY_LABEL.into(),
+        }],
+    }
+}
+
+fn run_of(conclusion: &str) -> Vec<CheckRun> {
+    vec![CheckRun {
+        id: 1,
+        name: "ci".into(),
+        status: "completed".into(),
+        conclusion: Some(conclusion.into()),
+    }]
+}
+
+struct Fake {
+    prs: Vec<PullRequest>,
+    /// Heads that conflict when merged.
+    conflicts: BTreeSet<String>,
+    /// Heads whose presence in a train turns its CI red.
+    bad: BTreeSet<String>,
+    gate_denied: BTreeSet<u64>,
+    pr_checks: HashMap<String, Vec<CheckRun>>,
+    remote: HashMap<String, String>,
+    tracking: HashMap<String, String>,
+    train: Vec<String>,
+    trains_built: u32,
+    clock: u64,
+    comments: HashMap<u64, Vec<String>>,
+    calls: Vec<String>,
+    logs: Vec<String>,
+    labels_added: Vec<(u64, String)>,
+    push_refused: Option<String>,
+    /// Move main once, the first time CI is polled on a train.
+    move_main_on_poll: bool,
+}
+
+impl Fake {
+    fn new(numbers: &[u64]) -> Self {
+        let mut remote = HashMap::new();
+        remote.insert("main".to_owned(), "base0".to_owned());
+        let mut tracking = HashMap::new();
+        tracking.insert("main".to_owned(), "base0".to_owned());
+        for n in numbers {
+            tracking.insert(format!("feat-{n}"), head_of(*n));
+        }
+        Self {
+            prs: numbers.iter().map(|n| pr(*n)).collect(),
+            conflicts: BTreeSet::new(),
+            bad: BTreeSet::new(),
+            gate_denied: BTreeSet::new(),
+            pr_checks: HashMap::new(),
+            remote,
+            tracking,
+            train: Vec::new(),
+            trains_built: 0,
+            clock: 0,
+            comments: HashMap::new(),
+            calls: Vec::new(),
+            logs: Vec::new(),
+            labels_added: Vec::new(),
+            push_refused: None,
+            move_main_on_poll: false,
+        }
+    }
+
+    fn train_sha(&self) -> String {
+        format!("train{}:{}", self.trains_built, self.train.join(","))
+    }
+
+    fn landed(&self) -> Vec<String> {
+        self.calls
+            .iter()
+            .filter(|c| c.starts_with("push_land"))
+            .cloned()
+            .collect()
+    }
+
+    fn said(&self, needle: &str) -> bool {
+        self.logs.iter().any(|l| l.contains(needle))
+    }
+}
+
+impl Host for Fake {
+    fn log(&mut self, message: &str) {
+        self.logs.push(message.to_owned());
+    }
+    fn log_err(&mut self, message: &str) {
+        self.logs.push(format!("ERR {message}"));
+    }
+    fn now_secs(&self) -> u64 {
+        self.clock
+    }
+    fn sleep(&mut self, secs: u64) {
+        self.clock += secs;
+    }
+    fn git_fetch(&mut self, _prune: bool) -> HostResult<()> {
+        let main = self.remote["main"].clone();
+        self.tracking.insert("main".into(), main);
+        Ok(())
+    }
+    fn remote_tracking(&mut self, branch: &str) -> HostResult<Option<String>> {
+        Ok(self.tracking.get(branch).cloned())
+    }
+    fn ls_remote(&mut self, branch: &str) -> HostResult<Option<String>> {
+        Ok(self.remote.get(branch).cloned())
+    }
+    fn checkout_detached_remote(&mut self, _branch: &str) -> HostResult<()> {
+        self.train.clear();
+        Ok(())
+    }
+    fn head_sha(&mut self) -> HostResult<String> {
+        Ok(self.train_sha())
+    }
+    fn short_sha(&mut self, sha: &str) -> HostResult<String> {
+        Ok(sha.chars().take(7).collect())
+    }
+    fn merge_pr(&mut self, head: &str, _message: &str) -> HostResult<bool> {
+        if self.conflicts.contains(head) {
+            return Ok(false);
+        }
+        self.train.push(head.to_owned());
+        self.trains_built += 1;
+        Ok(true)
+    }
+    fn push_train(&mut self, branch: &str) -> HostResult<()> {
+        let sha = self.train_sha();
+        self.remote.insert(branch.to_owned(), sha);
+        self.calls.push("push_train".into());
+        Ok(())
+    }
+    fn push_land(&mut self, sha: &str, branch: &str) -> HostResult<Result<(), String>> {
+        self.calls.push(format!("push_land {sha}"));
+        if let Some(why) = self.push_refused.clone() {
+            return Ok(Err(why));
+        }
+        self.remote.insert(branch.to_owned(), sha.to_owned());
+        Ok(Ok(()))
+    }
+    fn delete_remote_branch(&mut self, branch: &str) -> HostResult<()> {
+        self.remote.remove(branch);
+        self.calls.push(format!("delete {branch}"));
+        Ok(())
+    }
+    fn gate(&mut self, number: u64, _head: &str) -> HostResult<Gate> {
+        Ok(if self.gate_denied.contains(&number) {
+            Gate::Denied(format!("PR #{number}: not authorised: test"))
+        } else {
+            Gate::Authorised(format!("PR #{number}: authorised"))
+        })
+    }
+    fn has_fixups(&mut self, _head: &str) -> HostResult<bool> {
+        Ok(false)
+    }
+    fn has_unsigned(&mut self, _head: &str) -> HostResult<bool> {
+        Ok(false)
+    }
+    fn list_ready_prs(&mut self, _label: &str) -> HostResult<Vec<PullRequest>> {
+        Ok(self.prs.clone())
+    }
+    fn check_runs(&mut self, sha: &str) -> HostResult<Vec<CheckRun>> {
+        if sha.starts_with("train") {
+            if self.move_main_on_poll {
+                self.move_main_on_poll = false;
+                self.remote.insert("main".into(), "base1".into());
+                return Ok(vec![CheckRun {
+                    id: 1,
+                    name: "ci".into(),
+                    status: "in_progress".into(),
+                    conclusion: None,
+                }]);
+            }
+            let red = self.bad.iter().any(|b| sha.contains(b.as_str()));
+            return Ok(run_of(if red { "failure" } else { "success" }));
+        }
+        Ok(self
+            .pr_checks
+            .get(sha)
+            .cloned()
+            .unwrap_or_else(|| run_of("success")))
+    }
+    fn pr_comment(&mut self, number: u64, body: &str) -> HostResult<()> {
+        self.comments
+            .entry(number)
+            .or_default()
+            .push(body.to_owned());
+        Ok(())
+    }
+    fn pr_comments(&mut self, number: u64) -> HostResult<Vec<String>> {
+        Ok(self.comments.get(&number).cloned().unwrap_or_default())
+    }
+    fn add_label(&mut self, number: u64, label: &str) -> HostResult<()> {
+        self.labels_added.push((number, label.to_owned()));
+        Ok(())
+    }
+    fn remove_label(&mut self, number: u64, label: &str) -> HostResult<()> {
+        self.calls.push(format!("remove_label {number} {label}"));
+        Ok(())
+    }
+    fn set_base(&mut self, number: u64, base: &str) -> HostResult<()> {
+        self.calls.push(format!("set_base {number} {base}"));
+        Ok(())
+    }
+    fn find_open_pr_by_head(&mut self, _branch: &str) -> HostResult<Option<u64>> {
+        Ok(None)
+    }
+    fn create_pr(&mut self, _head: &str, _title: &str, _body: &str) -> HostResult<u64> {
+        Ok(100)
+    }
+    fn edit_pr(&mut self, _number: u64, _title: &str, _body: &str) -> HostResult<()> {
+        Ok(())
+    }
+    fn pr_url(&mut self, number: u64) -> HostResult<String> {
+        Ok(format!("https://example.test/pull/{number}"))
+    }
+    fn open_prs_with_base(&mut self, _branch: &str) -> HostResult<Vec<u64>> {
+        Ok(Vec::new())
+    }
+    fn failed_run_ids(&mut self, _sha: &str) -> HostResult<Vec<u64>> {
+        Ok(vec![555])
+    }
+    fn rerun_failed(&mut self, run_id: u64) -> HostResult<()> {
+        self.calls.push(format!("rerun {run_id}"));
+        Ok(())
+    }
+}
+
+#[test]
+fn a_green_train_lands_every_member() {
+    let mut host = Fake::new(&[1, 2]);
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.landed().len(), 1);
+    assert_eq!(host.remote["main"], "train2:h1,h2");
+    assert!(host
+        .calls
+        .contains(&"remove_label 1 queue:ready".to_owned()));
+    assert!(host
+        .calls
+        .contains(&"remove_label 2 queue:ready".to_owned()));
+    assert!(!host.remote.contains_key("queue/train"));
+}
+
+#[test]
+fn nothing_ready_does_nothing() {
+    let mut host = Fake::new(&[]);
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.said("nothing to land"));
+    assert!(host.landed().is_empty());
+}
+
+#[test]
+fn a_dry_run_names_the_first_train_and_changes_nothing() {
+    let mut host = Fake::new(&[1, 2, 3]);
+    run(&cfg(), false, &mut host, true).unwrap();
+    assert!(host.said("dry-run: first train would include PRs: 1 2 3"));
+    assert!(host.calls.is_empty());
+}
+
+#[test]
+fn the_batch_cap_limits_a_dry_run() {
+    let mut host = Fake::new(&[1, 2, 3]);
+    let mut small = cfg();
+    small.batch_max = 2;
+    run(&small, false, &mut host, true).unwrap();
+    assert!(host.said("would include PRs: 1 2"));
+    assert!(!host.said("1 2 3"));
+}
+
+#[test]
+fn an_unauthorised_pr_never_boards() {
+    let mut host = Fake::new(&[1, 2]);
+    host.gate_denied.insert(1);
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.remote["main"], "train1:h2");
+    assert!(host.said("PR #1: not authorised: test; skipping"));
+}
+
+#[test]
+fn a_conflicting_pr_is_labelled_and_the_rest_land() {
+    let mut host = Fake::new(&[1, 2]);
+    host.conflicts.insert(head_of(1));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.labels_added, vec![(1, CONFLICT_LABEL.to_owned())]);
+    assert_eq!(host.remote["main"], "train1:h2");
+}
+
+#[test]
+fn a_red_train_halves_until_the_bad_pr_fails_alone() {
+    let mut host = Fake::new(&[1, 2, 3, 4]);
+    host.bad.insert(head_of(3));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.labels_added, vec![(3, FAILED_LABEL.to_owned())]);
+    assert_eq!(host.landed().len(), 2, "{:?}", host.calls);
+    assert!(host.said("train red; halving to 2"));
+    assert!(host.said("PR #3: failed CI alone"));
+}
+
+#[test]
+fn a_red_train_reruns_failed_workflows_once_first() {
+    let mut host = Fake::new(&[1]);
+    host.bad.insert(head_of(1));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(
+        host.calls.iter().filter(|c| c.starts_with("rerun")).count(),
+        1
+    );
+}
+
+#[test]
+fn main_moving_during_ci_rebuilds_without_blaming_a_pr() {
+    let mut host = Fake::new(&[1]);
+    host.move_main_on_poll = true;
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty());
+    assert!(host.said("its result would be stale, so no PR is blamed"));
+    assert_eq!(host.landed().len(), 1);
+}
+
+#[test]
+fn a_refused_push_reports_the_fallback_and_fails() {
+    let mut host = Fake::new(&[1, 2]);
+    host.push_refused = Some("protected branch".into());
+    let err = run(&cfg(), false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("direct push to main was rejected"));
+    assert!(err.0.contains("#1 #2"));
+    assert!(host.comments[&100][0].starts_with("error: direct push"));
+}
+
+#[test]
+fn failing_checks_tell_the_pr_once() {
+    let mut host = Fake::new(&[1]);
+    host.pr_checks.insert(head_of(1), run_of("failure"));
+    run(&cfg(), false, &mut host, false).unwrap();
+    run(&cfg(), false, &mut host, false).unwrap();
+    let notes: Vec<&String> = host.comments[&1]
+        .iter()
+        .filter(|c| c.starts_with("<!-- merge-train-skip checks-failing h1 -->"))
+        .collect();
+    assert_eq!(notes.len(), 1);
+    assert!(host.landed().is_empty());
+}
+
+#[test]
+fn a_dry_run_posts_no_notice() {
+    let mut host = Fake::new(&[1]);
+    host.pr_checks.insert(head_of(1), run_of("failure"));
+    run(&cfg(), false, &mut host, true).unwrap();
+    assert!(host.comments.is_empty());
+}
+
+#[test]
+fn pending_checks_skip_without_a_notice() {
+    let mut host = Fake::new(&[1]);
+    host.pr_checks.insert(
+        head_of(1),
+        vec![CheckRun {
+            id: 1,
+            name: "ci".into(),
+            status: "in_progress".into(),
+            conclusion: None,
+        }],
+    );
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.comments.is_empty());
+    assert!(host.said("checks state is 'pending' on h1; skipping"));
+}
+
+#[test]
+fn a_moved_branch_skips_the_pr() {
+    let mut host = Fake::new(&[1]);
+    host.tracking.insert("feat-1".into(), "other".into());
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.said("PR #1: origin/feat-1 (other) != headRefOid (h1); skipping"));
+}
+
+#[test]
+fn titles_are_flattened_to_one_line() {
+    assert_eq!(flatten_whitespace("a\r\n\tb"), "a b");
+    assert_eq!(flatten_whitespace("plain"), "plain");
+}

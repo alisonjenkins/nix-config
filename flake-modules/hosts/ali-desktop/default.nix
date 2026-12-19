@@ -122,6 +122,7 @@ in {
           # fast-forwards main to it (decision git/0004). Its checkout is a
           # clone used by nothing else, never ~/git/personal/nix-config.
           # flake-check and cve-scan are the PR gates of docs/update-policy.md.
+          modules.mergeTrain.package = pkgs.merge-train;
           modules.mergeTrain.repos.nix-config = {
             repo = "alisonjenkins/nix-config";
             worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
