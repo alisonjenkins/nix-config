@@ -310,6 +310,38 @@ in {
           };
       })
 
+      # Radicle (https://radicle.dev): rad CLI and a user radicle-node.
+      ({ outputs, username, ... }:
+        let
+          # download-server-1's seed node. The NID is the did:key form of
+          # services.radicle.publicKey in download-server-1/default.nix.
+          ds1Nid = "z6MkwCakXfqLii1SYN5ppGDspaaQmdfgpZJ7asvutBNP5G2o";
+          ds1 = outputs.lib.homeLan.hosts.download-server-1;
+        in
+        {
+          home-manager.users.${username} = {
+            # Writes ~/.radicle/config.json read-only: change settings here,
+            # not with `rad config set`. The identity in ~/.radicle/keys was
+            # created as "codefairy", and rad auth needs the alias to match.
+            programs.radicle = {
+              enable = true;
+              settings = {
+                publicExplorer = "https://radicle.network/nodes/$host/$rid$path";
+                # Matches the existing config: reach the network via ds1 only.
+                preferredSeeds = [ ];
+                node = {
+                  alias = "codefairy";
+                  connect = [ "${ds1Nid}@${ds1.ip}:8776" ];
+                  # Seed only repos named with `rad seed`, never all of them.
+                  seedingPolicy.default = "block";
+                };
+              };
+            };
+            # User unit radicle-node.service; outbound only (no listen).
+            services.radicle.node.enable = true;
+          };
+        })
+
       # home-storage-server-1's mergerfs pool over NFS at /media/storage.
       # Automounted on first access and unmounted after 10 idle minutes, so
       # boot never waits on hss1 and a down server only blocks the processes
