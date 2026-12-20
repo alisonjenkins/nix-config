@@ -1541,11 +1541,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797749720,
-        "narHash": "sha256-OzKrb21xva1l1SFE+MxahnY9/nOyNuyrirIW408WA/k=",
+        "lastModified": 1797762907,
+        "narHash": "sha256-AhktfOAX1lu12AtQuc+bUZFDH7znR0uWYSeCU/GuW+Q=",
         "owner": "alisonjenkins",
         "repo": "photon",
-        "rev": "55f23fca0faa2047528972ef9c32bcbfa6f749f5",
+        "rev": "91ce39863770df0e46eea93446b9a662d2e1661c",
         "type": "github"
       },
       "original": {
