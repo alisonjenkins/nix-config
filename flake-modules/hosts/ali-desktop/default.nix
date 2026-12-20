@@ -178,7 +178,7 @@ in {
             # benchmark used (2026-10-08). Qwen3.8-27B also loads and answers
             # a simple prompt on b9190; it was only benchmarked on 11429. Go
             # back to pkgs.llama-cpp once the channel is past b9644.
-            (pkgs.master.llama-cpp.override { vulkanSupport = true; })
+            pkgs.llama-cpp-vulkan
           ];
           # The session's niri, which carries the virtual output patch. `niri
           # msg` must match the running compositor: the IPC is versioned with
