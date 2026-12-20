@@ -70,6 +70,7 @@
   savvy-progress = pkgs.callPackage ./savvy-progress {};
   llama-models = pkgs.callPackage ./llama-models {};
   llama-cpp-upstream = pkgs.callPackage ./llama-cpp-upstream { llama-cpp = pkgs.master.llama-cpp; };
+  llama-cpp-vulkan = pkgs.callPackage ./llama-cpp-vulkan { llama-cpp = pkgs.master.llama-cpp; };
   memory-recall = pkgs.callPackage ./memory-recall {};
   token-tools = pkgs.callPackage ./token-tools {};
   superpowers = pkgs.callPackage ./superpowers {};
