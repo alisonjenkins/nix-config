@@ -5,15 +5,24 @@ edition.workspace = true
 publish.workspace = true
 description = "Graphical interface to view and edit the fan curve of an Aquacomputer aquaero"
 
+[[bin]]
+name = "aquaero-gui"
+path = "src/main.rs"
+
 [features]
 # Development only: `--fake <snapshot.bin>` runs against an in-memory device.
 fake = ["aquaero/fake"]
 
 [dependencies]
 aquaero = { path = "../aquaero" }
+clap = { version = "4", features = ["derive"] }
+# glow (OpenGL) rather than wgpu: smaller, and enough for a few widgets.
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+egui_plot = "0.39"
 
 [dev-dependencies]
 aquaero = { path = "../aquaero", features = ["fake"] }
+egui_kittest = "0.38"
 tempfile = "3"
 
 [lints]
