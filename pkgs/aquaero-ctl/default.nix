@@ -5,9 +5,11 @@
   rustfmt,
 }:
 
-# Builds scripts/aquaero-ctl. No hook or CI step in this repository runs
-# `cargo fmt` or clippy, so the check phase does, and a lint or format
-# failure fails the build.
+# Builds the aquaero-ctl CLI from the scripts/aquaero-ctl workspace and tests
+# it with the aquaero lib it uses. The packages are named so that a later
+# workspace member, such as a GUI, is not built or linted here. No hook or CI
+# step in this repository runs `cargo fmt` or clippy, so the check phase does,
+# and a lint or format failure fails the build.
 rustPlatform.buildRustPackage {
   pname = "aquaero-ctl";
   version = "0.1.0";
@@ -25,14 +27,25 @@ rustPlatform.buildRustPackage {
   };
   cargoLock.lockFile = ../../scripts/aquaero-ctl/Cargo.lock;
 
+  cargoBuildFlags = [
+    "-p"
+    "aquaero-ctl"
+  ];
+  cargoTestFlags = [
+    "-p"
+    "aquaero"
+    "-p"
+    "aquaero-ctl"
+  ];
+
   doCheck = true;
   nativeCheckInputs = [
     clippy
     rustfmt
   ];
   preCheck = ''
-    cargo fmt --check
-    cargo clippy --all-targets -- -D warnings
+    cargo fmt --check -p aquaero -p aquaero-ctl
+    cargo clippy -p aquaero -p aquaero-ctl --all-targets -- -D warnings
   '';
 
   meta = {
