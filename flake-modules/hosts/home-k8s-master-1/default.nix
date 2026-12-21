@@ -131,13 +131,11 @@ in {
           k3s = {
             enable = true;
             role = "server";
-            # Bump to 1.34.7+k3s1 from nixpkgs_unstable (nixos-25.11 still
-            # ships 1.34.5+k3s1). 1.34.5 self-shutdowns every 15 minutes on
-            # "tunnel watches failed to wait for RBAC: context deadline
-            # exceeded" — tunnel-server SelfSubjectAccessReview probe hits
-            # its hard 15-minute HTTP timeout against the local apiserver.
-            # Drop this override once nixos-25.11 picks up the bump.
-            package = pkgs.k3s_1_34;
+            # Pinned to one minor, never pkgs.k3s: Kubernetes upgrades one
+            # minor at a time, and the agents (home-k8s-server-1 and the
+            # garage netboot nodes) must not run a newer one than this server.
+            # Move this host first, then the agents.
+            package = pkgs.k3s_1_35;
             tokenFile = "/run/secrets/k8s-token";
 
             extraFlags = toString ([
@@ -174,8 +172,9 @@ in {
               "--kube-scheduler-arg=leader-elect-lease-duration=60s"
               "--kube-scheduler-arg=leader-elect-renew-deadline=45s"
               # CloudNativePG mounts extensions (pgvector for kagent's memory)
-              # as OCI image volumes. Beta but off by default in 1.34; needed
-              # on the apiserver (validation) and the kubelet (the mount).
+              # as OCI image volumes. Needed on the apiserver (validation) and
+              # the kubelet (the mount). On by default since 1.35, so these
+              # two flags are now redundant.
               "--kube-apiserver-arg=feature-gates=ImageVolume=true"
               "--kubelet-arg=feature-gates=ImageVolume=true"
               # "--disable-kube-proxy"
