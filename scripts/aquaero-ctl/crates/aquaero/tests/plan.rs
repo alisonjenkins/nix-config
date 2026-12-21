@@ -12,7 +12,7 @@
 use aquaero::curve::{FanCurve, Point};
 use aquaero::diff::{diff, VolatileSet};
 use aquaero::error::{CurveError, PlanError};
-use aquaero::plan::build_plan;
+use aquaero::plan::{build_plan, managed_curve};
 use aquaero::profile::Profile;
 use aquaero::snapshot::ConfigBytes;
 
@@ -260,4 +260,50 @@ fn an_invalid_curve_is_refused_with_its_own_error() {
         ),
         "{err:?}"
     );
+}
+
+#[test]
+fn the_managed_curve_read_back_from_a_written_plan_plans_nothing() {
+    let profile = profile();
+    // An 80 % maximum makes the controller's steps finer than 0.01 %.
+    let narrow = with_bytes(
+        &fixture("after-reflash.bin"),
+        &[(0x24e, 0x1f), (0x24f, 0x40)],
+    );
+    let uneven = FanCurve {
+        fan: 4,
+        sensor: 1,
+        min_percent: 35.0,
+        points: vec![p(25.0, 35.0), p(33.3, 41.27), p(50.0, 66.6), p(60.0, 80.0)],
+    };
+    let cases = [
+        (fixture("after-reflash.bin"), desired()),
+        (fixture("after-reflash.bin"), uneven.clone()),
+        (narrow, uneven),
+    ];
+    for (config, curve) in &cases {
+        let written = build_plan(config, curve, &profile).unwrap().intended;
+        let read = managed_curve(&written, &profile, 4).unwrap();
+        assert_eq!(read.fan, 4);
+        assert_eq!(read.sensor, 1);
+        assert_eq!(read.min_percent, curve.min_percent);
+        assert_eq!(read.points.len(), profile.curve_points());
+        let again = build_plan(&written, &read, &profile).unwrap();
+        assert!(again.already_applied, "{:?}", again.changes);
+    }
+}
+
+#[test]
+fn the_managed_curve_keeps_a_foreign_curves_points_as_they_are() {
+    let profile = profile();
+    let config = fixture("before-reflash.bin");
+    let read = managed_curve(&config, &profile, 4).unwrap();
+    let slot = profile.curve_settings(&config, 1).unwrap();
+    let temps: Vec<f64> = read.points.iter().map(|point| point.temp).collect();
+    let want: Vec<f64> = slot
+        .temperatures_hundredths
+        .iter()
+        .map(|t| f64::from(*t) / 100.0)
+        .collect();
+    assert_eq!(temps, want);
 }

@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use crate::curve::FanCurve;
+use crate::curve::{FanCurve, Point, SUPPORTED_SENSOR};
 use crate::diff::{diff, VolatileSet};
 use crate::error::{PlanError, ProfileError};
 use crate::profile::Profile;
@@ -236,6 +236,51 @@ pub fn build_plan(
         untouched_equal,
         intended,
     })
+}
+
+/// The curve the device holds for `fan`, in the terms `build_plan` takes:
+/// the fan's minimum and curve controller 1's points, each output mapped back
+/// onto the fan's min to max range. Planning it again on a configuration
+/// this tool wrote changes nothing. It is not validated: a factory curve can
+/// fail [`FanCurve::validate`].
+pub fn managed_curve(
+    snapshot: &ConfigBytes,
+    profile: &Profile,
+    fan: usize,
+) -> Result<FanCurve, PlanError> {
+    let on_profile = |source| PlanError::Profile { source };
+    let fan_now = profile.fan_settings(snapshot, fan).map_err(on_profile)?;
+    let curve_now = profile
+        .curve_settings(snapshot, CURVE_SLOT)
+        .map_err(on_profile)?;
+    let min = i64::from(fan_now.min_hundredths);
+    let max = i64::from(fan_now.max_hundredths);
+    let points = curve_now
+        .temperatures_hundredths
+        .iter()
+        .zip(&curve_now.outputs_hundredths)
+        .map(|(temp, output)| Point {
+            temp: hundredths_to_percent(i64::from(*temp)),
+            percent: hundredths_to_percent(percent_for(i64::from(*output), min, max)),
+        })
+        .collect();
+    Ok(FanCurve {
+        fan,
+        sensor: SUPPORTED_SENSOR,
+        min_percent: hundredths_to_percent(min),
+        points,
+    })
+}
+
+/// The inverse of [`output_for`], rounded to the hundredth the plan works in.
+fn percent_for(output: i64, min: i64, max: i64) -> i64 {
+    // The floor output is `output_for`'s clamp of the fan's minimum.
+    if output <= MIN_OUTPUT_HUNDREDTHS {
+        return min;
+    }
+    let range = (max.saturating_sub(min)) as f64;
+    let offset = (output as f64 / FULL_OUTPUT_HUNDREDTHS as f64 * range).round() as i64;
+    min.saturating_add(offset)
 }
 
 /// The controller output (hundredths of a percent) that makes the fan run at
