@@ -5,12 +5,17 @@ edition.workspace = true
 publish.workspace = true
 description = "Terminal interface to view and edit the fan curve of an Aquacomputer aquaero"
 
+[[bin]]
+name = "aquaero-tui"
+path = "src/main.rs"
+
 [features]
 # Development only: `--fake <snapshot.bin>` runs against an in-memory device.
 fake = ["aquaero/fake"]
 
 [dependencies]
 aquaero = { path = "../aquaero" }
+clap = { version = "4", features = ["derive"] }
 ratatui = "0.29"
 thiserror = "2"
 
