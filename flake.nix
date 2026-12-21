@@ -78,7 +78,7 @@
       # kernel, so it comes from upstream's cache. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
-      url = "github:xddxdd/nix-cachyos-kernel/bd6bee82c917133a4992ed83e11306806a46a274";
+      url = "github:xddxdd/nix-cachyos-kernel/cdfa1b03f278543d7ba4a96d3a8b232ddff902e6";
     };
     niks3 = {
       # Pinned to match the niks3 server image in home-cluster

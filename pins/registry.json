@@ -34,15 +34,15 @@
       "class": "tracked",
       "kind": "flake-input",
       "site": { "input": "nix-cachyos-kernel" },
-      "pinned": "bd6bee82 (upstream master/release, kernel 7.3.8)",
+      "pinned": "cdfa1b03 (upstream master/release, kernel 7.3.10)",
       "since": "2026-10-23",
-      "reviewed": "2026-12-15",
-      "review_by": "2026-12-29",
-      "reason": "Kept as a rev pin, not branch-following, so a kernel bump is a reviewed change. Moved from c157f8dd (7.3.5) to bd6bee82 (7.3.8; master and release heads on 2026-12-15, stock linux-cachyos-latest-lto-zen4 on cache.lantian.pub). We use the stock kernel, so it comes from that cache and nothing compiles. Upstream 9d100180 forces RUST off for LTO while its nixpkgs has pahole < 1.33 and leaves DEBUG_INFO_BTF on, which sched_ext (scx_lavd) needs. Until 2026-12-15 the cachyos-lto-btf overlay turned RUST back on with CachyOS's pahole patches; nothing we run used a Rust kernel driver, and it cost an 85 min compile per bump, so it was removed. checks.cachyos-kernel-stable guards that a nixpkgs update cannot change the kernel hash.",
+      "reviewed": "2026-12-21",
+      "review_by": "2027-01-04",
+      "reason": "Kept as a rev pin, not branch-following, so a kernel bump is a reviewed change. Moved from bd6bee82 (7.3.8) to cdfa1b03 (7.3.10; master and release heads on 2026-12-21, published 2026-12-20, stock linux-cachyos-latest-lto-zen4 on cache.lantian.pub). The 7-day cooldown was cut short on purpose: 7.3.8 is open to CVE-2026-145930 (kTLS local root with a public exploit), fixed in 7.3.9, https://seclists.org/oss-sec/2026/q4/1214. We use the stock kernel, so it comes from that cache and nothing compiles. Upstream 9d100180 forces RUST off for LTO while its nixpkgs has pahole < 1.33 and leaves DEBUG_INFO_BTF on, which sched_ext (scx_lavd) needs. Until 2026-12-15 the cachyos-lto-btf overlay turned RUST back on with CachyOS's pahole patches; nothing we run used a Rust kernel driver, and it cost an 85 min compile per bump, so it was removed. checks.cachyos-kernel-stable guards that a nixpkgs update cannot change the kernel hash.",
       "removal": "Bump to the current upstream master rev when the probe says one exists.",
       "probe": {
         "type": "command",
-        "cmd": ["sh", "-c", "test \"$(nix flake metadata --json github:xddxdd/nix-cachyos-kernel/master | jq -r .locked.rev)\" != bd6bee82c917133a4992ed83e11306806a46a274"],
+        "cmd": ["sh", "-c", "test \"$(nix flake metadata --json github:xddxdd/nix-cachyos-kernel/master | jq -r .locked.rev)\" != cdfa1b03f278543d7ba4a96d3a8b232ddff902e6"],
         "meaning": "update-available"
       }
     },
