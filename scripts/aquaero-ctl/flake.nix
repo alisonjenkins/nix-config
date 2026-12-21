@@ -18,6 +18,19 @@
             rustfmt
             rust-analyzer
           ];
+          # aquaero-gui dlopens these at run time; the Nix package wraps them in.
+          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (
+            with pkgs;
+            [
+              libGL
+              libxkbcommon
+              wayland
+              libx11
+              libxcursor
+              libxi
+              libxrandr
+            ]
+          );
         };
       });
     };

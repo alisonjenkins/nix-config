@@ -150,9 +150,10 @@ The write is the TUI's: both use the lib's editing session
 and refuses a plan that would change bytes the review does not list.
 
 It runs on Wayland or X11 through OpenGL. The Nix package wraps the binary
-with the windowing and GL libraries, which are loaded at run time. Under
-`cargo run` the same libraries must be on `LD_LIBRARY_PATH`. For development
-the `fake` feature works as in the TUI:
+with the windowing and GL libraries, which are loaded at run time, and the
+dev shell (`nix develop ./scripts/aquaero-ctl`) puts the same libraries on
+`LD_LIBRARY_PATH` for `cargo run`. For development the `fake` feature works as
+in the TUI:
 
 ```
 cargo run -p aquaero-gui --features fake -- --fake crates/aquaero/tests/fixtures/after-reflash.bin
