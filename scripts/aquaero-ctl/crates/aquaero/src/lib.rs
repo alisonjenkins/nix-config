@@ -1,5 +1,6 @@
 //! Read and set the stored configuration of an Aquacomputer aquaero fan controller.
 
+pub mod access;
 pub mod apply;
 pub mod curve;
 pub mod desired;

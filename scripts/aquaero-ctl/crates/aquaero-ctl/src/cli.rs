@@ -2,7 +2,6 @@
 //! from `specs/008-aquaero-linux-config/contracts/cli.md`.
 
 use std::error::Error;
-use std::ffi::OsString;
 use std::fs;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -12,6 +11,7 @@ use clap::{ArgAction, Parser, Subcommand};
 use thiserror::Error;
 use tracing_subscriber::EnvFilter;
 
+use aquaero::access::{self, Locator, Nodes, NodesError};
 use aquaero::apply::{restore_config, ApplyOptions, ApplyReport};
 use aquaero::curve::FanCurve;
 use aquaero::desired::{DesiredError, DesiredState, Mode};
@@ -21,13 +21,10 @@ use aquaero::error::{
     ApplyError, DumpError, HidError, LockError, ProfileError, RestoreError, SelectError,
     SnapshotError,
 };
-use aquaero::hid::{read_config, HidDevice, SystemClock};
-use aquaero::hidraw::{HidrawDevice, UNKNOWN_SERIAL};
+use aquaero::hid::{read_config, HidDevice};
 use aquaero::identity::data_version;
-use aquaero::lock::{default_lock_path, DeviceLock, SpacedDevice};
 use aquaero::plan::{build_plan, Change, Plan};
 use aquaero::profile::Profile;
-use aquaero::select::{choose, discover};
 use aquaero::show;
 use aquaero::snapshot::{ConfigBytes, ConfigSnapshot, SnapshotMeta};
 use aquaero::timestamp::UtcTimestamp;
@@ -430,46 +427,19 @@ fn run_dump(cli: &Cli, out: &Path, label: &str, redact_serial: bool) -> Result<(
     report_dump(cli, &node, &written.bin, &written.json)
 }
 
-/// A node the device command could not finish on.
-enum Attempt {
-    /// This node did not answer; another node of the device may.
-    NextNode(HidError),
-    Fatal(CliError),
-}
+type Attempt = access::Attempt<CliError>;
 
-/// Each hidraw node of the chosen device with the serial it reports.
-type Nodes = Vec<(PathBuf, String)>;
-
-fn select_nodes(cli: &Cli, serial: Option<&str>) -> Result<Nodes, SelectError> {
-    match &cli.hidraw {
-        Some(path) => {
-            let serial = discover(&cli.sysfs_root, &cli.dev_dir)
-                .ok()
-                .and_then(|nodes| nodes.into_iter().find(|n| &n.dev_path == path))
-                .and_then(|n| n.serial)
-                .unwrap_or_else(|| UNKNOWN_SERIAL.to_string());
-            Ok(vec![(path.clone(), serial)])
-        }
-        None => {
-            let nodes =
-                discover(&cli.sysfs_root, &cli.dev_dir).and_then(|nodes| choose(nodes, serial))?;
-            Ok(nodes
-                .into_iter()
-                .map(|n| {
-                    let serial = n.serial.clone().unwrap_or_else(|| n.device_label());
-                    (n.dev_path, serial)
-                })
-                .collect())
-        }
+fn locator(cli: &Cli) -> Locator {
+    Locator {
+        sysfs_root: cli.sysfs_root.clone(),
+        dev_dir: cli.dev_dir.clone(),
+        hidraw: cli.hidraw.clone(),
+        lock_file: cli.lock_file.clone(),
     }
 }
 
-fn acquire_lock(cli: &Cli) -> Result<DeviceLock, CliError> {
-    let lock_path = cli.lock_file.clone().unwrap_or_else(|| {
-        let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-        default_lock_path(runtime_dir.as_deref())
-    });
-    DeviceLock::acquire(&lock_path).map_err(|source| CliError::Lock { source })
+fn select_nodes(cli: &Cli, serial: Option<&str>) -> Result<Nodes, SelectError> {
+    locator(cli).select_nodes(serial)
 }
 
 /// Finds the device, takes the lock and runs `operation` on the first node
@@ -490,27 +460,17 @@ fn with_nodes<T>(
     nodes: Nodes,
     mut operation: impl FnMut(&Path, &mut dyn HidDevice) -> Result<T, Attempt>,
 ) -> Result<(PathBuf, T), CliError> {
-    let mut lock = acquire_lock(cli)?;
-    let clock = SystemClock::new();
-
-    let mut failures = Vec::new();
-    for (path, serial) in nodes {
+    let mut lock = locator(cli)
+        .acquire_lock()
+        .map_err(|source| CliError::Lock { source })?;
+    access::with_nodes(nodes, &mut lock, |path, device| {
         tracing::debug!(node = %path.display(), "trying hidraw node");
-        let device = match HidrawDevice::open(&path) {
-            Ok(device) => device.with_serial(&serial),
-            Err(error) => {
-                failures.push(error);
-                continue;
-            }
-        };
-        let mut spaced = SpacedDevice::new(device, &mut lock, &clock);
-        match operation(&path, &mut spaced) {
-            Ok(value) => return Ok((path, value)),
-            Err(Attempt::NextNode(error)) => failures.push(error),
-            Err(Attempt::Fatal(error)) => return Err(error),
-        }
-    }
-    Err(CliError::NoNodeAnswered { failures })
+        operation(path, device)
+    })
+    .map_err(|error| match error {
+        NodesError::NoNodeAnswered { failures } => CliError::NoNodeAnswered { failures },
+        NodesError::Fatal(error) => error,
+    })
 }
 
 /// A failure before the device was changed moves on to the next node; anything
@@ -781,30 +741,7 @@ fn confirm_restore(snapshot: &Path, yes: bool) -> Result<(), CliError> {
 /// `$XDG_STATE_HOME/aquaero-ctl/backups`, else
 /// `$HOME/.local/state/aquaero-ctl/backups`.
 fn default_backup_dir() -> Result<PathBuf, CliError> {
-    let set = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
-    backup_dir_from(set("STATE_DIRECTORY"), set("XDG_STATE_HOME"), set("HOME"))
-        .ok_or(CliError::NoBackupDir)
-}
-
-fn backup_dir_from(
-    state_directory: Option<OsString>,
-    xdg_state_home: Option<OsString>,
-    home: Option<OsString>,
-) -> Option<PathBuf> {
-    if let Some(dir) = state_directory {
-        // systemd gives a colon-separated list when a unit has several.
-        let first = dir
-            .to_string_lossy()
-            .split(':')
-            .next()
-            .unwrap_or_default()
-            .to_string();
-        return Some(PathBuf::from(first).join("backups"));
-    }
-    if let Some(dir) = xdg_state_home {
-        return Some(PathBuf::from(dir).join("aquaero-ctl/backups"));
-    }
-    home.map(|dir| PathBuf::from(dir).join(".local/state/aquaero-ctl/backups"))
+    access::default_backup_dir().ok_or(CliError::NoBackupDir)
 }
 
 fn run_list_backups(cli: &Cli, backup_dir: Option<&Path>) -> Result<(), CliError> {
