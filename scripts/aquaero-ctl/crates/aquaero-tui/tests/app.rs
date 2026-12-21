@@ -281,3 +281,49 @@ fn a_device_changed_since_the_review_is_not_written() {
     assert!(matches!(app.screen(), Screen::Review(_)));
     assert!(matches!(app.status(), Some(Status::Error(text)) if text.contains("changed")));
 }
+
+/// A backend whose plans claim bytes outside the listed changes would change.
+struct HiddenBytes(HeldDevice<FakeDevice>);
+
+impl Backend for HiddenBytes {
+    fn label(&self) -> String {
+        self.0.label()
+    }
+    fn read(&mut self) -> Result<ConfigBytes, BackendError> {
+        self.0.read()
+    }
+    fn plan(&mut self, curve: &FanCurve) -> Result<Plan, BackendError> {
+        let mut plan = self.0.plan(curve)?;
+        plan.untouched_equal = false;
+        Ok(plan)
+    }
+    fn write(&mut self, curve: &FanCurve) -> Result<Outcome, BackendError> {
+        self.0.write(curve)
+    }
+}
+
+#[test]
+fn a_plan_that_would_change_unlisted_bytes_cannot_be_confirmed() {
+    let backups = tempfile::tempdir().unwrap();
+    let device = FakeDevice::new(fixture("after-reflash.bin"), Arc::new(ManualClock::new()));
+    let mut backend = HiddenBytes(HeldDevice::new(
+        device,
+        "fake",
+        backups.path().to_path_buf(),
+    ));
+    let mut app = App::load(&mut backend).unwrap();
+
+    for action in [
+        Action::Edit,
+        Action::Decrease,
+        Action::Review,
+        Action::Confirm,
+    ] {
+        app.update(action, &mut backend);
+        app.tick(&mut backend);
+    }
+
+    assert_eq!(backend.0.device().writes_applied(), 0);
+    assert!(matches!(app.screen(), Screen::Review(_)));
+    assert!(matches!(app.status(), Some(Status::Error(text)) if text.contains("not shown")));
+}

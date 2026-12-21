@@ -30,6 +30,11 @@ pub enum Action {
     Quit,
 }
 
+/// A confirm must cover every byte the write changes, so a plan that would
+/// also change bytes outside its listed changes is never written from here.
+const UNLISTED_BYTES: &str =
+    "this write would also change bytes not shown in the review; nothing was written. Compare with aquaero-ctl diff";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Screen {
     Overview,
@@ -172,6 +177,11 @@ impl App {
             return;
         };
         match backend.plan(&curve) {
+            Ok(fresh) if !fresh.untouched_equal => {
+                self.screen = Screen::Review(fresh);
+                self.status = Some(Status::Error(UNLISTED_BYTES.to_string()));
+                return;
+            }
             Ok(fresh) if same_change(&fresh, &confirmed) => {}
             Ok(fresh) => {
                 self.screen = Screen::Review(fresh);
@@ -290,6 +300,10 @@ impl App {
 
     fn on_review(&mut self, action: Action, plan: Plan) {
         match action {
+            Action::Confirm if !plan.untouched_equal => {
+                self.status = Some(Status::Error(UNLISTED_BYTES.to_string()));
+                self.screen = Screen::Review(plan);
+            }
             Action::Confirm => {
                 self.screen = Screen::Writing(plan);
                 self.status = Some(Status::Info("writing…".to_string()));

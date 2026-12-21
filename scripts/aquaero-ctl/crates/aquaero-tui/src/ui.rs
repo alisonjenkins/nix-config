@@ -219,7 +219,7 @@ fn draw_plan(frame: &mut Frame, plan: &Plan, area: Rect) {
     }
     if !plan.untouched_equal {
         lines.push(Line::styled(
-            "warning: bytes outside these changes would change too",
+            "bytes outside these changes would change too; this cannot be written from here",
             Style::new().fg(Color::Red),
         ));
     }

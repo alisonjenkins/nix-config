@@ -115,6 +115,8 @@ not decoded yet.
 The write is the same path `aquaero-ctl` takes: a backup first, then the
 write, save and read-back. Just before it writes, the TUI plans again; if the
 device changed since the review, it shows the new plan and writes nothing.
+It also refuses a plan that would change bytes outside the changes it lists,
+since the review would not show them.
 Backup names have one-second precision, so a second write in the same second
 is refused (nothing is written) and can be retried.
 
