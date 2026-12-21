@@ -9,13 +9,13 @@
 
 use std::sync::Arc;
 
-use aquaero_ctl::dump::{dump, DumpOptions};
-use aquaero_ctl::error::{DumpError, HidError, SnapshotError};
-use aquaero_ctl::fake::{FakeDevice, Fault, ManualClock, OpKind};
-use aquaero_ctl::hid::CTRL_REPORT_ID;
-use aquaero_ctl::identity::{data_version, DATA_VERSION_OFFSET};
-use aquaero_ctl::snapshot::{ConfigBytes, ConfigSnapshot, CONFIG_LEN};
-use aquaero_ctl::timestamp::UtcTimestamp;
+use aquaero::dump::{dump, DumpOptions};
+use aquaero::error::{DumpError, HidError, SnapshotError};
+use aquaero::fake::{FakeDevice, Fault, ManualClock, OpKind};
+use aquaero::hid::CTRL_REPORT_ID;
+use aquaero::identity::{data_version, DATA_VERSION_OFFSET};
+use aquaero::snapshot::{ConfigBytes, ConfigSnapshot, CONFIG_LEN};
+use aquaero::timestamp::UtcTimestamp;
 
 /// A configuration with data version 1200, as read from the real device.
 fn config() -> ConfigBytes {

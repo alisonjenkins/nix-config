@@ -7,8 +7,8 @@
     clippy::panic
 )]
 
-use aquaero_ctl::curve::Point;
-use aquaero_ctl::desired::{DesiredError, DesiredState, Mode};
+use aquaero::curve::Point;
+use aquaero::desired::{DesiredError, DesiredState, Mode};
 
 const EXAMPLE: &str = r#"{"device_serial":null,"mode":"check","fans":{"4":{"sensor":1,"min_percent":30,"points":[{"temp":30,"percent":30},{"temp":45,"percent":100}]}}}"#;
 

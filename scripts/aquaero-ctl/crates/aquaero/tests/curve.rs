@@ -7,8 +7,8 @@
     clippy::panic
 )]
 
-use aquaero_ctl::curve::{FanCurve, Point};
-use aquaero_ctl::error::CurveError;
+use aquaero::curve::{FanCurve, Point};
+use aquaero::error::CurveError;
 use proptest::prelude::*;
 
 const DEVICE_POINTS: usize = 16;

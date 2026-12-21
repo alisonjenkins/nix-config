@@ -9,10 +9,10 @@
 
 use std::time::Duration;
 
-use aquaero_ctl::error::LockError;
-use aquaero_ctl::fake::ManualClock;
-use aquaero_ctl::hid::{Clock, CONTROL_GAP};
-use aquaero_ctl::lock::DeviceLock;
+use aquaero::error::LockError;
+use aquaero::fake::ManualClock;
+use aquaero::hid::{Clock, CONTROL_GAP};
+use aquaero::lock::DeviceLock;
 
 const MS: fn(u64) -> Duration = Duration::from_millis;
 
@@ -24,7 +24,7 @@ fn lock_path() -> (tempfile::TempDir, std::path::PathBuf) {
 
 #[test]
 fn the_default_lock_lives_in_the_user_runtime_dir_when_there_is_one() {
-    use aquaero_ctl::lock::default_lock_path;
+    use aquaero::lock::default_lock_path;
     use std::path::Path;
 
     assert_eq!(

@@ -7,9 +7,9 @@
     clippy::panic
 )]
 
-use aquaero_ctl::error::ProfileError;
-use aquaero_ctl::show::{render_text, show, to_json};
-use aquaero_ctl::snapshot::ConfigBytes;
+use aquaero::error::ProfileError;
+use aquaero::show::{render_text, show, to_json};
+use aquaero::snapshot::ConfigBytes;
 
 fn fixture(name: &str) -> ConfigBytes {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));

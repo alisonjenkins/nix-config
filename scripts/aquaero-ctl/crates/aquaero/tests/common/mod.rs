@@ -10,10 +10,10 @@
 
 use std::sync::Arc;
 
-use aquaero_ctl::fake::{FakeDevice, ManualClock};
-use aquaero_ctl::hid::CTRL_REPORT_ID;
-use aquaero_ctl::identity::DATA_VERSION_OFFSET;
-use aquaero_ctl::snapshot::{ConfigBytes, CONFIG_LEN};
+use aquaero::fake::{FakeDevice, ManualClock};
+use aquaero::hid::CTRL_REPORT_ID;
+use aquaero::identity::DATA_VERSION_OFFSET;
+use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
 
 pub const SERIAL: &str = "12345-54321";
 pub const FIRMWARE: u32 = 1036;

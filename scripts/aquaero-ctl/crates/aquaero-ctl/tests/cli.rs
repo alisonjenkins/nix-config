@@ -10,8 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use aquaero_ctl::snapshot::{ConfigBytes, ConfigSnapshot, CONFIG_LEN};
-use aquaero_ctl::timestamp::UtcTimestamp;
+use aquaero::snapshot::{ConfigBytes, ConfigSnapshot, CONFIG_LEN};
+use aquaero::timestamp::UtcTimestamp;
 
 fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_aquaero-ctl"))
@@ -248,7 +248,10 @@ fn dump_with_two_devices_and_no_serial_exits_four() {
 }
 
 fn fixture(name: &str) -> ConfigBytes {
-    let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!(
+        "{}/../aquaero/tests/fixtures/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
     ConfigBytes::new(std::fs::read(path).unwrap()).unwrap()
 }
 
@@ -417,9 +420,9 @@ fn plan_can_emit_json() {
 
 #[test]
 fn plan_against_a_snapshot_already_holding_the_state_says_so() {
-    use aquaero_ctl::curve::{FanCurve, Point};
-    use aquaero_ctl::plan::build_plan;
-    use aquaero_ctl::profile::Profile;
+    use aquaero::curve::{FanCurve, Point};
+    use aquaero::plan::build_plan;
+    use aquaero::profile::Profile;
 
     let dir = tempfile::tempdir().unwrap();
     let curve = FanCurve {
@@ -570,7 +573,7 @@ fn the_applying_command_with_no_aquaero_warns_and_exits_zero() {
 
 #[test]
 fn the_applying_command_exits_seven_while_another_instance_holds_the_lock() {
-    use aquaero_ctl::lock::DeviceLock;
+    use aquaero::lock::DeviceLock;
 
     let dir = tempfile::tempdir().unwrap();
     let sys = tempfile::tempdir().unwrap();

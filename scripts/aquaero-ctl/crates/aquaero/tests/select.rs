@@ -10,8 +10,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use aquaero_ctl::error::SelectError;
-use aquaero_ctl::select::{choose, discover, HidrawNode};
+use aquaero::error::SelectError;
+use aquaero::select::{choose, discover, HidrawNode};
 
 const AQUAERO: &str = "0003:00000C70:0000F001";
 const OTHER: &str = "0003:000026CE:000001A2";

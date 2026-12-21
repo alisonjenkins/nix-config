@@ -10,10 +10,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use aquaero_ctl::fake::{FakeDevice, ManualClock};
-use aquaero_ctl::hid::{read_config, HidDevice, CONTROL_GAP, CTRL_REPORT_ID};
-use aquaero_ctl::lock::{DeviceLock, SpacedDevice};
-use aquaero_ctl::snapshot::{ConfigBytes, CONFIG_LEN};
+use aquaero::fake::{FakeDevice, ManualClock};
+use aquaero::hid::{read_config, HidDevice, CONTROL_GAP, CTRL_REPORT_ID};
+use aquaero::lock::{DeviceLock, SpacedDevice};
+use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
 
 fn config(fill: u8) -> ConfigBytes {
     let mut bytes = vec![fill; CONFIG_LEN];

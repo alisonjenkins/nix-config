@@ -1,12 +1,12 @@
 //! Read and set the stored configuration of an Aquacomputer aquaero fan controller.
 
 pub mod apply;
-pub mod cli;
 pub mod curve;
 pub mod desired;
 pub mod diff;
 pub mod dump;
 pub mod error;
+#[cfg(feature = "fake")]
 pub mod fake;
 pub mod hid;
 pub mod hidraw;

@@ -12,26 +12,26 @@ use clap::{ArgAction, Parser, Subcommand};
 use thiserror::Error;
 use tracing_subscriber::EnvFilter;
 
-use crate::apply::{restore_config, ApplyOptions, ApplyReport};
-use crate::curve::FanCurve;
-use crate::desired::{DesiredError, DesiredState, Mode};
-use crate::diff::{diff, render_text, to_json, VolatileSet};
-use crate::dump::{dump, DumpOptions};
-use crate::error::{
+use aquaero::apply::{restore_config, ApplyOptions, ApplyReport};
+use aquaero::curve::FanCurve;
+use aquaero::desired::{DesiredError, DesiredState, Mode};
+use aquaero::diff::{diff, render_text, to_json, VolatileSet};
+use aquaero::dump::{dump, DumpOptions};
+use aquaero::error::{
     ApplyError, DumpError, HidError, LockError, ProfileError, RestoreError, SelectError,
     SnapshotError,
 };
-use crate::hid::{read_config, HidDevice, SystemClock};
-use crate::hidraw::{HidrawDevice, UNKNOWN_SERIAL};
-use crate::identity::data_version;
-use crate::lock::{default_lock_path, DeviceLock, SpacedDevice};
-use crate::plan::{build_plan, Change, Plan};
-use crate::profile::Profile;
-use crate::select::{choose, discover};
-use crate::show;
-use crate::snapshot::{ConfigBytes, ConfigSnapshot, SnapshotMeta};
-use crate::timestamp::UtcTimestamp;
-use crate::workflow::{apply_desired, plan_for_device, Outcome, ProfileInfo, WorkflowError};
+use aquaero::hid::{read_config, HidDevice, SystemClock};
+use aquaero::hidraw::{HidrawDevice, UNKNOWN_SERIAL};
+use aquaero::identity::data_version;
+use aquaero::lock::{default_lock_path, DeviceLock, SpacedDevice};
+use aquaero::plan::{build_plan, Change, Plan};
+use aquaero::profile::Profile;
+use aquaero::select::{choose, discover};
+use aquaero::show;
+use aquaero::snapshot::{ConfigBytes, ConfigSnapshot, SnapshotMeta};
+use aquaero::timestamp::UtcTimestamp;
+use aquaero::workflow::{apply_desired, plan_for_device, Outcome, ProfileInfo, WorkflowError};
 
 const EXIT_ERROR: u8 = 1;
 const EXIT_USAGE: u8 = 2;

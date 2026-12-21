@@ -10,13 +10,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use aquaero_ctl::error::HidError;
-use aquaero_ctl::fake::{FakeDevice, Fault, ManualClock};
-use aquaero_ctl::hid::{
+use aquaero::error::HidError;
+use aquaero::fake::{FakeDevice, Fault, ManualClock};
+use aquaero::hid::{
     read_config, Clock, HidDevice, CONTROL_GAP, CTRL_REPORT_ID, SECONDARY_REPORT_ID,
     SECONDARY_REPORT_LEN,
 };
-use aquaero_ctl::snapshot::{ConfigBytes, CONFIG_LEN};
+use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
 
 fn config(fill: u8) -> ConfigBytes {
     let mut bytes = vec![fill; CONFIG_LEN];

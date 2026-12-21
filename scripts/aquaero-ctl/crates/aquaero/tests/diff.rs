@@ -7,8 +7,8 @@
     clippy::panic
 )]
 
-use aquaero_ctl::diff::{diff, DiffRun, VolatileSet};
-use aquaero_ctl::snapshot::{ConfigBytes, CONFIG_LEN};
+use aquaero::diff::{diff, DiffRun, VolatileSet};
+use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
 use proptest::prelude::*;
 
 fn zeros() -> Vec<u8> {

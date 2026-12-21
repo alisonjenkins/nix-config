@@ -7,9 +7,9 @@
     clippy::panic
 )]
 
-use aquaero_ctl::error::SnapshotError;
-use aquaero_ctl::snapshot::{normalise_label, ConfigBytes, ConfigSnapshot, CONFIG_LEN};
-use aquaero_ctl::timestamp::UtcTimestamp;
+use aquaero::error::SnapshotError;
+use aquaero::snapshot::{normalise_label, ConfigBytes, ConfigSnapshot, CONFIG_LEN};
+use aquaero::timestamp::UtcTimestamp;
 use proptest::prelude::*;
 
 fn sample_bytes(seed: u8) -> ConfigBytes {

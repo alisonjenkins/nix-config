@@ -13,9 +13,9 @@
 
 use std::path::Path;
 
-use aquaero_ctl::error::HidError;
-use aquaero_ctl::hid::{HidDevice, CTRL_REPORT_ID};
-use aquaero_ctl::hidraw::HidrawDevice;
+use aquaero::error::HidError;
+use aquaero::hid::{HidDevice, CTRL_REPORT_ID};
+use aquaero::hidraw::HidrawDevice;
 
 #[test]
 fn opening_a_missing_node_names_the_path() {

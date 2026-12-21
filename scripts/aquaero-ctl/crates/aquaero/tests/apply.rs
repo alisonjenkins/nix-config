@@ -12,15 +12,15 @@ mod common;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use aquaero_ctl::apply::{apply_config, preview, ApplyOptions, ApplyReport, CommitReport};
-use aquaero_ctl::error::ApplyError;
-use aquaero_ctl::fake::{Fault, OpKind};
-use aquaero_ctl::hid::{
+use aquaero::apply::{apply_config, preview, ApplyOptions, ApplyReport, CommitReport};
+use aquaero::error::ApplyError;
+use aquaero::fake::{Fault, OpKind};
+use aquaero::hid::{
     HidDevice, CONTROL_GAP, CTRL_REPORT_ID, SECONDARY_REPORT_ID, SECONDARY_REPORT_LEN,
 };
-use aquaero_ctl::lock::{DeviceLock, SpacedDevice};
-use aquaero_ctl::snapshot::ConfigSnapshot;
-use aquaero_ctl::timestamp::UtcTimestamp;
+use aquaero::lock::{DeviceLock, SpacedDevice};
+use aquaero::snapshot::ConfigSnapshot;
+use aquaero::timestamp::UtcTimestamp;
 use common::{config, config_with, device_holding, FIRMWARE, SERIAL};
 
 fn options(dir: &std::path::Path) -> ApplyOptions {
@@ -247,7 +247,7 @@ fn operations_through_the_spaced_device_keep_the_gap() {
     let mut lock = DeviceLock::acquire(&lock_dir.path().join("l")).unwrap();
     let (dev, clock) = device_holding(config(0x11));
 
-    let mut spaced = aquaero_ctl::lock::SpacedDevice::new(dev, &mut lock, &clock);
+    let mut spaced = aquaero::lock::SpacedDevice::new(dev, &mut lock, &clock);
     apply_config(&mut spaced, &config(0x22), &options(backups.path()), now()).unwrap();
 
     let gaps = spaced.into_inner().observed_gaps();
@@ -261,7 +261,7 @@ fn a_configuration_with_the_wrong_report_id_is_refused_before_any_device_access(
     let (mut dev, _) = device_holding(config(0x11));
     let mut bytes = config(0x22).as_slice().to_vec();
     bytes[0] = 0x01;
-    let wrong = aquaero_ctl::snapshot::ConfigBytes::new(bytes).unwrap();
+    let wrong = aquaero::snapshot::ConfigBytes::new(bytes).unwrap();
 
     let err = apply_config(&mut dev, &wrong, &options(backups.path()), now()).unwrap_err();
 

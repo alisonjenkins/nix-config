@@ -11,12 +11,12 @@ mod common;
 
 use std::path::Path;
 
-use aquaero_ctl::apply::{restore_config, ApplyOptions, ApplyReport};
-use aquaero_ctl::diff::{diff, VolatileSet};
-use aquaero_ctl::error::{ApplyError, RestoreError};
-use aquaero_ctl::fake::Fault;
-use aquaero_ctl::snapshot::ConfigSnapshot;
-use aquaero_ctl::timestamp::UtcTimestamp;
+use aquaero::apply::{restore_config, ApplyOptions, ApplyReport};
+use aquaero::diff::{diff, VolatileSet};
+use aquaero::error::{ApplyError, RestoreError};
+use aquaero::fake::Fault;
+use aquaero::snapshot::ConfigSnapshot;
+use aquaero::timestamp::UtcTimestamp;
 use common::{config, config_with, device_holding, FIRMWARE, SERIAL};
 
 fn options(dir: &Path) -> ApplyOptions {
@@ -31,7 +31,7 @@ fn now() -> UtcTimestamp {
 }
 
 fn snapshot_of(
-    bytes: aquaero_ctl::snapshot::ConfigBytes,
+    bytes: aquaero::snapshot::ConfigBytes,
     serial: &str,
     firmware: u32,
 ) -> ConfigSnapshot {

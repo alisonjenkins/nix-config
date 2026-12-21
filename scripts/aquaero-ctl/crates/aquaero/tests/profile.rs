@@ -11,9 +11,9 @@
 
 use std::time::Duration;
 
-use aquaero_ctl::error::ProfileError;
-use aquaero_ctl::profile::{Profile, NO_SOURCE};
-use aquaero_ctl::snapshot::ConfigBytes;
+use aquaero::error::ProfileError;
+use aquaero::profile::{Profile, NO_SOURCE};
+use aquaero::snapshot::ConfigBytes;
 
 fn fixture(name: &str) -> ConfigBytes {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));

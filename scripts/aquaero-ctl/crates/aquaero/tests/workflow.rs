@@ -14,13 +14,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aquaero_ctl::curve::{FanCurve, Point};
-use aquaero_ctl::error::{ApplyError, CurveError, PlanError, ProfileError};
-use aquaero_ctl::fake::{FakeDevice, Fault, ManualClock, OpKind};
-use aquaero_ctl::hid::{CTRL_REPORT_ID, SECONDARY_REPORT_ID};
-use aquaero_ctl::snapshot::ConfigBytes;
-use aquaero_ctl::timestamp::UtcTimestamp;
-use aquaero_ctl::workflow::{apply_desired, plan_for_device, Outcome, WorkflowError};
+use aquaero::curve::{FanCurve, Point};
+use aquaero::error::{ApplyError, CurveError, PlanError, ProfileError};
+use aquaero::fake::{FakeDevice, Fault, ManualClock, OpKind};
+use aquaero::hid::{CTRL_REPORT_ID, SECONDARY_REPORT_ID};
+use aquaero::snapshot::ConfigBytes;
+use aquaero::timestamp::UtcTimestamp;
+use aquaero::workflow::{apply_desired, plan_for_device, Outcome, WorkflowError};
 
 fn fixture(name: &str) -> ConfigBytes {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));

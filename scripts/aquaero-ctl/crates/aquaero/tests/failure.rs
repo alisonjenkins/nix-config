@@ -12,11 +12,11 @@ mod common;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use aquaero_ctl::apply::{apply_config, ApplyOptions};
-use aquaero_ctl::error::{ApplyError, HidError};
-use aquaero_ctl::fake::{FakeDevice, Fault};
-use aquaero_ctl::snapshot::ConfigBytes;
-use aquaero_ctl::timestamp::UtcTimestamp;
+use aquaero::apply::{apply_config, ApplyOptions};
+use aquaero::error::{ApplyError, HidError};
+use aquaero::fake::{FakeDevice, Fault};
+use aquaero::snapshot::ConfigBytes;
+use aquaero::timestamp::UtcTimestamp;
 use common::{config, device_holding};
 
 fn options(dir: &Path) -> ApplyOptions {

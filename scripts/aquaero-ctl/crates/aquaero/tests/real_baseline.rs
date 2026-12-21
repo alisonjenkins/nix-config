@@ -12,9 +12,9 @@
 //! over hidraw with nothing written). Each assertion is something observed,
 //! not something assumed from the kernel driver.
 
-use aquaero_ctl::hid::CTRL_REPORT_ID;
-use aquaero_ctl::identity::data_version;
-use aquaero_ctl::snapshot::{ConfigBytes, CONFIG_LEN};
+use aquaero::hid::CTRL_REPORT_ID;
+use aquaero::identity::data_version;
+use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
 
 const FAN_STRUCT_BASE: usize = 0x20c;
 const FAN_STRUCT_STRIDE: usize = 0x14;
@@ -73,7 +73,7 @@ fn the_reflash_rewrote_the_configuration_but_not_its_header() {
     let before = baseline();
     let after = after_reflash();
 
-    let runs = aquaero_ctl::diff::diff(&before, &after, &aquaero_ctl::diff::VolatileSet::none());
+    let runs = aquaero::diff::diff(&before, &after, &aquaero::diff::VolatileSet::none());
 
     assert_eq!(runs.len(), 29);
     assert_eq!(runs.iter().map(|r| r.before.len()).sum::<usize>(), 106);

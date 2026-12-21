@@ -9,12 +9,12 @@
 
 //! Plans computed against dumps of the real device.
 
-use aquaero_ctl::curve::{FanCurve, Point};
-use aquaero_ctl::diff::{diff, VolatileSet};
-use aquaero_ctl::error::{CurveError, PlanError};
-use aquaero_ctl::plan::build_plan;
-use aquaero_ctl::profile::Profile;
-use aquaero_ctl::snapshot::ConfigBytes;
+use aquaero::curve::{FanCurve, Point};
+use aquaero::diff::{diff, VolatileSet};
+use aquaero::error::{CurveError, PlanError};
+use aquaero::plan::build_plan;
+use aquaero::profile::Profile;
+use aquaero::snapshot::ConfigBytes;
 
 fn fixture(name: &str) -> ConfigBytes {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
