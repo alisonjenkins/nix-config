@@ -3,7 +3,8 @@
 Read, compare and set the stored configuration of an Aquacomputer aquaero fan
 controller from Linux. It reads (`dump`, `diff`, `show`, `plan`,
 `list-backups`) and sets a fan curve (`apply`, `restore`); see
-`specs/008-aquaero-linux-config/`.
+`specs/008-aquaero-linux-config/`. `aquaero-tui` does the same from a terminal
+interface.
 
 It talks to the device through its `hidraw` node, from user space, and works
 beside the kernel's `aquacomputer_d5next` driver without unloading it.
@@ -83,6 +84,49 @@ Global options: `--json` for machine-readable output, `-v`/`-vv` for logging,
 skip the search, `--lock-file PATH` (default `$XDG_RUNTIME_DIR/aquaero-ctl.lock`
 when the session has a runtime directory, else `/run/aquaero-ctl.lock`).
 
+## Terminal interface
+
+`aquaero-tui` shows the same configuration in the terminal and edits one fan's
+curve:
+
+```
+aquaero-tui [--serial SERIAL | --hidraw PATH] [--lock-file PATH] [--backup-dir DIR]
+```
+
+With more than one aquaero connected and no `--serial`, it first lists them to
+pick from. The screen shows each fan's mode, minimum and maximum power, hold
+minimum power and controller, and the curve that drives the selected fan. A
+panel for live temperatures and fan speeds is a placeholder: those reports are
+not decoded yet.
+
+| Key | Does |
+|---|---|
+| `↑`/`↓` or `k`/`j` | move between fans, or between rows in the editor |
+| `Enter` or `e` | edit the selected fan (fan 4 only in this version) |
+| `←`/`→`, `h`/`l`, `Tab` | pick the temperature or percent column |
+| `+`/`-` | change the value by 0.5 °C or 1 % |
+| `]`/`[` (`PgUp`/`PgDn`) | change it ten times as much |
+| `p` | review what would be written |
+| `y` | write it, on the review screen only |
+| `Esc` | go back without writing |
+| `r` | read the device again |
+| `q` or `Ctrl-c` | quit |
+
+The write is the same path `aquaero-ctl` takes: a backup first, then the
+write, save and read-back. Just before it writes, the TUI plans again; if the
+device changed since the review, it shows the new plan and writes nothing.
+Backup names have one-second precision, so a second write in the same second
+is refused (nothing is written) and can be retried.
+
+For development, build with the `fake` feature to run against an in-memory
+device holding a dump; its backups go under the temp directory:
+
+```
+cargo run -p aquaero-tui --features fake -- --fake crates/aquaero/tests/fixtures/after-reflash.bin
+```
+
+The Nix package builds the TUI without that feature.
+
 ## Access to the device
 
 The `hidraw` node is root-owned by default. Either run with `sudo`, or give
@@ -130,6 +174,8 @@ The directory is a Cargo workspace:
   plans and the write path. It has no command-line dependencies. Its `fake`
   feature adds an in-memory device and clock for tests.
 - `crates/aquaero-ctl` is the command line on top of it.
+- `crates/aquaero-tui` is the terminal interface on top of it. Its state and
+  key handling are tested against the fake device; drawing is not.
 
 A GUI would go in `crates/aquaero-gui` and use the same library.
 
