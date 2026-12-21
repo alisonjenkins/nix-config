@@ -12,13 +12,13 @@
 use std::sync::Arc;
 
 use aquaero::curve::FanCurve;
+use aquaero::editor::backend::{Backend, BackendError, HeldDevice};
+use aquaero::editor::draft::{Column, Row};
 use aquaero::fake::{FakeDevice, ManualClock};
 use aquaero::plan::Plan;
 use aquaero::snapshot::ConfigBytes;
 use aquaero::workflow::Outcome;
 use aquaero_tui::app::{Action, App, Screen, Status};
-use aquaero_tui::backend::{Backend, BackendError, HeldDevice};
-use aquaero_tui::draft::{Column, Row};
 
 fn fixture(name: &str) -> ConfigBytes {
     let path = format!(

@@ -9,8 +9,8 @@ use aquaero::show::{show, Shown, ShownCurve, ShownFan};
 use aquaero::snapshot::ConfigBytes;
 use aquaero::workflow::Outcome;
 
-use crate::backend::{Backend, BackendError};
-use crate::draft::{Column, Draft, BIG_STEPS};
+use aquaero::editor::backend::{Backend, BackendError};
+use aquaero::editor::draft::{Column, Draft, BIG_STEPS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {

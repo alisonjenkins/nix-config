@@ -4,14 +4,14 @@
 use std::error::Error;
 use std::path::PathBuf;
 
-use aquaero::access::{self, Attempt, Locator, NodesError};
-use aquaero::curve::FanCurve;
-use aquaero::error::ApplyError;
-use aquaero::hid::{read_config, HidDevice};
-use aquaero::plan::Plan;
-use aquaero::snapshot::ConfigBytes;
-use aquaero::timestamp::UtcTimestamp;
-use aquaero::workflow::{apply_desired, plan_for_device, Outcome, WorkflowError};
+use crate::access::{self, Attempt, Locator, NodesError};
+use crate::curve::FanCurve;
+use crate::error::ApplyError;
+use crate::hid::{read_config, HidDevice};
+use crate::plan::Plan;
+use crate::snapshot::ConfigBytes;
+use crate::timestamp::UtcTimestamp;
+use crate::workflow::{apply_desired, plan_for_device, Outcome, WorkflowError};
 
 /// An error and its whole cause chain, on one line for the status bar.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

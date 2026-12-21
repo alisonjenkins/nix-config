@@ -9,10 +9,10 @@ use ratatui::crossterm::event::{self, Event};
 use ratatui::DefaultTerminal;
 
 use aquaero::access::{default_backup_dir, Locator};
+use aquaero::editor::backend::Backend;
+use aquaero::editor::backend::SystemDevice;
 use aquaero::select::discover;
 use aquaero_tui::app::App;
-use aquaero_tui::backend::Backend;
-use aquaero_tui::backend::SystemDevice;
 use aquaero_tui::keys;
 use aquaero_tui::picker::{Picked, Picker};
 use aquaero_tui::ui;
@@ -148,9 +148,9 @@ fn pick_device(
 fn fake_backend(dump: &std::path::Path) -> Result<Box<dyn Backend>, String> {
     use std::sync::Arc;
 
+    use aquaero::editor::backend::HeldDevice;
     use aquaero::fake::{FakeDevice, ManualClock};
     use aquaero::snapshot::ConfigBytes;
-    use aquaero_tui::backend::HeldDevice;
 
     let bytes =
         std::fs::read(dump).map_err(|error| format!("cannot read {}: {error}", dump.display()))?;

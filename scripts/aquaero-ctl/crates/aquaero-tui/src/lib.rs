@@ -2,8 +2,6 @@
 //! terminal so it can be tested against a fake device.
 
 pub mod app;
-pub mod backend;
-pub mod draft;
 pub mod keys;
 pub mod picker;
 pub mod ui;

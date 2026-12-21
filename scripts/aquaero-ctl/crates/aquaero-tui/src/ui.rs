@@ -9,9 +9,9 @@ use ratatui::Frame;
 use aquaero::plan::Plan;
 
 use crate::app::{App, Screen, Status};
-use crate::draft::{Column, Draft, Row};
 use crate::keys;
 use crate::picker::Picker;
+use aquaero::editor::draft::{Column, Draft, Row};
 
 pub fn draw(frame: &mut Frame, app: &App) {
     let [header, body, live, status, help] = Layout::vertical([

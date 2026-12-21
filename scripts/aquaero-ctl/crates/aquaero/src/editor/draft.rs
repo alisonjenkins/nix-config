@@ -1,7 +1,7 @@
 //! The curve being edited. Values are kept in hundredths, as the device
 //! stores them, so repeated steps add up exactly.
 
-use aquaero::curve::{FanCurve, Point};
+use crate::curve::{FanCurve, Point};
 
 /// Highest temperature (100 °C) and percentage (100 %), in hundredths.
 pub const MAX_HUNDREDTHS: i64 = 10_000;
