@@ -240,6 +240,26 @@
         "timeout": 600,
         "meaning": "removable"
       }
+    },
+    {
+      "id": "k3s-1.35",
+      "class": "tracked",
+      "kind": "overlay-override",
+      "site": {"file": "flake-modules/hosts/home-k8s-master-1/default.nix", "match": "package = pkgs.k3s_1_35;"},
+      "pinned": "k3s 1.35 (k3s_1_35) on home-k8s-master-1, home-k8s-server-1 and garage-node-x86_64",
+      "since": "2026-12-21",
+      "reviewed": "2026-12-21",
+      "review_by": "2027-01-29",
+      "reason": "Kubernetes upgrades one minor version at a time and an agent must not run a newer version than its server, so home-cluster-1 names its minor instead of following pkgs.k3s. Kubernetes 1.35 reaches end of life on 2027-02-28 (https://endoflife.date/kubernetes). The 1.34 pin before it was not registered: 1.34 reached end of life on 2026-10-27 with no warning, nixpkgs dropped it on 2026-12-06, and all three hosts stopped evaluating, which also blocked their kernel security updates.",
+      "removal": "Move to the next minor, never skipping one: read the Kubernetes and k3s release notes for removed flags and feature gates, change k3s_1_35 to the next k3s_1_NN in flake-modules/hosts/{home-k8s-master-1,home-k8s-server-1,garage-node-x86_64}/default.nix, and evaluate all three. In the same commit replace this entry with one for the new minor, with its end-of-life date in reason and the probe date 67 days before it. Deploy home-k8s-master-1 before the agents, with an etcd snapshot copied off the host first.",
+      "upstream": "https://kubernetes.io/releases/patch-releases/",
+      "probe": {
+        "type": "command",
+        "cmd": ["sh", "-c", "echo 'k3s 1.35 reaches end of life on 2027-02-28; plan the move to the next minor'; test \"$(echo \"${PINS_TODAY:-$(date -u +%F)}\" | tr -d -)\" -ge 20261223"],
+        "timeout": 30,
+        "meaning": "update-available"
+      },
+      "review_note": "The probe starts to pass on 2026-12-23, 67 days before end of life: 60 days' notice plus up to 7 days until the next weekly run. review_by is the backstop, 30 days before end of life."
     }
   ]
 }
