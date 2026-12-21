@@ -120,3 +120,27 @@ fn json_shape() {
     assert_eq!(curve["points"][2]["output_percent"], 3.6);
     assert!(curve["points"][0]["temperature"].is_f64());
 }
+
+#[test]
+fn fan_mode_and_hold_minimum_power() {
+    let before = show(&fixture("curve-controller-1.bin")).unwrap();
+    let fan = before.fans.iter().find(|f| f.fan == 4).unwrap();
+    assert!(!fan.hold_min_power);
+
+    let held = show(&fixture("hold-minimum-power-on.bin")).unwrap();
+    let fan = held.fans.iter().find(|f| f.fan == 4).unwrap();
+    assert!(fan.hold_min_power);
+
+    let pwm = show(&fixture("pwm-controlled.bin")).unwrap();
+    let fan = pwm.fans.iter().find(|f| f.fan == 4).unwrap();
+    assert_eq!(fan.mode, "PWM controlled");
+
+    let text = render_text(&pwm);
+    assert!(
+        text.contains("mode: PWM controlled, hold minimum power: "),
+        "{text}"
+    );
+    let json = to_json(&pwm);
+    assert_eq!(json["fans"][3]["mode"], "PWM controlled");
+    assert!(json["fans"][3]["hold_min_power"].is_boolean());
+}

@@ -15,6 +15,9 @@ pub struct ShownFan {
     pub min_hundredths: u16,
     pub max_hundredths: u16,
     pub controller: String,
+    /// The control mode in words.
+    pub mode: String,
+    pub hold_min_power: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +48,8 @@ pub fn show(config: &ConfigBytes) -> Result<Shown, ProfileError> {
                 min_hundredths: s.min_hundredths,
                 max_hundredths: s.max_hundredths,
                 controller: profile.describe_source(s.source),
+                mode: profile.describe_mode(s.mode),
+                hold_min_power: s.hold_min_power,
             })
         })
         .collect::<Result<Vec<_>, ProfileError>>()?;
@@ -86,11 +91,13 @@ pub fn render_text(shown: &Shown) -> String {
     for fan in &shown.fans {
         let _ = writeln!(
             out,
-            "fan {}: minimum {:.2} %, maximum {:.2} %, controller: {}",
+            "fan {}: minimum {:.2} %, maximum {:.2} %, controller: {}, mode: {}, hold minimum power: {}",
             fan.fan,
             units(fan.min_hundredths),
             units(fan.max_hundredths),
-            fan.controller
+            fan.controller,
+            fan.mode,
+            if fan.hold_min_power { "on" } else { "off" }
         );
     }
     for curve in &shown.curves {
@@ -123,6 +130,8 @@ pub fn to_json(shown: &Shown) -> Value {
                 "min_percent": units(fan.min_hundredths),
                 "max_percent": units(fan.max_hundredths),
                 "controller": fan.controller,
+                "mode": fan.mode,
+                "hold_min_power": fan.hold_min_power,
             })
         })
         .collect();
