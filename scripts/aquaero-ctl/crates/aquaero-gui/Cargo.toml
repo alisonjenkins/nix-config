@@ -1,0 +1,20 @@
+[package]
+name = "aquaero-gui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Graphical interface to view and edit the fan curve of an Aquacomputer aquaero"
+
+[features]
+# Development only: `--fake <snapshot.bin>` runs against an in-memory device.
+fake = ["aquaero/fake"]
+
+[dependencies]
+aquaero = { path = "../aquaero" }
+
+[dev-dependencies]
+aquaero = { path = "../aquaero", features = ["fake"] }
+tempfile = "3"
+
+[lints]
+workspace = true
