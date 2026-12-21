@@ -4,7 +4,7 @@ Read, compare and set the stored configuration of an Aquacomputer aquaero fan
 controller from Linux. It reads (`dump`, `diff`, `show`, `plan`,
 `list-backups`) and sets a fan curve (`apply`, `restore`); see
 `specs/008-aquaero-linux-config/`. `aquaero-tui` does the same from a terminal
-interface.
+interface, and `aquaero-gui` from a window.
 
 It talks to the device through its `hidraw` node, from user space, and works
 beside the kernel's `aquacomputer_d5next` driver without unloading it.
@@ -127,7 +127,36 @@ device holding a dump; its backups go under the temp directory:
 cargo run -p aquaero-tui --features fake -- --fake crates/aquaero/tests/fixtures/after-reflash.bin
 ```
 
-The Nix package builds the TUI without that feature.
+The Nix package builds the TUI and the GUI without that feature.
+
+## Graphical interface
+
+`aquaero-gui` opens a window with the same screens as the TUI and takes the
+same options:
+
+```
+aquaero-gui [--serial SERIAL | --hidraw PATH] [--lock-file PATH] [--backup-dir DIR]
+```
+
+With more than one aquaero connected and no `--serial`, it shows a button for
+each. The first screen lists the fans and plots the curve that drives the
+selected one. "Edit the fan 4 curve" opens the editor: drag a point on the
+plot, or type a temperature or power into the table below it. Values snap to
+the 0.5 °C and 1 % steps the device stores. "Review the change" shows each
+change as its old and new value, and "Write these changes" writes them.
+
+The write is the TUI's: both use the lib's editing session
+(`aquaero::editor`), so it backs up first, plans again just before writing,
+and refuses a plan that would change bytes the review does not list.
+
+It runs on Wayland or X11 through OpenGL. The Nix package wraps the binary
+with the windowing and GL libraries, which are loaded at run time. Under
+`cargo run` the same libraries must be on `LD_LIBRARY_PATH`. For development
+the `fake` feature works as in the TUI:
+
+```
+cargo run -p aquaero-gui --features fake -- --fake crates/aquaero/tests/fixtures/after-reflash.bin
+```
 
 ## Access to the device
 
@@ -173,13 +202,15 @@ reason.
 The directory is a Cargo workspace:
 
 - `crates/aquaero` is the library: device access, snapshots, profiles, curves,
-  plans and the write path. It has no command-line dependencies. Its `fake`
+  plans and the write path, and the editing session both interfaces share
+  (`editor`). It has no command-line dependencies. Its `fake`
   feature adds an in-memory device and clock for tests.
 - `crates/aquaero-ctl` is the command line on top of it.
 - `crates/aquaero-tui` is the terminal interface on top of it. Its state and
   key handling are tested against the fake device; drawing is not.
-
-A GUI would go in `crates/aquaero-gui` and use the same library.
+- `crates/aquaero-gui` is the window (egui). Its state is tested against the
+  fake device, and the window itself is clicked through headless with
+  egui_kittest.
 
 ```
 nix develop ./scripts/aquaero-ctl   # cargo, clippy, rustfmt

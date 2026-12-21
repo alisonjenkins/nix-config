@@ -86,6 +86,10 @@ scripts/aquaero-ctl/
     │   │   ├── curve.rs       # curve type, validation, encode and decode
     │   │   ├── plan.rs        # desired state versus device: what would change
     │   │   ├── apply.rs       # backup, write, verify, restore
+    │   │   ├── editor/        # what the TUI and GUI share
+    │   │   │   ├── backend.rs # Backend trait: held (fake) device or system hidraw device
+    │   │   │   ├── draft.rs   # editable curve and minimum power, in hundredths
+    │   │   │   └── session.rs # screens, review, re-plan and unlisted-bytes checks, confirmed write
     │   │   └── error.rs
     │   ├── profiles/
     │   │   └── <firmware>.toml  # added once the layout is verified
@@ -99,18 +103,25 @@ scripts/aquaero-ctl/
     │   │   └── cli.rs         # clap definitions, output, exit codes
     │   └── tests/
     │       └── cli.rs         # runs the built binary
-    └── aquaero-tui/           # lib + bin: terminal interface (ratatui) on the same lib
+    ├── aquaero-tui/           # lib + bin: terminal interface (ratatui) on the same lib
+    │   ├── Cargo.toml         # feature `fake` adds --fake <dump.bin>
+    │   ├── src/
+    │   │   ├── main.rs        # terminal setup, event loop, device choice
+    │   │   ├── app.rs         # key actions on the lib's editing session
+    │   │   ├── keys.rs        # key to action mapping and help lines
+    │   │   ├── picker.rs      # device picker when several are connected
+    │   │   └── ui.rs          # drawing only; live-readings panel is a placeholder
+    │   └── tests/
+    │       └── app.rs         # update logic against the fake device
+    └── aquaero-gui/           # lib + bin: window (egui/eframe, glow) on the same lib
         ├── Cargo.toml         # feature `fake` adds --fake <dump.bin>
         ├── src/
-        │   ├── main.rs        # terminal setup, event loop, device choice
-        │   ├── app.rs         # state and update: screens, edit, review, confirmed write
-        │   ├── backend.rs     # Backend trait: held (fake) device or system hidraw device
-        │   ├── draft.rs       # editable curve and minimum power, in hundredths
-        │   ├── keys.rs        # key to action mapping and help lines
-        │   ├── picker.rs      # device picker when several are connected
-        │   └── ui.rs          # drawing only; live-readings panel is a placeholder
+        │   ├── main.rs        # options, device discovery, eframe launch
+        │   ├── model.rs       # device choice and the editing session; write on the frame after it shows
+        │   └── view.rs        # drawing: picker, fans, draggable curve plot, review, write button
         └── tests/
-            └── app.rs         # update logic against the fake device
+            ├── model.rs       # state against the fake device
+            └── window.rs      # headless click-through with egui_kittest
 
 pkgs/aquaero-ctl/default.nix              # buildRustPackage, same pattern as pkgs/token-tools
 modules/hardware-aquaero-ctl.nix          # NixOS module and systemd oneshot
@@ -120,7 +131,7 @@ docs/aquaero-config.md                    # layout, discovery method, recovery
 docs/adr/0040-aquaero-config-in-user-space.md
 ```
 
-**Structure Decision**: a Cargo workspace under `scripts/`, because that is where this repository keeps its Rust tools and the package follows `pkgs/token-tools`. The device logic is the `aquaero` lib crate and the command line is the `aquaero-ctl` bin crate on top of it, so a GUI can be added as a further member (`crates/aquaero-gui`) on the same lib. The terminal interface `aquaero-tui` is already one: its state and update logic live in its own lib target and are tested against the fake device, and only drawing is left untested. The lib has no CLI dependencies, and the fake device is behind its `fake` feature. The NixOS module is one file because `modules/hardware-scarlett-mixer.nix` shows that is the convention for a single-device hardware module.
+**Structure Decision**: a Cargo workspace under `scripts/`, because that is where this repository keeps its Rust tools and the package follows `pkgs/token-tools`. The device logic is the `aquaero` lib crate and the command line is the `aquaero-ctl` bin crate on top of it, so a GUI can be added as a further member (`crates/aquaero-gui`) on the same lib. The terminal interface `aquaero-tui` and the window `aquaero-gui` are two: the editing session they share (draft, review, re-plan and write checks) lives in the lib's `editor` module and is tested against the fake device. The GUI's window is also clicked through headless. The lib has no CLI dependencies, and the fake device is behind its `fake` feature. The NixOS module is one file because `modules/hardware-scarlett-mixer.nix` shows that is the convention for a single-device hardware module.
 
 ## Delivery Order
 
