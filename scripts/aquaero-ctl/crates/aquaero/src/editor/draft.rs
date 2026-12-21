@@ -97,6 +97,26 @@ impl Draft {
             *value = value.saturating_add(delta).clamp(0, MAX_HUNDREDTHS);
         }
     }
+
+    /// Moves point `index` to a temperature (°C) and power (%), snapped to
+    /// the editor's steps and kept within 0 to 100.
+    pub fn set_point(&mut self, index: usize, temp: f64, percent: f64) {
+        if let Some(point) = self.points.get_mut(index) {
+            *point = (snapped(temp, TEMP_STEP), snapped(percent, PERCENT_STEP));
+        }
+    }
+
+    /// Sets the fan's minimum power (%), snapped and kept within 0 to 100.
+    pub fn set_min(&mut self, percent: f64) {
+        self.min = snapped(percent, PERCENT_STEP);
+    }
+}
+
+/// `value` in hundredths, rounded to a multiple of `step` and kept within
+/// 0 to 100.
+fn snapped(value: f64, step: i64) -> i64 {
+    let steps = (value * 100.0 / step as f64).round() as i64;
+    steps.saturating_mul(step).clamp(0, MAX_HUNDREDTHS)
 }
 
 fn hundredths(value: f64) -> i64 {
