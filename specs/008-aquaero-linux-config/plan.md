@@ -69,29 +69,36 @@ specs/008-aquaero-linux-config/
 
 ```text
 scripts/aquaero-ctl/
-├── Cargo.toml                 # lints table, deps
+├── Cargo.toml                 # workspace: members, shared package fields, lints table
 ├── Cargo.lock
-├── src/
-│   ├── main.rs                # argument parsing, exit codes only
-│   ├── lib.rs
-│   ├── cli.rs                 # clap definitions
-│   ├── hid.rs                 # HidDevice trait, hidraw implementation, node selection
-│   ├── lock.rs                # advisory lock and the 200 ms control gap
-│   ├── fake.rs                # in-memory device with failure injection and a manual clock (always compiled; small)
-│   ├── timestamp.rs           # UTC timestamps in ISO 8601 (extended and file-name forms) without a date-time crate
-│   ├── snapshot.rs            # read, write, name, hash, compare
-│   ├── diff.rs                # byte-position comparison with volatile marking
-│   ├── profile.rs             # firmware profile loading and lookup
-│   ├── curve.rs               # curve type, validation, encode and decode
-│   ├── plan.rs                # desired state versus device: what would change
-│   ├── apply.rs               # backup, write, verify, restore
-│   └── error.rs
-├── profiles/
-│   └── <firmware>.toml        # added once the layout is verified
-└── tests/
-    ├── apply.rs               # apply and restore against the fake device
-    ├── failure.rs             # injected failures
-    └── fixtures/              # redacted real dumps
+└── crates/
+    ├── aquaero/               # lib: everything a CLI or GUI shares
+    │   ├── Cargo.toml         # feature `fake`
+    │   ├── src/
+    │   │   ├── lib.rs
+    │   │   ├── hid.rs         # HidDevice trait, hidraw implementation, node selection
+    │   │   ├── lock.rs        # advisory lock and the 200 ms control gap
+    │   │   ├── fake.rs        # in-memory device with failure injection and a manual clock (feature `fake`)
+    │   │   ├── timestamp.rs   # UTC timestamps in ISO 8601 (extended and file-name forms) without a date-time crate
+    │   │   ├── snapshot.rs    # read, write, name, hash, compare
+    │   │   ├── diff.rs        # byte-position comparison with volatile marking
+    │   │   ├── profile.rs     # firmware profile loading and lookup
+    │   │   ├── curve.rs       # curve type, validation, encode and decode
+    │   │   ├── plan.rs        # desired state versus device: what would change
+    │   │   ├── apply.rs       # backup, write, verify, restore
+    │   │   └── error.rs
+    │   ├── profiles/
+    │   │   └── <firmware>.toml  # added once the layout is verified
+    │   └── tests/
+    │       ├── apply.rs       # apply and restore against the fake device
+    │       ├── failure.rs     # injected failures
+    │       └── fixtures/      # redacted real dumps, shared with the CLI tests
+    └── aquaero-ctl/           # bin: the command line on top of the lib
+        ├── src/
+        │   ├── main.rs
+        │   └── cli.rs         # clap definitions, output, exit codes
+        └── tests/
+            └── cli.rs         # runs the built binary
 
 pkgs/aquaero-ctl/default.nix              # buildRustPackage, same pattern as pkgs/token-tools
 modules/hardware-aquaero-ctl.nix          # NixOS module and systemd oneshot
@@ -101,7 +108,7 @@ docs/aquaero-config.md                    # layout, discovery method, recovery
 docs/adr/0040-aquaero-config-in-user-space.md
 ```
 
-**Structure Decision**: one crate with a library plus binary under `scripts/`, because that is where this repository keeps its Rust tools and the package follows `pkgs/token-tools`. The NixOS module is one file because `modules/hardware-scarlett-mixer.nix` shows that is the convention for a single-device hardware module.
+**Structure Decision**: a Cargo workspace under `scripts/`, because that is where this repository keeps its Rust tools and the package follows `pkgs/token-tools`. The device logic is the `aquaero` lib crate and the command line is the `aquaero-ctl` bin crate on top of it, so a GUI can be added as a third member (`crates/aquaero-gui`) on the same lib. The lib has no CLI dependencies, and the fake device is behind its `fake` feature. The NixOS module is one file because `modules/hardware-scarlett-mixer.nix` shows that is the convention for a single-device hardware module.
 
 ## Delivery Order
 

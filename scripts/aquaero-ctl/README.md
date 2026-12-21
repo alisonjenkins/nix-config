@@ -119,12 +119,22 @@ from Linux; shut it down first.
 A snapshot's `.json` holds the device's serial number (it is the USB serial;
 the 2707 bytes in the `.bin` do not contain it, observed). Use `--redact-serial`
 to clear it in the metadata before committing a snapshot. The fixtures under
-`tests/fixtures/` are committed as bare `.bin` files for that reason.
+`crates/aquaero/tests/fixtures/` are committed as bare `.bin` files for that
+reason.
 
 ## Development
 
+The directory is a Cargo workspace:
+
+- `crates/aquaero` is the library: device access, snapshots, profiles, curves,
+  plans and the write path. It has no command-line dependencies. Its `fake`
+  feature adds an in-memory device and clock for tests.
+- `crates/aquaero-ctl` is the command line on top of it.
+
+A GUI would go in `crates/aquaero-gui` and use the same library.
+
 ```
 nix develop ./scripts/aquaero-ctl   # cargo, clippy, rustfmt
-cargo test
+cargo test --workspace
 nix build .#aquaero-ctl             # also runs cargo fmt --check and clippy -D warnings
 ```
