@@ -10,6 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use aquaero::live::{encode, sample_readings};
 use aquaero::snapshot::{ConfigBytes, ConfigSnapshot, CONFIG_LEN};
 use aquaero::timestamp::UtcTimestamp;
 
@@ -783,4 +784,107 @@ fn the_default_backup_directory_falls_back_to_home() {
 
     assert_eq!(code(&out), 0, "{}", stderr(&out));
     assert!(stdout(&out).contains(s(&newer)), "{}", stdout(&out));
+}
+
+const VENDOR_DESCRIPTOR: &[u8] = &[0x06, 0x00, 0xff, 0x09, 0x01, 0xa1, 0x01];
+
+/// A tree whose one node is a regular file holding `report`: a read returns
+/// it, then end of file, which reads as the device unplugged.
+fn status_tree(dir: &Path, report: &[u8]) {
+    one_node_tree(dir);
+    std::fs::write(
+        dir.join("class/hidraw/hidraw0/device/report_descriptor"),
+        VENDOR_DESCRIPTOR,
+    )
+    .unwrap();
+    std::fs::write(dir.join("hidraw0"), report).unwrap();
+}
+
+fn status(dir: &Path, extra: &[&str]) -> Output {
+    let mut args = vec!["--sysfs-root", s(dir), "--dev-dir", s(dir)];
+    args.extend_from_slice(extra);
+    run(&args)
+}
+
+#[test]
+fn status_prints_the_live_readings() {
+    let dir = tempfile::tempdir().unwrap();
+    status_tree(dir.path(), &encode(&sample_readings(true)));
+
+    let out = status(dir.path(), &["status"]);
+
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.contains("aquaero 21998-56576 firmware 2104"), "{text}");
+    assert!(text.contains("Sensor 1: 35.29 °C"), "{text}");
+    assert!(text.contains("Fan 4: 897 rpm, 12.08 V"), "{text}");
+}
+
+#[test]
+fn status_can_emit_json() {
+    let dir = tempfile::tempdir().unwrap();
+    status_tree(dir.path(), &encode(&sample_readings(false)));
+
+    let out = status(dir.path(), &["--json", "status"]);
+
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    let value: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(value["supply"], "not_detected");
+    assert_eq!(value["sensors_c"][0], 35.29);
+    assert_eq!(value["fans"][3]["rpm"], 897);
+}
+
+#[test]
+fn status_takes_no_lock() {
+    let dir = tempfile::tempdir().unwrap();
+    status_tree(dir.path(), &encode(&sample_readings(true)));
+    let lock_path = dir.path().join("lock");
+    let _held = aquaero::lock::DeviceLock::acquire(&lock_path).unwrap();
+
+    let out = status(dir.path(), &["--lock-file", s(&lock_path), "status"]);
+
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+}
+
+#[test]
+fn status_watch_stops_with_an_error_when_the_device_goes() {
+    let dir = tempfile::tempdir().unwrap();
+    status_tree(dir.path(), &encode(&sample_readings(true)));
+
+    let out = status(dir.path(), &["--json", "status", "--watch"]);
+
+    assert_eq!(code(&out), 1);
+    assert_eq!(stdout(&out).lines().count(), 1, "{}", stdout(&out));
+    assert!(
+        stderr(&out).contains("lost the live readings"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn status_from_an_interface_without_the_report_exits_one_and_says_why() {
+    let dir = tempfile::tempdir().unwrap();
+    status_tree(dir.path(), &[0x01, 0, 0]);
+
+    let out = status(dir.path(), &["status", "--timeout", "1"]);
+
+    assert_eq!(code(&out), 1);
+    assert!(
+        stderr(&out).contains("does not send the status report"),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn status_with_no_aquaero_connected_exits_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = status(dir.path(), &["status"]);
+    assert_eq!(code(&out), 1);
+    assert!(
+        stderr(&out).contains("no aquaero is connected"),
+        "{}",
+        stderr(&out)
+    );
 }

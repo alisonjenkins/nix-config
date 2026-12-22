@@ -18,6 +18,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [dev-dependencies]
+aquaero = { path = "../aquaero", features = ["fake"] }
 tempfile = "3"
 
 [lints]

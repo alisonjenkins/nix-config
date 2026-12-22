@@ -6,6 +6,7 @@ use std::fs;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::{ArgAction, Parser, Subcommand};
 use thiserror::Error;
@@ -18,11 +19,12 @@ use aquaero::desired::{DesiredError, DesiredState, Mode};
 use aquaero::diff::{diff, render_text, to_json, VolatileSet};
 use aquaero::dump::{dump, DumpOptions};
 use aquaero::error::{
-    ApplyError, DumpError, HidError, LockError, ProfileError, RestoreError, SelectError,
-    SnapshotError,
+    ApplyError, DumpError, HidError, LiveAccessError, LockError, ProfileError, ReadLiveError,
+    RestoreError, SelectError, SnapshotError,
 };
-use aquaero::hid::{read_config, HidDevice};
+use aquaero::hid::{read_config, HidDevice, ReportSource};
 use aquaero::identity::data_version;
+use aquaero::live::next_readings;
 use aquaero::plan::{build_plan, Change, Plan};
 use aquaero::profile::Profile;
 use aquaero::show;
@@ -140,6 +142,16 @@ enum Command {
         #[arg(long)]
         backup_dir: Option<PathBuf>,
     },
+    /// Show the live readings: temperatures, fans and the 12 V supply
+    /// (read-only; takes no lock).
+    Status {
+        /// Keep printing every new reading until interrupted.
+        #[arg(long)]
+        watch: bool,
+        /// Seconds to wait for a status report before giving up on a node.
+        #[arg(long, default_value_t = 3)]
+        timeout: u64,
+    },
     /// List the automatic backups, newest first (no device access).
     ListBackups {
         /// Where the backups are kept (same default as for the writing commands).
@@ -233,6 +245,18 @@ enum CliError {
     #[error("no hidraw node answered with the configuration report")]
     NoNodeAnswered { failures: Vec<HidError> },
 
+    #[error("cannot read the live readings")]
+    Live {
+        #[source]
+        source: LiveAccessError,
+    },
+
+    #[error("lost the live readings")]
+    LiveRead {
+        #[source]
+        source: ReadLiveError,
+    },
+
     #[error("cannot write the output")]
     Output {
         #[source]
@@ -246,6 +270,15 @@ impl CliError {
             CliError::Select {
                 source: SelectError::Ambiguous { .. } | SelectError::SerialNotFound { .. },
             } => EXIT_AMBIGUOUS,
+            CliError::Live {
+                source:
+                    LiveAccessError::Select(
+                        SelectError::Ambiguous { .. } | SelectError::SerialNotFound { .. },
+                    ),
+            } => EXIT_AMBIGUOUS,
+            CliError::Live {
+                source: LiveAccessError::NoNodeAnswered { failures },
+            } if failures.iter().any(live_permission_denied) => EXIT_PERMISSION,
             CliError::Lock {
                 source: LockError::Held { .. },
             } => EXIT_LOCKED,
@@ -277,6 +310,11 @@ impl CliError {
             CliError::NoNodeAnswered { failures } if failures.iter().any(is_permission_denied) => {
                 Some("the hidraw node needs read and write access: run as root, or add a udev rule for it")
             }
+            CliError::Live {
+                source: LiveAccessError::NoNodeAnswered { failures },
+            } if failures.iter().any(live_permission_denied) => {
+                Some("the hidraw node needs read access: run as root, or add a udev rule for it")
+            }
             CliError::Lock {
                 source: LockError::Held { .. },
             } => Some("wait for the other aquaero-ctl to finish"),
@@ -301,6 +339,10 @@ fn write_failed(error: &ApplyError) -> bool {
 
 fn is_permission_denied(error: &HidError) -> bool {
     matches!(error, HidError::Open { source, .. } if source.kind() == io::ErrorKind::PermissionDenied)
+}
+
+fn live_permission_denied(error: &ReadLiveError) -> bool {
+    matches!(error, ReadLiveError::Hid(hid) if is_permission_denied(hid))
 }
 
 /// Parses the command line, runs the command, prints its output and returns
@@ -379,8 +421,36 @@ fn execute(cli: &Cli) -> Result<u8, CliError> {
             yes,
             backup_dir,
         } => run_restore(cli, snapshot, *yes, backup_dir.as_deref()).map(|()| 0),
+        Command::Status { watch, timeout } => {
+            run_status(cli, *watch, Duration::from_secs(*timeout)).map(|()| 0)
+        }
         Command::ListBackups { backup_dir } => {
             run_list_backups(cli, backup_dir.as_deref()).map(|()| 0)
+        }
+    }
+}
+
+fn run_status(cli: &Cli, watch: bool, timeout: Duration) -> Result<(), CliError> {
+    let (mut reader, mut readings) = locator(cli)
+        .open_live(cli.serial.as_deref(), timeout)
+        .map_err(|source| CliError::Live { source })?;
+    tracing::debug!(node = %reader.path().display(), "reading live status");
+    loop {
+        if cli.json {
+            emit(&format!("{}\n", readings.to_json()))?;
+        } else {
+            emit(&readings.render_text())?;
+        }
+        if !watch {
+            return Ok(());
+        }
+        io::stdout()
+            .flush()
+            .map_err(|source| CliError::Output { source })?;
+        readings =
+            next_readings(&mut reader, timeout).map_err(|source| CliError::LiveRead { source })?;
+        if !cli.json {
+            emit("\n")?;
         }
     }
 }
