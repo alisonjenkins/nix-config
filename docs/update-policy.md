@@ -73,6 +73,11 @@ names it.
   (`rebaseWhen: conflicted`). Renovate used to rebase it after every landing,
   which reran its checks and filled the shared runners. Its checks can be
   older than main; the merge train tests the merged result before landing it.
+- **Renovate works at night.** It opens and rebases PRs from 01:00 to 04:59 UK
+  time (`schedule`, `updateNotScheduled: false`), when power is cheap and
+  nobody waits for the home runners. In the day its rebases filled the
+  runners, and each landing made the running merge train start over. Security
+  fixes and the **own** tier are not held back.
 - **New sources are never auto-merged.** Adding a flake input, image, chart
   or action, or changing an existing one's owner or URL, needs a human, and
   the PR must add its tier entry.
