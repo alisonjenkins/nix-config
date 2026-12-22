@@ -8,7 +8,7 @@ use crate::access::{self, Attempt, Locator, NodesError};
 use crate::curve::FanCurve;
 use crate::error::ApplyError;
 use crate::hid::{read_config, HidDevice};
-use crate::plan::Plan;
+use crate::plan::{Plan, Sharing};
 use crate::snapshot::ConfigBytes;
 use crate::timestamp::UtcTimestamp;
 use crate::workflow::{apply_desired, plan_for_device, Outcome, WorkflowError};
@@ -72,15 +72,20 @@ impl<D: HidDevice> Backend for HeldDevice<D> {
     }
 
     fn plan(&mut self, curve: &FanCurve) -> Result<Plan, BackendError> {
-        plan_for_device(&mut self.device, curve)
-            .map(|(_, plan)| plan)
-            .map_err(|error| BackendError::from_error(&error))
+        plan_for_device(
+            &mut self.device,
+            std::slice::from_ref(curve),
+            Sharing::Refuse,
+        )
+        .map(|(_, plan)| plan)
+        .map_err(|error| BackendError::from_error(&error))
     }
 
     fn write(&mut self, curve: &FanCurve) -> Result<Outcome, BackendError> {
         apply_desired(
             &mut self.device,
-            curve,
+            std::slice::from_ref(curve),
+            Sharing::Refuse,
             false,
             &self.backup_dir,
             UtcTimestamp::now(),
@@ -156,11 +161,23 @@ impl Backend for SystemDevice {
     }
 
     fn plan(&mut self, curve: &FanCurve) -> Result<Plan, BackendError> {
-        self.run(|device| plan_for_device(device, curve).map(|(_, plan)| plan))
+        self.run(|device| {
+            plan_for_device(device, std::slice::from_ref(curve), Sharing::Refuse)
+                .map(|(_, plan)| plan)
+        })
     }
 
     fn write(&mut self, curve: &FanCurve) -> Result<Outcome, BackendError> {
         let backup_dir = self.backup_dir.clone();
-        self.run(|device| apply_desired(device, curve, false, &backup_dir, UtcTimestamp::now()))
+        self.run(|device| {
+            apply_desired(
+                device,
+                std::slice::from_ref(curve),
+                Sharing::Refuse,
+                false,
+                &backup_dir,
+                UtcTimestamp::now(),
+            )
+        })
     }
 }

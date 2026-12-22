@@ -394,6 +394,36 @@ fn plan_lists_each_change_with_its_byte_positions() {
 }
 
 #[test]
+fn plan_covers_every_fan_in_the_desired_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let snap = fixture_snapshot(dir.path(), "after-reflash.bin");
+    let fan = r#"{"sensor": 1, "min_percent": 30.0, "points": [{"temp": 30.0, "percent": 30.0}, {"temp": 45.0, "percent": 100.0}]}"#;
+    let text = format!(r#"{{"fans": {{"1": {fan}, "4": {fan}}}}}"#);
+    let desired = write_desired(dir.path(), &text);
+
+    let out = run(&["plan", "--desired", s(&desired), "--snapshot", s(&snap)]);
+
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    let text = stdout(&out);
+    assert!(text.contains("fan 1 controller: "), "{text}");
+    assert!(text.contains("fan 4 controller: "), "{text}");
+    assert!(!text.contains("fan 1 control mode"), "{text}");
+}
+
+#[test]
+fn plan_refuses_pwm_on_a_fan_that_cannot_send_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let snap = fixture_snapshot(dir.path(), "after-reflash.bin");
+    let text = r#"{"fans": {"2": {"sensor": 1, "mode": "pwm", "min_percent": 30.0, "points": [{"temp": 30.0, "percent": 30.0}, {"temp": 45.0, "percent": 100.0}]}}}"#;
+    let desired = write_desired(dir.path(), text);
+
+    let out = run(&["plan", "--desired", s(&desired), "--snapshot", s(&snap)]);
+
+    assert_ne!(code(&out), 0);
+    assert!(stderr(&out).contains("fan 2"), "{}", stderr(&out));
+}
+
+#[test]
 fn plan_can_emit_json() {
     let dir = tempfile::tempdir().unwrap();
     let snap = fixture_snapshot(dir.path(), "after-reflash.bin");

@@ -18,6 +18,7 @@ use aquaero::curve::{FanCurve, Point};
 use aquaero::error::{ApplyError, CurveError, PlanError, ProfileError};
 use aquaero::fake::{FakeDevice, Fault, ManualClock, OpKind};
 use aquaero::hid::{CTRL_REPORT_ID, SECONDARY_REPORT_ID};
+use aquaero::plan::Sharing;
 use aquaero::snapshot::ConfigBytes;
 use aquaero::timestamp::UtcTimestamp;
 use aquaero::workflow::{apply_desired, plan_for_device, Outcome, WorkflowError};
@@ -70,7 +71,15 @@ fn check_mode_reports_drift_and_writes_nothing() {
     let backups = tempfile::tempdir().unwrap();
     let mut dev = device(fixture("after-reflash.bin"));
 
-    let outcome = apply_desired(&mut dev, &desired(), true, backups.path(), now()).unwrap();
+    let outcome = apply_desired(
+        &mut dev,
+        &[desired()],
+        Sharing::Refuse,
+        true,
+        backups.path(),
+        now(),
+    )
+    .unwrap();
 
     match outcome {
         Outcome::Drift { plan, .. } => assert!(!plan.changes.is_empty()),
@@ -87,7 +96,15 @@ fn apply_backs_up_writes_saves_and_verifies() {
     let original = fixture("after-reflash.bin");
     let mut dev = device(original.clone());
 
-    let outcome = apply_desired(&mut dev, &desired(), false, backups.path(), now()).unwrap();
+    let outcome = apply_desired(
+        &mut dev,
+        &[desired()],
+        Sharing::Refuse,
+        false,
+        backups.path(),
+        now(),
+    )
+    .unwrap();
 
     let Outcome::Applied { backup, plan, .. } = outcome else {
         panic!("expected a write");
@@ -121,11 +138,27 @@ fn apply_backs_up_writes_saves_and_verifies() {
 fn a_second_apply_writes_nothing() {
     let backups = tempfile::tempdir().unwrap();
     let mut dev = device(fixture("after-reflash.bin"));
-    apply_desired(&mut dev, &desired(), false, backups.path(), now()).unwrap();
+    apply_desired(
+        &mut dev,
+        &[desired()],
+        Sharing::Refuse,
+        false,
+        backups.path(),
+        now(),
+    )
+    .unwrap();
     let writes = dev.writes_applied();
     let backups_after_first = files_in(backups.path());
 
-    let again = apply_desired(&mut dev, &desired(), false, backups.path(), now()).unwrap();
+    let again = apply_desired(
+        &mut dev,
+        &[desired()],
+        Sharing::Refuse,
+        false,
+        backups.path(),
+        now(),
+    )
+    .unwrap();
 
     assert!(matches!(again, Outcome::AlreadyApplied { .. }));
     assert_eq!(dev.writes_applied(), writes);
@@ -139,7 +172,15 @@ fn a_configuration_version_with_no_profile_is_refused_before_anything_else() {
     bytes[2] = 0xb1; // data version 1201
     let mut dev = device(ConfigBytes::new(bytes).unwrap());
 
-    let err = apply_desired(&mut dev, &desired(), false, backups.path(), now()).unwrap_err();
+    let err = apply_desired(
+        &mut dev,
+        &[desired()],
+        Sharing::Refuse,
+        false,
+        backups.path(),
+        now(),
+    )
+    .unwrap_err();
 
     assert!(
         matches!(
@@ -161,7 +202,15 @@ fn an_invalid_curve_is_refused_after_reads_only() {
     let mut curve = desired();
     curve.points.truncate(1);
 
-    let err = apply_desired(&mut dev, &curve, false, backups.path(), now()).unwrap_err();
+    let err = apply_desired(
+        &mut dev,
+        &[curve],
+        Sharing::Refuse,
+        false,
+        backups.path(),
+        now(),
+    )
+    .unwrap_err();
 
     assert!(
         matches!(
@@ -184,7 +233,15 @@ fn a_rejected_write_names_the_backup_and_how_to_restore_it() {
     let mut dev = device(fixture("after-reflash.bin"));
     dev.inject(Fault::RejectNextWrite);
 
-    let err = apply_desired(&mut dev, &desired(), false, backups.path(), now()).unwrap_err();
+    let err = apply_desired(
+        &mut dev,
+        &[desired()],
+        Sharing::Refuse,
+        false,
+        backups.path(),
+        now(),
+    )
+    .unwrap_err();
 
     match &err {
         WorkflowError::Apply {
@@ -200,7 +257,7 @@ fn a_rejected_write_names_the_backup_and_how_to_restore_it() {
 fn planning_alone_reads_only_and_saves_nothing() {
     let mut dev = device(fixture("after-reflash.bin"));
 
-    let (profile, plan) = plan_for_device(&mut dev, &desired()).unwrap();
+    let (profile, plan) = plan_for_device(&mut dev, &[desired()], Sharing::Refuse).unwrap();
 
     assert_eq!(profile.data_version(), 1200);
     assert!(!plan.changes.is_empty());
