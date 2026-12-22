@@ -7,4 +7,8 @@
   # EOL vendored Electron 39.2.7; see pins/registry.json
   # keybase-gui-6.6.3-insecure.
   "keybase-gui-6.6.3"
+  # Insecure only for private repos (unencrypted node-to-node traffic);
+  # ali-desktop runs the rad CLI and a user node. See pins/registry.json
+  # radicle-node-1.10.3-insecure.
+  "radicle-node-1.10.3"
 ]

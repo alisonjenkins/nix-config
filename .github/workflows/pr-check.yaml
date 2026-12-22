@@ -29,6 +29,14 @@ name: PR check
 # persistent /nix/store this repo's flake inputs and closures expect, same
 # reason build-and-cache.yaml/update.yaml/closure-report.yaml all use it.
 #
+# The merge train's PR (head queue/train) runs on nix-config-train-amd64, a
+# scale set of its own on the same node (home-cluster,
+# helmreleases/nix-config-train-amd64.yaml). Each landing makes Renovate
+# rebase its open PRs, and their checks took all four shared runners just as
+# the next train started: on 2026-12-22 a train waited 16 minutes for one.
+# These two jobs are the train's required checks, so nothing else may use
+# that label.
+#
 # Fork-PR guard: this repo has one collaborator (you), so the realistic
 # fork-PR exposure is low, but the backstop costs nothing and matches every
 # other self-hosted workflow here — a forked PR gets no run at all, so it
@@ -48,7 +56,7 @@ concurrency:
 
 jobs:
   flake-check:
-    runs-on: home-nix-builder-amd64
+    runs-on: ${{ github.head_ref == 'queue/train' && 'nix-config-train-amd64' || 'home-nix-builder-amd64' }}
     timeout-minutes: 30
     if: ${{ github.event.pull_request.head.repo.fork != true }}
     permissions:
@@ -86,7 +94,7 @@ jobs:
   # twice (base and head), so it is a separate job with its own, longer
   # timeout.
   cve-scan:
-    runs-on: home-nix-builder-amd64
+    runs-on: ${{ github.head_ref == 'queue/train' && 'nix-config-train-amd64' || 'home-nix-builder-amd64' }}
     timeout-minutes: 90
     if: ${{ github.event.pull_request.head.repo.fork != true }}
     permissions:
@@ -125,7 +133,7 @@ jobs:
       # from NVD's "modified" feed before scanning, as it does now.
       - name: Restore vulnix's NVD data
         if: steps.scope.outputs.scan == 'true'
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/vulnix
           key: vulnix-nvd-${{ runner.os }}-${{ github.run_id }}
@@ -134,7 +142,7 @@ jobs:
       # evaluated as its head: the base's host derivations are read from the
       # evaluation cache in the host's GC-root drop box instead of evaluated
       # again (docs/adr/0074). Only the train's own run records its head; a
-      # miss of any host falls back to evaluating the base.
+      # host without an entry is evaluated on the base.
       - name: vulnix, base against head
         if: steps.scope.outputs.scan == 'true'
         env:

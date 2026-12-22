@@ -10,10 +10,10 @@ use rustix::fs::{Mode, OFlags};
 use rustix::io::Errno;
 use rustix::mm::{MapFlags, ProtFlags};
 use sys::{
-    V4l2Buffer, V4l2Format, V4l2Fract, V4l2PixFormat, V4l2RequestBuffers, V4l2Streamparm,
-    V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_BUF_TYPE_VIDEO_OUTPUT, V4L2_CAP_DEVICE_CAPS,
+    V4l2Buffer, V4l2EventSubscription, V4l2Format, V4l2Fract, V4l2PixFormat, V4l2RequestBuffers,
+    V4l2Streamparm, V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_BUF_TYPE_VIDEO_OUTPUT, V4L2_CAP_DEVICE_CAPS,
     V4L2_CAP_STREAMING, V4L2_CAP_VIDEO_CAPTURE, V4L2_CAP_VIDEO_OUTPUT, V4L2_COLORSPACE_SRGB,
-    V4L2_FIELD_NONE, V4L2_MEMORY_MMAP,
+    V4L2_EVENT_PRI_CLIENT_USAGE, V4L2_EVENT_SUB_FL_SEND_INITIAL, V4L2_FIELD_NONE, V4L2_MEMORY_MMAP,
 };
 use thiserror::Error;
 
@@ -120,6 +120,11 @@ pub trait Device {
     fn stream_on(&mut self) -> Result<(), DeviceError>;
     fn stream_off(&mut self) -> Result<(), DeviceError>;
     fn poll_fd(&self) -> Option<BorrowedFd<'_>>;
+    /// Asks an output device to report when a reader starts or stops streaming.
+    /// Fails on a driver without the event.
+    fn watch_readers(&mut self) -> Result<(), DeviceError>;
+    /// Whether a reader streams now, if that was reported since the last call.
+    fn reader_change(&mut self) -> Result<Option<bool>, DeviceError>;
 }
 
 struct MappedBuffer {
@@ -344,6 +349,29 @@ impl Device for V4l2Device {
 
     fn poll_fd(&self) -> Option<BorrowedFd<'_>> {
         Some(self.fd.as_fd())
+    }
+
+    fn watch_readers(&mut self) -> Result<(), DeviceError> {
+        let sub = V4l2EventSubscription {
+            type_: V4L2_EVENT_PRI_CLIENT_USAGE,
+            id: 0,
+            flags: V4L2_EVENT_SUB_FL_SEND_INITIAL,
+            reserved: [0; 5],
+        };
+        sys::subscribe_event(self.fd.as_fd(), sub)
+            .map_err(|errno| ioctl_error(&self.path, "VIDIOC_SUBSCRIBE_EVENT", errno))
+    }
+
+    fn reader_change(&mut self) -> Result<Option<bool>, DeviceError> {
+        match sys::dqevent(self.fd.as_fd()) {
+            // The driver keeps only the newest event of a type, so one read is the current state.
+            Ok(event) if event.type_ == V4L2_EVENT_PRI_CLIENT_USAGE => {
+                let [readers, ..] = event.payload.words;
+                Ok(Some(readers != 0))
+            }
+            Ok(_) | Err(Errno::NOENT) => Ok(None),
+            Err(errno) => Err(ioctl_error(&self.path, "VIDIOC_DQEVENT", errno)),
+        }
     }
 }
 

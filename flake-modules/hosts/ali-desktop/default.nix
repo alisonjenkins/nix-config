@@ -118,9 +118,11 @@ in {
           modules.observabilityStack.enable = true;
           modules.overseer.enable = true;
 
-          # nix-config's merge train runs as the merge-train CronJob in the
+          # The Rust merge train, for the repos in home/machines/ali-desktop.
+          # nix-config's own train runs as the merge-train CronJob in the
           # home cluster (decision git/0006), so it has no entry here: two
           # trains on one repo force-push each other's queue/train.
+          modules.mergeTrain.package = pkgs.merge-train;
 
           # Kobo Libra Colour annotations into the vault over Wi-Fi.
           # Kobo side: Cobalt setup (SSH key ~/.ssh/kobo_cobalt).
@@ -172,7 +174,7 @@ in {
             # benchmark used (2026-10-08). Qwen3.8-27B also loads and answers
             # a simple prompt on b9190; it was only benchmarked on 11429. Go
             # back to pkgs.llama-cpp once the channel is past b9644.
-            (pkgs.master.llama-cpp.override { vulkanSupport = true; })
+            pkgs.llama-cpp-vulkan
           ];
           # The session's niri, which carries the virtual output patch. `niri
           # msg` must match the running compositor: the IPC is versioned with
@@ -303,6 +305,38 @@ in {
             primarySSHKey = "~/.ssh/id_personal.pub";
           };
       })
+
+      # Radicle (https://radicle.dev): rad CLI and a user radicle-node.
+      ({ outputs, username, ... }:
+        let
+          # download-server-1's seed node. The NID is the did:key form of
+          # services.radicle.publicKey in download-server-1/default.nix.
+          ds1Nid = "z6MkwCakXfqLii1SYN5ppGDspaaQmdfgpZJ7asvutBNP5G2o";
+          ds1 = outputs.lib.homeLan.hosts.download-server-1;
+        in
+        {
+          home-manager.users.${username} = {
+            # Writes ~/.radicle/config.json read-only: change settings here,
+            # not with `rad config set`. The identity in ~/.radicle/keys was
+            # created as "codefairy", and rad auth needs the alias to match.
+            programs.radicle = {
+              enable = true;
+              settings = {
+                publicExplorer = "https://radicle.network/nodes/$host/$rid$path";
+                # Matches the existing config: reach the network via ds1 only.
+                preferredSeeds = [ ];
+                node = {
+                  alias = "codefairy";
+                  connect = [ "${ds1Nid}@${ds1.ip}:8776" ];
+                  # Seed only repos named with `rad seed`, never all of them.
+                  seedingPolicy.default = "block";
+                };
+              };
+            };
+            # User unit radicle-node.service; outbound only (no listen).
+            services.radicle.node.enable = true;
+          };
+        })
 
       # home-storage-server-1's mergerfs pool over NFS at /media/storage.
       # Automounted on first access and unmounted after 10 idle minutes, so
@@ -834,6 +868,7 @@ in {
             # Wayland build: this host's default session is niri, and the plain
             # `freecad` attr is the X11/XWayland one.
             freecad-wayland
+            freeplane
             gcc
             geekbench
             handbrake
@@ -1077,7 +1112,9 @@ in {
           description = "Hold power-profiles-daemon at performance for the duration of a VR session";
           after = [ "power-profiles-daemon.service" ];
           requires = [ "power-profiles-daemon.service" ];
-          wantedBy = [ "multi-user.target" ];
+          # ppd is After=multi-user.target, so wanting this from
+          # multi-user.target as well makes an ordering cycle.
+          wantedBy = [ "graphical.target" ];
           serviceConfig = {
             Type = "simple";
             Restart = "on-failure";

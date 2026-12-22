@@ -95,30 +95,10 @@
       "/nix".neededForBoot = true;
       "/persistence".neededForBoot = true;
 
-      # NFS mount for BTFS streaming content from download-server-1
-      "/media/btfs-streaming" = {
-        device = "download-server-1.lan:/media/btfs-streaming";
-        fsType = "nfs";
-        options = [
-          "ro"
-          "soft"        # Fail quickly instead of hanging indefinitely when server is down
-          "timeo=30"    # 3 second timeout (units of 0.1s)
-          "retrans=2"   # 2 retries before failing
-          "intr"
-          "tcp"
-          "nfsvers=4.2"
-          "noac"        # Disable attribute caching - BTFS files grow in real-time
-          "noauto"      # Don't mount at boot - use automount
-          "x-systemd.automount"
-          "x-systemd.idle-timeout=0"
-        ];
-      };
-
       "/media/storage" = {
-        # Local disks only. The btfs-streaming NFS branch (from download-server-1)
-        # was removed: its btfs-bridge service is dead and the NFS mount hung,
-        # which wedged the pool and stalled boot at systemd-tmpfiles-setup. With
-        # no network branch the pool mounts cleanly in local-fs (no _netdev).
+        # Local disks only, so the pool mounts in local-fs (no _netdev). A
+        # network branch (the old BTFS export from download-server-1) once hung
+        # and wedged the pool at boot; BTFS has since been removed.
         device = "/media/disks/*";
         fsType = "fuse.mergerfs";
 

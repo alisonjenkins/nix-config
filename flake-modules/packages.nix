@@ -22,6 +22,8 @@ in
       home-lan-json = inputs.nixpkgs.legacyPackages.${system}.writeText "home-lan.json"
         (builtins.toJSON self.lib.homeLan);
       positional-audio-bench = (pkgsFor system).positional-audio-bench;
+      # Builds with doCheck, so the PR check runs its bats suite.
+      claude-time-hooks = (pkgsFor system).claude-time-hooks;
       # Renovate bumps these packages' lockfiles, but cannot update the Nix
       # hash of their dependencies, so a bump can break the build while still
       # evaluating. Exposed here so the PR check builds them when they change.
@@ -29,6 +31,8 @@ in
       rea = (pkgsFor system).rea;
       sift = (pkgsFor system).sift;
       update-policy = (pkgsFor system).update-policy;
+      # The Rust merge train. Built with doCheck, so a build runs its unit tests.
+      merge-train = (pkgsFor system).merge-train;
       memory-recall = (pkgsFor system).memory-recall;
       token-tools = (pkgsFor system).token-tools;
       rootly-cli = (pkgsFor system).rootly-cli;

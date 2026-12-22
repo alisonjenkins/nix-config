@@ -26,10 +26,19 @@ PR that becomes ready during the last pass waits for the next run.
 
 The CronJob lives in home-cluster (`clusters/home-cluster-1/flux-system/merge-train/`,
 runbook `docs/merge-train.md` there). Its image is `.#merge-train-image`
-from nix-config, so a change to `scripts/merge-train.sh` reaches the
-cluster only after the image is republished and the digest bump lands in
-home-cluster. The ali-desktop timers come from `modules.mergeTrain` and run
-the script from the current home-manager generation.
+from nix-config, so a change to the train reaches the cluster only after the
+image is republished and the digest bump lands in home-cluster. The
+ali-desktop timers come from `modules.mergeTrain` and run the train from the
+current home-manager generation.
+
+Both run the Rust train (`pkgs/merge-train`). `scripts/merge-train.sh` is the
+bash train it replaces, kept as the way back
+(`modules.mergeTrain.package = null` on ali-desktop, no `MERGE_TRAIN_BIN` in
+the image). `scripts/tests/merge-train.bats` runs against both, so a change
+to one is made to the other. They differ in one case: when git cannot make a
+merge commit for a reason other than a conflict (a locked signing key), the
+Rust train stops with git's error, where the bash one labels the PR
+`queue:conflict`.
 
 ## What a PR needs to join
 
@@ -54,6 +63,13 @@ the script from the current home-manager generation.
 - The train is not a merge route you pick. Never run `merge-train.sh`, and
   never add `queue:ready`, unless the user names the merge train in this
   session.
+- `queue:conflict` means the PR conflicts with the default branch, and its
+  comment lists the files: merge the default branch into the PR, resolve
+  it, push and remove the label. If the comment lists no files, the train's
+  conflict check itself failed (for example an old git without
+  `merge-tree --write-tree`), so merge the default branch into the PR to see
+  whether a real conflict exists; if it merges cleanly, just remove the label. A PR that clashes only with another queued
+  PR is not labelled; it waits for the next train.
 - After fixing a PR labelled `queue:conflict` or `queue:failed`, remove
   that label so the PR queues again (only when the user asked for the PR to
   go through the train).

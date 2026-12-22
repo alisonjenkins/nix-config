@@ -76,5 +76,5 @@ emits a RetroFE collection pointing at its emulator(s) + its content-sync ROM di
 1. **gamescope nesting** — RetroFE (SDL2/XWayland) fullscreen sizing + controller-focus grab nested in gamescope (may need `-f`/scopebuddy tuning, like the host's other gamescope tweaks).
 2. **`RETROFE_PATH` writable pattern** — confirm home-manager can render `settings.conf`/launchers/collections into a mutable persisted dir while the store binary stays read-only, surviving generation switches.
 3. **Music** — if the `reloadableAudio` hack is unacceptable, validate the external-BGM-player mitigation (per-system playlists, doesn't fight snap audio).
-4. **Switch fork launch args** (citron/ryubing/eden) slot into a RetroFE launcher `.conf` cleanly.
+4. **Switch fork launch args** (eden/ryubing) slot into a RetroFE launcher `.conf` cleanly.
 5. **Theme + scraped-media paths** — confirm the chosen theme's expected art/video/wheel layout matches Skyscraper's output structure.

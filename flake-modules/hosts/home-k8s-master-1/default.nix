@@ -131,13 +131,11 @@ in {
           k3s = {
             enable = true;
             role = "server";
-            # Bump to 1.34.7+k3s1 from nixpkgs_unstable (nixos-25.11 still
-            # ships 1.34.5+k3s1). 1.34.5 self-shutdowns every 15 minutes on
-            # "tunnel watches failed to wait for RBAC: context deadline
-            # exceeded" — tunnel-server SelfSubjectAccessReview probe hits
-            # its hard 15-minute HTTP timeout against the local apiserver.
-            # Drop this override once nixos-25.11 picks up the bump.
-            package = pkgs.unstable.k3s_1_34;
+            # Pinned to one minor, never pkgs.k3s: Kubernetes upgrades one
+            # minor at a time, and the agents (home-k8s-server-1 and the
+            # garage netboot nodes) must not run a newer one than this server.
+            # Move this host first, then the agents.
+            package = pkgs.k3s_1_35;
             tokenFile = "/run/secrets/k8s-token";
 
             extraFlags = toString ([
@@ -174,8 +172,9 @@ in {
               "--kube-scheduler-arg=leader-elect-lease-duration=60s"
               "--kube-scheduler-arg=leader-elect-renew-deadline=45s"
               # CloudNativePG mounts extensions (pgvector for kagent's memory)
-              # as OCI image volumes. Beta but off by default in 1.34; needed
-              # on the apiserver (validation) and the kubelet (the mount).
+              # as OCI image volumes. Needed on the apiserver (validation) and
+              # the kubelet (the mount). On by default since 1.35, so these
+              # two flags are now redundant.
               "--kube-apiserver-arg=feature-gates=ImageVolume=true"
               "--kubelet-arg=feature-gates=ImageVolume=true"
               # "--disable-kube-proxy"
@@ -216,8 +215,23 @@ in {
         # directory has to be writable by an unprivileged user. Sticky, so one
         # runner cannot remove another's roots. Blast radius is pinning store
         # paths (disk), by a runner that already executes arbitrary build code.
+        #
+        # Roots expire after a day. The longest job here (build-desktops) has
+        # a 1440-minute timeout and its roots are made after it starts, so a
+        # root older than a day belongs to a job that has ended. The CI-side
+        # sweep (niks3_gcroot_cleanup) only runs when a job ends cleanly and
+        # keeps roots for 48h; evicted pods leak theirs. Age by mtime only
+        # ("mM:"): the daemon readlinks every root on each GC, which keeps
+        # atime fresh and would block cleanup forever.
         systemd.tmpfiles.rules = [
-          "d /nix/var/nix/gcroots/gha 1777 root root -"
+          "d /nix/var/nix/gcroots/gha 1777 root root mM:1d"
+        ];
+
+        # Run the tmpfiles clean hourly rather than daily, so an expired root
+        # is gone within an hour rather than lingering up to another day.
+        systemd.timers.systemd-tmpfiles-clean.timerConfig.OnUnitActiveSec = [
+          ""
+          "1h"
         ];
 
         # Nix build scratch on its own disk (vdb, a sparse qcow2 on the
@@ -236,6 +250,22 @@ in {
           fsType = "ext4";
           autoFormat = true;
           options = [ "noatime" "discard" "nofail" "x-systemd.device-timeout=30s" ];
+        };
+
+        # /nix on its own disk (vdc, label nix; a sparse qcow2 on the
+        # hypervisor). Build outputs from the CI runners land in /nix/store,
+        # and the daily build-desktops job adds 60-75 GB in 15-30 min; with
+        # /nix on root that tainted the node and evicted pods every day from
+        # 2026-12-07 to 2026-12-12. Now a build can fill only /nix.
+        #
+        # Mounted in the initrd because the system itself lives in the store,
+        # and deliberately not nofail. Deploy only after /nix has been copied
+        # to the disk: docs/home-k8s-master-1-nix-disk.md.
+        fileSystems."/nix" = {
+          device = "/dev/disk/by-label/nix";
+          fsType = "ext4";
+          neededForBoot = true;
+          options = [ "noatime" "discard" ];
         };
 
         systemd.services.nix-builds-mount-check = {

@@ -362,10 +362,11 @@ in {
             amdgpu_top
             antigravity-ide
             calibre
-            citron
+            eden
             fw-ectool
             framework-tool
             framework-tool-tui
+            freeplane
             fuzzel
             gnome-keyring
             inputs.framework-inputmodule-rs-flake.packages.${pkgs.stdenv.hostPlatform.system}.inputmodule-control

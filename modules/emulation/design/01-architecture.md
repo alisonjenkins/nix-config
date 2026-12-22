@@ -53,29 +53,21 @@ across the impermanence wipe with **zero extra config**.
 | **PS Vita / vita3k** | not in nixpkgs | AppImage-wrap or drop |
 | **Xbox 360 / Xenia** | Windows-only | Proton or drop |
 
-### nixpkgs trap — `citron`
-
-Upstream `pkgs.citron` (`pkgs/by-name/ci/citron`) is an **MIT Rust crate**, NOT the
-Switch emulator. On this host it resolves to the *emulator* only because this repo's
-`overlays.additions` shadows it with `pkgs/citron/default.nix` (built from
-`github.com/citron-neo/emulator`). Any module referencing `pkgs.citron` must run with
-this repo's overlays applied.
-
 ## Switch emulation + keys/firmware
 
-Three viable Yuzu-lineage options in 2026 (post-Yuzu-DMCA):
+Two viable Yuzu-lineage options in 2026 (post-Yuzu-DMCA):
 
-- **`citron`** — this repo's overlay derivation (Qt6/SDL2/Vulkan). Already in the host's
-  user packages.
-- **`eden`** — repo overlay (AppImage) or nixpkgs `eden` source build.
+- **`eden`** — nixpkgs source build on Linux. `pkgs/eden` is the macOS build only.
 - **`ryubing`** — nixpkgs `ryubing` 1.3.3 (MIT; Ryujinx community fork). `ryujinx` itself
   is **not** in nixpkgs.
+- `citron` is gone: its source repository returned 404 by 2026-12-14. nixpkgs'
+  `pkgs.citron` is an unrelated Rust crate.
 - `suyu`/`sudachi` do **not** exist as emulators in nixpkgs and are dead upstream.
 
 **Config-dir layout (keys/firmware go here; all under persisted `/home`):**
 
-- Yuzu forks (citron/eden): keys → `~/.local/share/<emu>/keys/prod.keys` (+ `title.keys`);
-  firmware `.nca` → `~/.local/share/<emu>/nand/system/Contents/registered/`.
+- Eden (Yuzu fork): keys → `~/.local/share/eden/keys/prod.keys` (+ `title.keys`);
+  firmware `.nca` → `~/.local/share/eden/nand/system/Contents/registered/`.
 - Ryubing/Ryujinx: keys → `~/.config/Ryujinx/system/prod.keys`; firmware →
   `~/.config/Ryujinx/bis/system/Contents/registered/`.
 
@@ -144,7 +136,7 @@ let cfg = config.modules.emulation; in {
       (retroarch.withCores (c: with c; [ swanstation snes9x genesis-plus-gx ]))
       pcsx2 dolphin-emu rpcs3 cemu xemu ppsspp melonds mgba flycast mame ares scummvm azahar
       steam-rom-manager
-      # Switch: citron (repo overlay) / ryubing / eden
+      # Switch: eden / ryubing
     ];
     services.udev.packages = lib.mkIf cfg.switch.enable [ pkgs.eden ]; # ships the real rule
     # frontend (RetroDeck flatpak) optional; content sync (02); controls (03); sinden (04)
@@ -154,8 +146,7 @@ let cfg = config.modules.emulation; in {
 ```
 
 **Plug-in (host `ali-steam-deck/default.nix`):** add `self.nixosModules.emulation` to
-`modules`; set `modules.emulation = { enable = true; switch.enable = true; … };`; remove
-`citron` from `users.users.ali.packages` once the module owns it.
+`modules`; set `modules.emulation = { enable = true; switch.enable = true; … };`.
 
 ## Open questions / hands-on testing
 
@@ -164,5 +155,3 @@ let cfg = config.modules.emulation; in {
 - SRM `userData` JSON key-ordering stability across version bumps (pin carefully).
 - RetroDeck Flatpak first-run + Gaming-Mode shortcut launch path on this Jovian/26.05 build.
 - Switch keys/firmware placement end-to-end (which path the chosen fork reads).
-- `pkgs.eden` source build vs repo AppImage overlay — only the source build was verified to
-  ship `72-yuzu-input.rules`; an AppImage-wrapped eden may not.

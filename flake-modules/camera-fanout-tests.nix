@@ -238,6 +238,33 @@ in
           with subtest("four concurrent readers each get 60 frames"):
               read_all_slots()
 
+          with subtest("a slot nobody reads costs next to nothing"):
+              journal = "journalctl --no-pager -o cat _COMM=camera-fanout"
+              machine.fail(f"{journal} | grep -q 'readers are not reported'")
+              machine.succeed(f"{journal} | grep -q 'reader changed'")
+
+              def cpu_ticks():
+                  fields = machine.succeed(f"cat /proc/{pid}/stat").rsplit(")", 1)[1].split()
+                  return int(fields[11]) + int(fields[12])
+
+              def ticks_over_5s():
+                  before = cpu_ticks()
+                  machine.succeed("sleep 5")
+                  return cpu_ticks() - before
+
+              idle = ticks_over_5s()
+              machine.succeed("setsid -f timeout 20 v4l2-ctl -d /dev/video11 --stream-mmap > /tmp/busy.log 2>&1 < /dev/null")
+              machine.succeed("sleep 1")
+              busy = ticks_over_5s()
+              # A reader that dies without stopping its stream must not keep the slot busy.
+              # nixpkgs wraps v4l2-ctl, and the kernel keeps 15 characters of the name.
+              machine.succeed("pkill -KILL -x '[.]v4l2-ctl-wrapp'")
+              machine.succeed("sleep 1")
+              after = ticks_over_5s()
+              print(f"camera-fanout CPU ticks over 5 s: idle {idle}, one reader {busy}, reader killed {after}")
+              assert idle * 4 < busy, f"idle {idle} ticks, one reader {busy}"
+              assert after * 4 < busy, f"reader killed {after} ticks, one reader {busy}"
+
           with subtest("passthrough slot serves the camera's JPEGs"):
               machine.wait_until_succeeds("v4l2-ctl -d /dev/video15 --get-fmt-video | grep -q MJPG", timeout=60)
               machine.succeed("timeout 30 v4l2-ctl -d /dev/video15 --stream-mmap --stream-count=10 --stream-to=/tmp/pass.mjpg")
