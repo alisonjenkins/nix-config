@@ -42,7 +42,7 @@
       "removal": "Bump to the current upstream master rev when the probe says one exists.",
       "probe": {
         "type": "command",
-        "cmd": ["sh", "-c", "test \"$(nix flake metadata --json github:xddxdd/nix-cachyos-kernel/master | jq -r .locked.rev)\" != cdfa1b03f278543d7ba4a96d3a8b232ddff902e6"],
+        "cmd": ["sh", "-c", "rev=$(nix flake metadata --json github:xddxdd/nix-cachyos-kernel/master | jq -er .locked.rev) && test -n \"$rev\" && test \"$rev\" != cdfa1b03f278543d7ba4a96d3a8b232ddff902e6"],
         "meaning": "update-available"
       }
     },
