@@ -20,8 +20,9 @@ in
   # Run with: nix build .#checks.x86_64-linux.zensmu
   perSystem = { system, pkgs, ... }:
     lib.optionalAttrs (system == "x86_64-linux") {
-      # Holds the driver built for ali-desktop's own kernel, so a kernel bump
-      # that breaks it fails here and not in a rebuild.
+      # Holds the driver built for ali-desktop's own kernel. No CI job runs this:
+      # it evaluates a whole host, which the PR check avoids. Run it by hand
+      # after a kernel or ZenSMU bump.
       checks.zensmu =
         assert lib.assertMsg (drivers off == [ ] && apps off == [ ])
           "modules.zensmu installs something while it is disabled";
