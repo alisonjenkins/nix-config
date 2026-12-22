@@ -48,6 +48,7 @@
   sift = pkgs.callPackage ./sift {};
   update-policy = pkgs.callPackage ./update-policy {};
   camera-fanout = pkgs.callPackage ./camera-fanout {};
+  zensmu = pkgs.callPackage ./zensmu {};
   vr-foveation-bench = pkgs.callPackage ./vr-foveation-bench {};
   obscura = pkgs.callPackage ./obscura {};
   camoufox-browser = pkgs.callPackage ./camoufox-browser {};
