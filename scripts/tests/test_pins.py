@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -246,6 +248,32 @@ class ProbeTests(unittest.TestCase):
         self.assertFalse(pins.run_probe(pin(probe=probe), self.fake({"false": (1, "")})).holds)
         res = pins.run_probe(pin(probe={"type": "mystery"}), self.fake({}))
         self.assertIsNone(res.holds)
+
+    @unittest.skipUnless(shutil.which("jq"), "needs jq")
+    def test_cachyos_kernel_probe_ignores_a_failed_lookup(self) -> None:
+        # The registry's own command, against a stub `nix`: only a different,
+        # real rev is an update. A failed, empty or null lookup is not.
+        registry_path = pins.REPO / "pins" / "registry.json"
+        entries = json.loads(registry_path.read_text(encoding="utf-8"))["pins"]
+        cmd = next(p for p in entries if p["id"] == "nix-cachyos-kernel")["probe"]["cmd"]
+        pinned = cmd[-1].split()[-1]
+        self.assertRegex(pinned, r"^[0-9a-f]{40}$")
+        cases = {
+            "newer rev": (json.dumps({"locked": {"rev": "b" * 40}}), 0, True),
+            "same rev": (json.dumps({"locked": {"rev": pinned}}), 0, False),
+            "null rev": (json.dumps({"locked": {}}), 0, False),
+            "empty rev": (json.dumps({"locked": {"rev": ""}}), 0, False),
+            "lookup failed": ("", 1, False),
+        }
+        for name, (output, code, want) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                stub = Path(tmp) / "nix"
+                stub.write_text(f"#!/bin/sh\nprintf '%s' '{output}'\nexit {code}\n",
+                                encoding="utf-8")
+                stub.chmod(0o755)
+                env = {**os.environ, "PATH": f"{tmp}{os.pathsep}{os.environ['PATH']}"}
+                done = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode == 0, want, done.stderr)
 
     def test_manual_pin_has_no_verdict(self) -> None:
         self.assertIsNone(pins.run_probe(pin()).holds)
