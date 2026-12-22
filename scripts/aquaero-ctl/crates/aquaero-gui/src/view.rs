@@ -5,8 +5,11 @@
 use aquaero::curve::SUPPORTED_FAN;
 use aquaero::editor::draft::Draft;
 use aquaero::editor::session::{Screen, Session, Status, UNLISTED_BYTES};
+use aquaero::live_feed::{self, LiveFeed, LiveState};
 use aquaero::plan::Plan;
 use aquaero::show::ShownCurve;
+use std::time::{Duration, Instant};
+
 use eframe::egui;
 use egui::{Color32, RichText};
 use egui_plot::{HLine, Line, Plot, PlotBounds, PlotPoint, PlotTransform, Points};
@@ -17,6 +20,15 @@ use crate::model::Model;
 const GRAB_RADIUS: f32 = 16.0;
 
 const ERROR: Color32 = Color32::from_rgb(0xe0, 0x50, 0x50);
+const STALE: Color32 = Color32::from_rgb(0xe0, 0xb0, 0x40);
+
+/// Redraw this often while a device is open, so an old reading is marked
+/// stale even when the reader has nothing new.
+const LIVE_REDRAW: Duration = Duration::from_secs(1);
+
+/// Where the live readings of the device with this serial (or the only one,
+/// for `None`) come from. Read on a thread of their own, never the UI's.
+pub type LiveSource = Box<dyn FnMut(Option<&str>) -> live_feed::Opener>;
 
 enum Step {
     Open(String),
@@ -35,6 +47,10 @@ pub struct GuiApp {
     model: Model,
     /// The curve point being dragged on the plot.
     dragging: Option<usize>,
+    live_source: Option<LiveSource>,
+    /// The serial last picked, for the live reader to open.
+    live_serial: Option<String>,
+    live: Option<LiveFeed>,
 }
 
 impl GuiApp {
@@ -42,6 +58,38 @@ impl GuiApp {
         Self {
             model,
             dragging: None,
+            live_source: None,
+            live_serial: None,
+            live: None,
+        }
+    }
+
+    /// Shows live readings from `source` while a device is open.
+    pub fn with_live(mut self, source: LiveSource) -> Self {
+        self.live_source = Some(source);
+        self
+    }
+
+    /// The latest live readings, when a reader is running.
+    pub fn live_state(&self) -> Option<LiveState> {
+        self.live.as_ref().map(LiveFeed::state)
+    }
+
+    /// Starts the live reader once a device is open; stops it once none is.
+    fn keep_live(&mut self, ctx: &egui::Context) {
+        if self.model.session().is_none() {
+            self.live = None;
+            return;
+        }
+        if self.live.is_none() {
+            if let Some(source) = self.live_source.as_mut() {
+                let opener = source(self.live_serial.as_deref());
+                let ctx = ctx.clone();
+                self.live = Some(LiveFeed::spawn(opener, move || ctx.request_repaint()));
+            }
+        }
+        if self.live.is_some() {
+            ctx.request_repaint_after(LIVE_REDRAW);
         }
     }
 
@@ -54,6 +102,7 @@ impl GuiApp {
         if self.model.frame() {
             ui.ctx().request_repaint();
         }
+        self.keep_live(ui.ctx());
         let mut steps = Vec::new();
         self.draw(ui, &mut steps);
         for step in steps {
@@ -63,7 +112,11 @@ impl GuiApp {
 
     fn run(&mut self, step: Step) {
         match step {
-            Step::Open(serial) => self.model.open(Some(&serial)),
+            Step::Open(serial) => {
+                self.model.open(Some(&serial));
+                self.live_serial = Some(serial);
+                self.live = None;
+            }
             Step::Close => self.model.close(),
             Step::Select(index) => self.model.act(|session, _| session.select(index)),
             Step::Edit => self.model.act(|session, _| session.edit()),
@@ -115,13 +168,14 @@ impl GuiApp {
                 }
             }
         });
+        let live = self.live_state();
         egui::CentralPanel::default().show(ui, |ui| {
             let Some(session) = self.model.session() else {
                 draw_picker(ui, self.model.devices(), self.model.error(), steps);
                 return;
             };
             egui::ScrollArea::vertical().show(ui, |ui| match session.screen() {
-                Screen::Overview => draw_overview(ui, session, steps),
+                Screen::Overview => draw_overview(ui, session, live.as_ref(), steps),
                 Screen::Edit => draw_editor(ui, session, &mut self.dragging, steps),
                 Screen::Review(plan) => draw_review(ui, plan, steps),
                 Screen::Writing(plan) => {
@@ -159,7 +213,12 @@ fn draw_picker(ui: &mut egui::Ui, devices: &[String], error: Option<&str>, steps
     }
 }
 
-fn draw_overview(ui: &mut egui::Ui, session: &Session, steps: &mut Vec<Step>) {
+fn draw_overview(
+    ui: &mut egui::Ui,
+    session: &Session,
+    live: Option<&LiveState>,
+    steps: &mut Vec<Step>,
+) {
     let shown = session.shown();
     ui.label(format!(
         "data version {}, firmware {}",
@@ -219,10 +278,30 @@ fn draw_overview(ui: &mut egui::Ui, session: &Session, steps: &mut Vec<Step>) {
     }
     ui.separator();
     ui.heading("Live readings");
-    ui.label("not decoded yet: live temperatures and fan speeds come in a later version");
+    draw_live(ui, live);
     ui.separator();
     if ui.button("Read the device again").clicked() {
         steps.push(Step::Reload);
+    }
+}
+
+fn draw_live(ui: &mut egui::Ui, live: Option<&LiveState>) {
+    let Some(state) = live else {
+        ui.label("live readings are not being read");
+        return;
+    };
+    let now = Instant::now();
+    let [head, sensors, fans] = state.summary(now);
+    if state.is_stale(now) {
+        ui.colored_label(STALE, head);
+    } else {
+        ui.label(head);
+    }
+    if !sensors.is_empty() {
+        ui.label(sensors);
+    }
+    if !fans.is_empty() {
+        ui.label(fans);
     }
 }
 

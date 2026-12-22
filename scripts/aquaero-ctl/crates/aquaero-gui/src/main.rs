@@ -9,8 +9,10 @@ use eframe::egui;
 
 use aquaero::access::{default_backup_dir, Locator};
 use aquaero::editor::backend::{Backend, SystemDevice};
+use aquaero::live_feed::device_opener;
 use aquaero::select::discover;
 use aquaero_gui::model::{Model, Opener};
+use aquaero_gui::view::LiveSource;
 use aquaero_gui::GuiApp;
 
 #[derive(Debug, Parser)]
@@ -48,8 +50,8 @@ struct Cli {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let model = match model(cli) {
-        Ok(model) => model,
+    let (model, live) = match model(cli) {
+        Ok(opened) => opened,
         Err(message) => {
             eprintln!("aquaero-gui: {message}");
             return ExitCode::FAILURE;
@@ -65,7 +67,7 @@ fn main() -> ExitCode {
     match eframe::run_native(
         "aquaero",
         options,
-        Box::new(|_| Ok(Box::new(GuiApp::new(model)))),
+        Box::new(|_| Ok(Box::new(GuiApp::new(model).with_live(live)))),
     ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -75,7 +77,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn model(cli: Cli) -> Result<Model, String> {
+fn model(cli: Cli) -> Result<(Model, LiveSource), String> {
     #[cfg(feature = "fake")]
     if let Some(dump) = &cli.fake {
         return fake_model(dump);
@@ -100,6 +102,16 @@ fn model(cli: Cli) -> Result<Model, String> {
         _ => Vec::new(),
     };
     let chosen = cli.serial;
+    let live: LiveSource = {
+        let locator = locator.clone();
+        let chosen = chosen.clone();
+        Box::new(move |serial| {
+            device_opener(
+                locator.clone(),
+                serial.map(str::to_owned).or_else(|| chosen.clone()),
+            )
+        })
+    };
     let opener: Opener = Box::new(move |serial| {
         let serial = serial.map(str::to_owned).or_else(|| chosen.clone());
         Box::new(SystemDevice::new(
@@ -108,11 +120,11 @@ fn model(cli: Cli) -> Result<Model, String> {
             backup_dir.clone(),
         )) as Box<dyn Backend>
     });
-    Ok(Model::new(devices, opener))
+    Ok((Model::new(devices, opener), live))
 }
 
 #[cfg(feature = "fake")]
-fn fake_model(dump: &std::path::Path) -> Result<Model, String> {
+fn fake_model(dump: &std::path::Path) -> Result<(Model, LiveSource), String> {
     use std::sync::Arc;
 
     use aquaero::editor::backend::HeldDevice;
@@ -130,5 +142,6 @@ fn fake_model(dump: &std::path::Path) -> Result<Model, String> {
         let device = FakeDevice::new(config.clone(), Arc::new(ManualClock::new()));
         Box::new(HeldDevice::new(device, label.clone(), backups.clone())) as Box<dyn Backend>
     });
-    Ok(Model::new(Vec::new(), opener))
+    let live: LiveSource = Box::new(|_| aquaero::live_feed::sample_opener());
+    Ok((Model::new(Vec::new(), opener), live))
 }

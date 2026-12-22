@@ -11,7 +11,10 @@
 
 mod common;
 
+use std::time::{Duration, Instant};
+
 use aquaero::editor::session::Screen;
+use aquaero::live_feed::sample_opener;
 use aquaero_gui::GuiApp;
 use common::rig;
 use egui_kittest::kittest::Queryable;
@@ -64,12 +67,37 @@ fn a_typed_point_is_snapped_into_the_draft() {
 }
 
 #[test]
-fn the_overview_lists_the_fans_and_the_placeholder() {
+fn the_overview_lists_the_fans_and_says_live_readings_are_off() {
     let (harness, _rig) = harness(false);
 
     harness.get_by_label("fan 4");
     harness.get_by_label("Live readings");
-    harness.get_by_label_contains("not decoded yet");
+    harness.get_by_label("live readings are not being read");
+}
+
+#[test]
+fn the_overview_shows_live_readings_from_the_background_reader() {
+    let (model, _rig) = rig(&[], false);
+    let app = GuiApp::new(model).with_live(Box::new(|_| sample_opener()));
+    let mut harness = Harness::builder()
+        .with_size([900.0, 1000.0])
+        .build_ui_state(|ui, app: &mut GuiApp| app.show(ui), app);
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while harness
+        .state()
+        .live_state()
+        .and_then(|state| state.readings)
+        .is_none()
+    {
+        assert!(Instant::now() < deadline, "no live reading arrived");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    harness.step();
+
+    harness.get_by_label_contains("12 V present");
+    harness.get_by_label("sensor 1 35.29 °C");
+    harness.get_by_label_contains("fan 4 897 rpm 12.08 V");
 }
 
 #[test]
