@@ -291,6 +291,15 @@ impl Profile {
         (1..=sensors).find(|n| self.sensor_source(*n).ok() == Some(source))
     }
 
+    /// The curve controller (1-based) that `source` names, if it names one.
+    pub fn curve_of_source(&self, source: u16) -> Option<usize> {
+        if source == NO_SOURCE {
+            return None;
+        }
+        let curves = usize::from(self.sources.curve_count);
+        (1..=curves).find(|n| self.curve_source(*n).ok() == Some(source))
+    }
+
     /// A source number in words, for showing to the owner.
     pub fn describe_source(&self, source: u16) -> String {
         if source == NO_SOURCE {
@@ -299,8 +308,7 @@ impl Profile {
         if let Some(n) = self.sensor_of_source(source) {
             return format!("sensor {n} (source {source:#06x})");
         }
-        let curves = usize::from(self.sources.curve_count);
-        if let Some(n) = (1..=curves).find(|n| self.curve_source(*n).ok() == Some(source)) {
+        if let Some(n) = self.curve_of_source(source) {
             return format!("curve controller {n} (source {source:#06x})");
         }
         format!("source {source:#06x}")

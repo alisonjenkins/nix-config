@@ -10,6 +10,8 @@ fn draft() -> Draft {
     Draft::from_curve(&FanCurve {
         fan: 4,
         sensor: 1,
+        controller: None,
+        mode: None,
         min_percent: 35.0,
         points: vec![
             Point {

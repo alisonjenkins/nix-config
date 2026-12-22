@@ -37,6 +37,8 @@ fn desired() -> FanCurve {
     FanCurve {
         fan: 4,
         sensor: 1,
+        controller: None,
+        mode: None,
         min_percent: 30.0,
         points: vec![
             Point {

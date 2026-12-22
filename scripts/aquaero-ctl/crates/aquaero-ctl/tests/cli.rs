@@ -429,6 +429,8 @@ fn plan_against_a_snapshot_already_holding_the_state_says_so() {
     let curve = FanCurve {
         fan: 4,
         sensor: 1,
+        controller: None,
+        mode: None,
         min_percent: 30.0,
         points: GOOD_POINTS
             .iter()

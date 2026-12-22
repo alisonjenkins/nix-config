@@ -69,6 +69,8 @@ impl DesiredState {
         Ok(FanCurve {
             fan: number,
             sensor: fan.sensor,
+            controller: None,
+            mode: None,
             min_percent: fan.min_percent,
             points: fan.points.clone(),
         })
