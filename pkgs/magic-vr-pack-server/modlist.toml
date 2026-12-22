@@ -173,7 +173,6 @@ group = "worldgen"
 [[mod]]
 modrinth = "distanthorizons"
 group = "worldgen"
-version = "9w34y8ai"   # 3.3.3; 3.4.x resets an existing DistantHorizons.toml to defaults, losing the server's thread limits
 
 [[mod]]
 modrinth = "chunky"
