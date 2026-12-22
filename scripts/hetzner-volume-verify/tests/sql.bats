@@ -2,11 +2,19 @@
 # table-checksums.sql against a real, throwaway Postgres (no cluster, no mock).
 # Skipped when initdb is not on PATH; the dev shell provides it.
 
+# start_pg <data-dir> <log> <server options> -- a slow disk gets five minutes, and
+# fsync is off since the data is thrown away. The server must not inherit fds 3 and 4:
+# bats waits for them to close, so a server that outlives a failed start hung the
+# whole check until the CI job's 30-minute timeout.
+start_pg() {
+  pg_ctl -D "$1" -l "$2" -o "$3 -c listen_addresses='' -c fsync=off" -w -t 300 start >/dev/null 3>&- 4>&-
+}
+
 setup_file() {
   command -v initdb >/dev/null || skip "initdb not on PATH"
   export PGDIR="${BATS_FILE_TMPDIR}/pg"
-  initdb -D "$PGDIR/data" -A trust >/dev/null
-  pg_ctl -D "$PGDIR/data" -o "-k $PGDIR -c listen_addresses=''" -l "$PGDIR/log" -w start >/dev/null
+  initdb -D "$PGDIR/data" -A trust --no-sync >/dev/null
+  start_pg "$PGDIR/data" "$PGDIR/log" "-k $PGDIR"
 }
 
 teardown_file() {
@@ -63,8 +71,8 @@ setup() {
   q -c 'drop table if exists locks; create unlogged table locks(k text);'
   sdir="${BATS_TEST_TMPDIR}/standby"
   mkdir -p "$sdir/sock"
-  pg_basebackup -h "$PGDIR" -D "$sdir/data" -R -X stream >/dev/null
-  pg_ctl -D "$sdir/data" -o "-k $sdir/sock -p 5433 -c listen_addresses=''" -l "$sdir/log" -w start >/dev/null
+  pg_basebackup -h "$PGDIR" -D "$sdir/data" -R -X stream --checkpoint=fast --no-sync >/dev/null
+  start_pg "$sdir/data" "$sdir/log" "-k $sdir/sock -p 5433"
   run psql -h "$sdir/sock" -p 5433 -d postgres -qAt -v ON_ERROR_STOP=1 -f "${BATS_TEST_DIRNAME}/../table-checksums.sql"
   pg_ctl -D "$sdir/data" -m immediate stop >/dev/null
   q -c 'drop table locks'
