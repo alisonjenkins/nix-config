@@ -88,6 +88,7 @@ in {
       self.nixosModules.sunshine
       self.nixosModules.tts
       self.nixosModules.vr
+      self.nixosModules.zensmu
 
       # External flake modules
       inputs.nix-flatpak.nixosModules.nix-flatpak
