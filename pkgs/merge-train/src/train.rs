@@ -596,6 +596,20 @@ impl<H: Host> Run<'_, H> {
         Ok(())
     }
 
+    /// The queue again, for a train that must be rebuilt because the base
+    /// moved. Its CI starts over in any case, so a PR that became ready since
+    /// boards now, and one that has left the queue is dropped. Not for a
+    /// halved train: that one is looking for the PR that breaks it.
+    fn reread_members(&mut self) -> Result<Vec<u64>, RunError> {
+        self.pick_candidates()?;
+        Ok(self
+            .pending
+            .iter()
+            .copied()
+            .take(self.cfg.batch_max)
+            .collect())
+    }
+
     /// Land or label everything in `pending`. True when a train landed.
     fn land_pending(&mut self) -> Result<bool, RunError> {
         let mut landed = false;
@@ -606,6 +620,9 @@ impl<H: Host> Run<'_, H> {
             let mut members: Vec<u64> = self.pending.iter().copied().take(size).collect();
             let mut rebuilds: u32 = 0;
             loop {
+                if members.is_empty() {
+                    break;
+                }
                 self.built = self.build_train(&members)?;
                 members = self.built.clone();
                 if members.is_empty() {
@@ -633,6 +650,9 @@ impl<H: Host> Run<'_, H> {
                                 "{} moved from {} to {current}; rebuilding train (rebuild {rebuilds}/{})",
                                 self.cfg.base, self.train_base, self.cfg.max_rebuilds
                             ));
+                            if cap == batch_max {
+                                members = self.reread_members()?;
+                            }
                             continue;
                         }
                         // Keep a halved cap after a green half lands: the culprit is still queued.
@@ -659,6 +679,9 @@ impl<H: Host> Run<'_, H> {
                             "{} moved to {short} before train #{} finished CI; its result would be stale, so no PR is blamed; rebuilding on the new {} (rebuild {rebuilds}/{})",
                             self.cfg.base, self.train_pr, self.cfg.base, self.cfg.max_rebuilds
                         ));
+                        if cap == batch_max {
+                            members = self.reread_members()?;
+                        }
                         continue;
                     }
                     Tested::Moved => {
