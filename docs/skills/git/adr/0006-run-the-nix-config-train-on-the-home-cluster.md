@@ -1,6 +1,6 @@
 # 0006. Run the nix-config merge train as a CronJob on the home cluster
 
-- Status: Accepted
+- Status: Accepted (schedule: amended by [0007](0007-start-trains-within-minutes-of-a-pr-being-ready.md))
 - Date: 2026-11-30
 - Amends: [0004](0004-batch-merges-with-a-merge-train.md) (where the train runs, guard 4)
 

@@ -46,8 +46,14 @@ skill suggests.
   first.
 - Interactive git (`rebase -i`, `add -i`) is unavailable in agent sessions;
   achieve the same result with non-interactive commands.
-- Confirm with the user before amending or rebasing anything already pushed;
-  rewriting published history is irreversible for anyone who pulled it.
+- Confirm with the user before amending or rebasing anything already pushed
+  to a shared branch (the default branch, or a branch someone else works
+  on); rewriting published history is irreversible for anyone who pulled it.
+  Your own PR branch is not shared: once the user has approved the merge,
+  the rebase and `--force-with-lease` push the merge route does (and the
+  fixup fold before it) need no second confirmation. While the PR is still
+  under review, [pr-review-responses.md](pr-review-responses.md)'s
+  confirm-before-force-push rule applies.
 - Use the `gh` CLI for anything GitHub-side (PRs, issues, API), not the web UI
   and not raw REST where `gh` has a subcommand.
 - Repo root has a `.jj/` directory: use jj, per [jj.md](jj.md), once its

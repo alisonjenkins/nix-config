@@ -68,6 +68,26 @@ When you do have to ask, ask about the *problem*, not the implementation.
 "Should this apply to archived records too?" is answerable; "should I use a
 hash map or a btree?" is your job.
 
+## Asking does not stop the work
+
+The user is often away for hours. A turn that ends on a question leaves the
+work idle for all of them (decision 0076). So when you ask:
+
+1. Put the question with your recommended answer, one line each.
+2. Keep working in the same turn. If the recommended answer can be undone
+   later (a branch, a draft, a file edit, an open PR), build on it now and
+   say so. If it cannot, do every part that does not depend on it.
+3. End the turn only when nothing independent is left. Then say what is
+   done and the one thing that is waiting.
+
+This holds in Claude Projects threads too: post the question (or a decision
+card) and carry on.
+
+| Excuse | Why it doesn't hold |
+|---|---|
+| "I'll wait so I don't build the wrong thing" | Reversible work on the recommended answer costs little to redo; idle hours cost more |
+| "Another skill says to wait for approval" | The user's mandate outranks third-party gates; only irreversible or outward-facing steps wait |
+
 ## Constraints are usually assumed, not real
 
 When something looks impossible, the blocking constraint is often one you

@@ -85,12 +85,12 @@ modules.emulation.content = {
     switch-keys = {
       bucketPrefix = "switch/keys"; dest = "~/Emulation/bios/switch"; perms = "0700";
       files = [ "prod.keys" "title.keys" ];
-      symlinkInto = [ "~/.local/share/citron/keys" "~/.config/Ryujinx/system" ];
+      symlinkInto = [ "~/.local/share/eden/keys" "~/.config/Ryujinx/system" ];
     };
     switch-firmware = {
       bucketPrefix = "switch/firmware"; dest = "~/Emulation/bios/switch/firmware"; perms = "0700";
       files = [ /* the .nca set */ ];
-      symlinkInto = [ "~/.local/share/citron/nand/system/Contents/registered" ];
+      symlinkInto = [ "~/.local/share/eden/nand/system/Contents/registered" ];
     };
   };
 };
@@ -141,7 +141,7 @@ convention) and create `home.activation` symlinks into each emulator's expected 
 | PS1 `scph*.bin` etc. | `~/Emulation/bios` | RetroArch system dir (`~/.config/retroarch/system`; swanstation reads there) |
 | PS2 `bios/*` | `~/Emulation/bios` | `~/.config/PCSX2/bios` |
 | Saturn/Dreamcast (`dc_boot.bin`…) | `~/Emulation/bios` | RetroArch system dir |
-| **Switch `prod.keys`/`title.keys`** | `~/Emulation/bios/switch` (0700) | citron/eden keys dir + `~/.config/Ryujinx/system` |
+| **Switch `prod.keys`/`title.keys`** | `~/Emulation/bios/switch` (0700) | eden keys dir + `~/.config/Ryujinx/system` |
 | **Switch firmware `.nca`** | `~/Emulation/bios/switch/firmware` (0700) | `…/nand/system/Contents/registered/`, Ryujinx `bis/...` |
 
 Switch keys/firmware ride the same rclone sets (own dumps, private bucket, 0700 dest). One

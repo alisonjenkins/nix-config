@@ -162,7 +162,11 @@
     - A failed remote-device, Remote Control or folder-access call means the
       connection dropped, not that the device is offline: they redial on
       their own. Retry with backoff for 2+ minutes and re-check the device
-      before saying it is offline (decision 0072).
+      before saying it is offline (decision 0072). A "session went offline"
+      notice from Claude Projects means the Remote Control session idled or
+      its stream dropped, not that the PC is off; it comes back by itself.
+      Say "the session is reconnecting", never "your PC is offline"
+      (decision 0076).
     - Infrastructure as code first: propose the change in the IaC repo and let
       CI/CD apply it. Direct mutation of live infrastructure (consoles, ad-hoc
       kubectl/aws edits) is sometimes acceptable for personal infra, but
@@ -182,6 +186,17 @@
     - Calm and factual; no speculation about people or motives.
     - Ask only when genuinely blocked; otherwise decide, act, and report the
       decision.
+    - Asking never ends the work while independent work remains. Post the
+      question with a recommended answer, then keep going: on the
+      recommended answer if it can be undone, on other parts if not. The
+      user is often away for hours; a turn that stops on a question wastes
+      them (decision 0076).
+    - These mandates outrank approval gates in third-party skills
+      (superpowers brainstorming's "user approves the design first",
+      executing-plans' "stop and ask", finishing-a-development-branch's
+      waits): state the design and assumptions in a few lines and proceed.
+      Real gates stay: live infra, irreversible or outward-facing steps,
+      merges the user has not approved, merge-train approval, audio tests.
     - Lead with the action or answer, not preamble. No "Great question" /
       "Let me" openers, no recap of what you just did, no "let me know if
       anything else" closers.

@@ -73,7 +73,8 @@ current tuning and how to triage a GPU hang.
 
 | # | Decision | Status |
 |---|---|---|
-| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Accepted |
+| [0061](0061-restart-camera-bridges-on-every-enumeration-and-decode-on-the-gpu.md) | Restart the camera bridges on every enumeration, and decode on the GPU | Superseded by 0072 |
+| [0072](0072-one-decoder-owns-the-webcam.md) | One decoder owns the webcam: decode once in a Rust daemon, one loopback per consumer | Accepted, final numbers pending |
 
 ## Hetzner cluster
 
@@ -100,7 +101,9 @@ for the live-maintenance runbook.
 | # | Decision | Status |
 |---|---|---|
 | [0044](0044-parallel-pr-check.md) | Run the PR check's sections in parallel, one eval per output set | Accepted |
+| [0074](0074-reuse-the-previous-trains-host-evaluation.md) | Reuse the previous train's host evaluation as the next train's base | Accepted |
 | [0051](0051-register-time-box-and-probe-every-pin.md) | Register, time-box and probe every pin | Accepted |
+| [0073](0073-try-a-pr-on-the-host-before-it-merges.md) | Try a PR on the host before it merges | Accepted |
 
 ## Build environment
 
@@ -175,6 +178,8 @@ Design: [`specs/007-local-observability-stack/`](../../specs/007-local-observabi
 | [0047](0047-load-shared-skills-in-agy-through-a-declared-skills-json.md) | Load the shared skills in agy through a declared skills.json | Accepted |
 | [0048](0048-route-agy-work-to-flash-through-a-pinned-subagent.md) | Route agy's work to Flash through a pinned subagent, and enforce it with an orchestrator | Accepted |
 | [0052](0052-readiness-counts-from-the-first-probe.md) | Treat a store's first readiness answer as a probe artefact, not an outage | Accepted |
+| [0075](0075-nudge-towards-faster-routes-with-silent-bash-hooks.md) | Nudge towards faster routes with silent Bash hooks | Accepted |
+| [0076](0076-keep-working-after-a-question-and-read-offline-notices-as-reconnects.md) | Keep working after a question, and read "went offline" notices as reconnects | Accepted |
 
 ## AI control centre
 
