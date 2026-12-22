@@ -102,7 +102,8 @@ type Opened = (Box<dyn Backend>, Opener);
 fn open_backend(terminal: &mut DefaultTerminal, cli: Cli) -> Result<Option<Opened>, String> {
     #[cfg(feature = "fake")]
     if let Some(dump) = &cli.fake {
-        return fake_backend(dump).map(|backend| Some((backend, fake_live())));
+        return fake_backend(dump)
+            .map(|backend| Some((backend, aquaero::live_feed::sample_opener())));
     }
     let backup_dir = cli
         .backup_dir
@@ -176,24 +177,6 @@ fn fake_backend(dump: &std::path::Path) -> Result<Box<dyn Backend>, String> {
         format!("fake device from {}", dump.display()),
         backups,
     )))
-}
-
-/// Live readings for the fake: the sample report, sent over and over.
-#[cfg(feature = "fake")]
-fn fake_live() -> Opener {
-    use std::sync::Arc;
-
-    use aquaero::fake::{FakeDevice, ManualClock};
-    use aquaero::hid::ReportSource;
-    use aquaero::live::{encode, sample_readings};
-    use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
-
-    Box::new(|| {
-        let config = ConfigBytes::new(vec![0; CONFIG_LEN]).map_err(|error| error.to_string())?;
-        let device = FakeDevice::new(config, Arc::new(ManualClock::new()))
-            .with_input_reports(vec![encode(&sample_readings(true))], true);
-        Ok(Box::new(device) as Box<dyn ReportSource + Send>)
-    })
 }
 
 fn terminal_error(error: io::Error) -> String {
