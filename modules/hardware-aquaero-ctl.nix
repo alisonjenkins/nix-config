@@ -90,6 +90,29 @@ in {
       description = "Where the configuration saved before every write goes.";
     };
 
+    genericHidDriver = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Hand this one device (0c70:f001) to hid-generic instead of the kernel's
+        aquacomputer_d5next driver, through the per-device usbhid quirk
+        HID_QUIRK_IGNORE_SPECIAL_DRIVER. On 7.3 that driver fails to probe all
+        three aquaero interfaces and leaves them with no hidraw node, so the
+        tool cannot reach the device. Other Aqua Computer devices keep the
+        driver and its hwmon. Takes effect at the next boot.
+      '';
+    };
+
+    blacklistKernelDriver = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Also stop aquacomputer_d5next loading at all. This removes hwmon for
+        every Aqua Computer device on the host and breaks fan2go configs that
+        read it; use it only if `genericHidDriver` is not enough.
+      '';
+    };
+
     loggedInUserAccess = mkOption {
       type = types.bool;
       default = false;
@@ -148,6 +171,13 @@ in {
       allProblems;
 
     environment.systemPackages = [cfg.package];
+
+    # usbhid parses "vendor:product:quirks"; 0x400000 is
+    # HID_QUIRK_IGNORE_SPECIAL_DRIVER (BIT(22) in include/linux/hid.h).
+    # usbhid.quirks is one array: a second usbhid.quirks= on the command
+    # line replaces this one, so merge entries there if one is ever added.
+    boot.kernelParams = optional cfg.genericHidDriver "usbhid.quirks=0x0c70:0xf001:0x400000";
+    boot.blacklistedKernelModules = optional cfg.blacklistKernelDriver "aquacomputer_d5next";
 
     users.users.aquaero-ctl = {
       isSystemUser = true;

@@ -16,6 +16,8 @@
             systemd.tmpfiles.rules = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; };
             systemd.services = lib.mkOption { type = lib.types.attrsOf lib.types.raw; default = { }; };
             services.udev.packages = lib.mkOption { type = lib.types.listOf lib.types.raw; default = [ ]; };
+            boot.kernelParams = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; };
+            boot.blacklistedKernelModules = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; };
           };
         };
 
@@ -43,6 +45,8 @@
           builtins.any (a: lib.hasInfix needle a.message) (failed { inherit fans; });
         execStart = extra: (evalWith extra).config.systemd.services.aquaero-ctl-apply.serviceConfig.ExecStart;
         withFan = changes: { "4" = good."4" // changes; };
+        boot = extra: (evalWith ({ fans = good; } // extra)).config.boot;
+        quirk = "usbhid.quirks=0x0c70:0xf001:0x400000";
 
         cases = {
           "a valid curve passes every assertion" = failed { fans = good; } == [ ];
@@ -71,6 +75,11 @@
           "a percent above 100 is rejected" =
             rejectsWith "percent 120 is above 100" (withFan { points = [ (point 30 30) (point 45 120) ]; });
           "another fan is not supported" = rejectsWith "fan 2 is not supported" { "2" = good."4"; };
+          "the aquaero goes to hid-generic by default" = (boot { }).kernelParams == [ quirk ];
+          "the hid-generic quirk can be turned off" = (boot { genericHidDriver = false; }).kernelParams == [ ];
+          "the kernel driver is not blacklisted by default" = (boot { }).blacklistedKernelModules == [ ];
+          "the kernel driver blacklist is opt-in" =
+            (boot { blacklistKernelDriver = true; }).blacklistedKernelModules == [ "aquacomputer_d5next" ];
           "another sensor is not supported" = rejectsWith "sensor 3 is not supported" (withFan { sensor = 3; });
         };
 
