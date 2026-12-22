@@ -170,12 +170,13 @@
   };
 
   # Photon lands PRs labelled queue:ready the same way, replacing its own
-  # one-PR-at-a-time queue. requiredChecks stays empty: the check names hold
-  # spaces, which QUEUE_REQUIRED_CHECKS cannot carry, and photon's CI runs
-  # full ci on the train PR itself.
+  # one-PR-at-a-time queue. requiredChecks stays empty, so every check a PR
+  # reports counts. full ci runs on the train PR and is the check that matters
+  # there, so the train waits for it by name.
   modules.mergeTrain.repos.photon = {
     repo = "alisonjenkins/photon";
     worktree = "${config.home.homeDirectory}/git/merge-trains/photon";
+    trainMustRun = [ "full ci" ];
     sshAuthSock = "${config.home.homeDirectory}/.1password/agent.sock";
     # Runs on the module's 2-minute default. Runs cannot overlap: the service
     # is a oneshot, so a timer tick while a train is still waiting on CI

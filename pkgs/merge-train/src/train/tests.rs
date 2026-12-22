@@ -485,6 +485,18 @@ fn a_train_whose_checks_are_all_skipped_never_lands() {
 }
 
 #[test]
+fn a_green_train_without_its_named_check_never_lands() {
+    let mut host = Fake::new(&[1]);
+    let cfg = Config {
+        train_must_run: vec!["full ci".into()],
+        ..cfg()
+    };
+    let err = run(&cfg, false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("no checks registered on the train"));
+    assert!(host.landed().is_empty());
+}
+
+#[test]
 fn a_moved_branch_skips_the_pr() {
     let mut host = Fake::new(&[1]);
     host.tracking.insert("feat-1".into(), "other".into());

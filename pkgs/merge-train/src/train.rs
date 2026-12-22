@@ -373,7 +373,8 @@ impl<H: Host> Run<'_, H> {
         let ci_deadline = start.saturating_add(self.cfg.ci_timeout);
         loop {
             let runs = self.host.check_runs(sha)?;
-            let state = checks::state(&runs, &self.cfg.required_checks);
+            let state =
+                checks::train_state(&runs, &self.cfg.required_checks, &self.cfg.train_must_run);
             if state == ChecksState::Ok {
                 return Ok(Wait::Ok);
             }
@@ -386,7 +387,7 @@ impl<H: Host> Run<'_, H> {
                 ChecksState::None => {
                     if self.host.now_secs() >= register_deadline {
                         return Err(RunError(format!(
-                            "no checks registered on the train ({sha}) within {}s",
+                            "no checks registered on the train ({sha}) within {}s, or a named one is missing",
                             self.cfg.checks_register_timeout
                         )));
                     }
