@@ -7,4 +7,5 @@
 self-hosted-runner:
   labels:
     - home-nix-builder-amd64
+    - nix-config-train-amd64
     - aws-nix-builder-arm64
