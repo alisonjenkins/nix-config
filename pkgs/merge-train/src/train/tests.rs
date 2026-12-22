@@ -77,6 +77,8 @@ struct Fake {
     push_refused: Option<String>,
     /// Move main once, the first time CI is polled on a train.
     move_main_on_poll: bool,
+    /// How many polls of a train see only a skipped check.
+    train_skipped_polls: u32,
 }
 
 impl Fake {
@@ -111,6 +113,7 @@ impl Fake {
             labels_added: Vec::new(),
             push_refused: None,
             move_main_on_poll: false,
+            train_skipped_polls: 0,
         }
     }
 
@@ -243,6 +246,10 @@ impl Host for Fake {
                     status: "in_progress".into(),
                     conclusion: None,
                 }]);
+            }
+            if self.train_skipped_polls > 0 {
+                self.train_skipped_polls -= 1;
+                return Ok(run_of("skipped"));
             }
             let red = self.bad.iter().any(|b| sha.contains(b.as_str()));
             return Ok(run_of(if red { "failure" } else { "success" }));
@@ -446,6 +453,47 @@ fn pending_checks_skip_without_a_notice() {
     run(&cfg(), false, &mut host, false).unwrap();
     assert!(host.comments.is_empty());
     assert!(host.said("checks state is 'pending' on h1; skipping"));
+}
+
+#[test]
+fn a_pr_with_only_skipped_checks_waits() {
+    let mut host = Fake::new(&[1, 2]);
+    host.pr_checks.insert(head_of(1), run_of("skipped"));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.said("checks state is 'none' on h1; skipping"));
+    assert!(!host.on_main.contains("h1"));
+    assert!(host.on_main.contains("h2"));
+}
+
+#[test]
+fn a_train_with_only_skipped_checks_waits_for_the_rest() {
+    let mut host = Fake::new(&[1]);
+    host.train_skipped_polls = 3;
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.clock, 3);
+    assert_eq!(host.landed().len(), 1);
+}
+
+#[test]
+fn a_train_whose_checks_are_all_skipped_never_lands() {
+    let mut host = Fake::new(&[1]);
+    host.train_skipped_polls = u32::MAX;
+    let err = run(&cfg(), false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("no checks registered on the train"));
+    assert!(host.landed().is_empty());
+    assert!(host.labels_added.is_empty());
+}
+
+#[test]
+fn a_green_train_without_its_named_check_never_lands() {
+    let mut host = Fake::new(&[1]);
+    let cfg = Config {
+        train_must_run: vec!["full ci".into()],
+        ..cfg()
+    };
+    let err = run(&cfg, false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("no checks registered on the train"));
+    assert!(host.landed().is_empty());
 }
 
 #[test]
