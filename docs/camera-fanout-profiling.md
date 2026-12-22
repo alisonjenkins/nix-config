@@ -136,3 +136,14 @@ Estimated saving is about 1.5 % of one core; live numbers after the switch decid
 
 Live after the switch (2026-12-02T20:51Z, no readers, `pidstat 1 60`): 40.17 % of one core against 47.88 % in iteration 0, a saving of 7.7 % of a core.
 RssAnon is 9.0 MB, unchanged.
+
+### Iteration 2: no work for slots nobody reads
+
+Live before the change (2026-12-22, two 20 s samples, Photon reading video14 at 1080p60): 32.4 % and 32.6 % of one core.
+The unit's average since it started the day before was about 31 %, so the cost did not depend on a reader.
+
+Change: decode, scale and pack only for slots an app is streaming from, and write one frame a second to the others.
+The daemon learns about readers from v4l2loopback's `V4L2_EVENT_PRI_CLIENT_USAGE` event (0.15.4).
+
+Expected: about one sixtieth of the decode work with no reader, no scaling while only the 1080p slot is read, and no per-frame decoding while only the MJPEG slot is read.
+Live numbers wait for the next switch.

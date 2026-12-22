@@ -36,7 +36,7 @@ Lives in the **`helldivers2-modding`** skill (`.claude/skills/helldivers2-moddin
 
 ## Camera fan-out
 
-`camera-fanout` (`pkgs/camera-fanout`, `modules/virtual-cameras`) is one Rust daemon that owns the OBSBOT Tiny 2 Lite webcam on ali-desktop. Only one process can open the camera, so the daemon is the single owner. It decodes each MJPG frame once on the CPU with libjpeg-turbo, scales it, packs YUYV and writes every v4l2loopback slot. The user unit `camera-fanout.service` exists when `modules.virtual-cameras.source = "device"`.
+`camera-fanout` (`pkgs/camera-fanout`, `modules/virtual-cameras`) is one Rust daemon that owns the OBSBOT Tiny 2 Lite webcam on ali-desktop. Only one process can open the camera, so the daemon is the single owner. It decodes each MJPG frame once on the CPU with libjpeg-turbo, scales it, packs YUYV and writes every v4l2loopback slot that an app is reading. A slot nobody reads gets one frame a second. The user unit `camera-fanout.service` exists when `modules.virtual-cameras.source = "device"`.
 
 Slots with `pipewire = true` get a fixed PipeWire node name, `virtual-camera-<slot>` (option `nodeNamePrefix`). Other slots stay hidden from PipeWire. Slot 1 is OBS's output, and OBS reads slot 5.
 

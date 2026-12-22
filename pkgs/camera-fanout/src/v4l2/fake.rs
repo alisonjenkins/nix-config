@@ -27,6 +27,8 @@ pub struct FakeDevice {
     format: Option<Format>,
     streaming: bool,
     loopback: bool,
+    reports_readers: bool,
+    reader_change: Option<Result<bool, Errno>>,
 }
 
 impl FakeDevice {
@@ -43,6 +45,8 @@ impl FakeDevice {
             format: None,
             streaming: false,
             loopback: false,
+            reports_readers: false,
+            reader_change: None,
         }
     }
 
@@ -51,6 +55,20 @@ impl FakeDevice {
     pub fn loopback(mut self) -> Self {
         self.loopback = true;
         self
+    }
+
+    /// Report readers starting and stopping, as v4l2loopback does. Nobody reads at first.
+    pub fn reporting_readers(mut self) -> Self {
+        self.reports_readers = true;
+        self
+    }
+
+    pub fn set_reader(&mut self, streaming: bool) {
+        self.reader_change = Some(Ok(streaming));
+    }
+
+    pub fn fail_reader_report(&mut self) {
+        self.reader_change = Some(Err(Errno::IO));
     }
 
     /// Report this `sizeimage` from `set_format` instead of the buffer length,
@@ -211,6 +229,25 @@ impl Device for FakeDevice {
 
     fn poll_fd(&self) -> Option<BorrowedFd<'_>> {
         None
+    }
+
+    fn watch_readers(&mut self) -> Result<(), DeviceError> {
+        if !self.reports_readers {
+            return Err(ioctl_error(
+                &self.path,
+                "VIDIOC_SUBSCRIBE_EVENT",
+                Errno::NOTTY,
+            ));
+        }
+        self.reader_change = Some(Ok(false));
+        Ok(())
+    }
+
+    fn reader_change(&mut self) -> Result<Option<bool>, DeviceError> {
+        self.reader_change
+            .take()
+            .transpose()
+            .map_err(|errno| ioctl_error(&self.path, "VIDIOC_DQEVENT", errno))
     }
 }
 
