@@ -68,6 +68,7 @@
     hardware-scarlett-mixer = import ../modules/hardware-scarlett-mixer.nix;
     hardware-touchpad = import ../modules/hardware-touchpad;
     vfio-isolate = import ../modules/vfio-isolate;
+    zensmu = import ../modules/zensmu;
 
     # Server modules
     cloud-hypervisor-vms = import ../modules/cloud-hypervisor-vms;
