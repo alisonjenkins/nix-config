@@ -205,7 +205,7 @@ facts and findings.
 
 | # | Decision | Status |
 |---|---|---|
-| [0040](0040-aquaero-config-in-user-space.md) | Configure the aquaero from user space, not from a kernel module | Accepted, first real write pending |
+| [0077](0077-aquaero-config-in-user-space.md) | Configure the aquaero from user space, not from a kernel module | Accepted, first real write pending |
 
 ## Template
 

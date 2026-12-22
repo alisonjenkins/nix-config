@@ -128,7 +128,7 @@ modules/hardware-aquaero-ctl.nix          # NixOS module and systemd oneshot
 flake-modules/nixos-modules.nix           # export hardware-aquaero-ctl
 flake-modules/hosts/ali-desktop/default.nix   # enable it
 docs/aquaero-config.md                    # layout, discovery method, recovery
-docs/adr/0040-aquaero-config-in-user-space.md
+docs/adr/0077-aquaero-config-in-user-space.md
 ```
 
 **Structure Decision**: a Cargo workspace under `scripts/`, because that is where this repository keeps its Rust tools and the package follows `pkgs/token-tools`. The device logic is the `aquaero` lib crate and the command line is the `aquaero-ctl` bin crate on top of it, so a GUI can be added as a further member (`crates/aquaero-gui`) on the same lib. The terminal interface `aquaero-tui` and the window `aquaero-gui` are two: the editing session they share (draft, review, re-plan and write checks) lives in the lib's `editor` module and is tested against the fake device. The GUI's window is also clicked through headless. The lib has no CLI dependencies, and the fake device is behind its `fake` feature. The NixOS module is one file because `modules/hardware-scarlett-mixer.nix` shows that is the convention for a single-device hardware module.
