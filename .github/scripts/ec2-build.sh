@@ -18,7 +18,8 @@ if [ ! -f /var/tmp/swapfile ]; then
   echo "Swap enabled: $(swapon --show)"
 fi
 
-NIKS3_TOKEN=$(cat /etc/niks3-token)
+# niks3 reads the token from this file itself, which keeps it out of argv.
+export NIKS3_AUTH_TOKEN_FILE=/etc/niks3-token
 QUEUE=/tmp/niks3-queue
 touch "$QUEUE"
 
@@ -33,8 +34,7 @@ touch "$QUEUE"
       echo "[drainer] Batch $BATCH: pushing $PATHS path(s) to cache..."
       if cat /tmp/niks3-processing | xargs -r nix path-info --recursive 2>/dev/null | sort -u | xargs -r niks3 push \
         --server-url https://api.nixcache.org \
-        --max-concurrent-uploads 10 \
-        --auth-token "$NIKS3_TOKEN" 2>&1; then
+        --max-concurrent-uploads 10 2>&1; then
         echo "[drainer] Batch $BATCH: done"
       else
         echo "[drainer] Batch $BATCH: push failed (exit $?), will retry remaining paths later"
@@ -83,8 +83,7 @@ if [ -s /tmp/niks3-final ]; then
   echo "[final push] Pushing $FINAL_PATHS remaining path(s) to cache..."
   cat /tmp/niks3-final | xargs -r nix path-info --recursive 2>/dev/null | sort -u | xargs -r niks3 push \
     --server-url https://api.nixcache.org \
-    --max-concurrent-uploads 10 \
-    --auth-token "$NIKS3_TOKEN" 2>&1 || echo "[final push] Failed (exit $?)"
+    --max-concurrent-uploads 10 2>&1 || echo "[final push] Failed (exit $?)"
   echo "[final push] Done"
 else
   echo "[final push] No remaining paths to push"
