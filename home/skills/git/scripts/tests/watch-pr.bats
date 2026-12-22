@@ -202,7 +202,7 @@ SPY
   real_date="$(command -v date)"
   mkdir -p "$BATS_TEST_TMPDIR/clock"
   cat >"$BATS_TEST_TMPDIR/clock/date" <<EOF
-#!/usr/bin/env bash
+#!$(command -v bash)
 [[ "\$*" == +%s ]] || exec "$real_date" "\$@"
 now="\$(cat "$BATS_TEST_TMPDIR/clock/now" 2>/dev/null || echo 1000)"
 echo "\$now"
