@@ -69,14 +69,18 @@ struct Fake {
     tracking: HashMap<String, String>,
     train: Vec<String>,
     trains_built: u32,
+    /// The heads in each train pushed, in order.
+    trains: Vec<String>,
     clock: u64,
     comments: HashMap<u64, Vec<String>>,
     calls: Vec<String>,
     logs: Vec<String>,
     labels_added: Vec<(u64, String)>,
     push_refused: Option<String>,
-    /// Move main once, the first time CI is polled on a train.
-    move_main_on_poll: bool,
+    /// Move main while CI runs on this train (1 is the first one built).
+    move_main_on_train: Option<usize>,
+    /// Take every PR out of the queue when main moves.
+    empty_queue_on_move: bool,
     /// How many polls of a train see only a skipped check.
     train_skipped_polls: u32,
 }
@@ -106,13 +110,15 @@ impl Fake {
             tracking,
             train: Vec::new(),
             trains_built: 0,
+            trains: Vec::new(),
             clock: 0,
             comments: HashMap::new(),
             calls: Vec::new(),
             logs: Vec::new(),
             labels_added: Vec::new(),
             push_refused: None,
-            move_main_on_poll: false,
+            move_main_on_train: None,
+            empty_queue_on_move: false,
             train_skipped_polls: 0,
         }
     }
@@ -201,6 +207,7 @@ impl Host for Fake {
     fn push_train(&mut self, branch: &str) -> HostResult<()> {
         let sha = self.train_sha();
         self.remote.insert(branch.to_owned(), sha);
+        self.trains.push(self.train.join(","));
         self.calls.push("push_train".into());
         Ok(())
     }
@@ -237,8 +244,11 @@ impl Host for Fake {
     fn check_runs(&mut self, sha: &str) -> HostResult<Vec<CheckRun>> {
         if sha.starts_with("train") {
             self.prs.append(&mut self.late);
-            if self.move_main_on_poll {
-                self.move_main_on_poll = false;
+            if self.move_main_on_train == Some(self.trains.len()) {
+                self.move_main_on_train = None;
+                if self.empty_queue_on_move {
+                    self.prs.clear();
+                }
                 self.remote.insert("main".into(), "base1".into());
                 return Ok(vec![CheckRun {
                     id: 1,
@@ -399,7 +409,7 @@ fn a_red_train_reruns_failed_workflows_once_first() {
 #[test]
 fn main_moving_during_ci_rebuilds_without_blaming_a_pr() {
     let mut host = Fake::new(&[1]);
-    host.move_main_on_poll = true;
+    host.move_main_on_train = Some(1);
     run(&cfg(), false, &mut host, false).unwrap();
     assert!(host.labels_added.is_empty());
     assert!(host.said("its result would be stale, so no PR is blamed"));
@@ -526,6 +536,39 @@ fn a_pr_that_becomes_ready_during_ci_boards_the_next_train_of_the_same_run() {
     assert!(host.said("PR #1: h1 is already on main; skipping"));
     assert_eq!(host.remote["main"], "train2:h2");
     assert!(host.said("nothing more to land"));
+}
+
+#[test]
+fn a_late_pr_boards_the_train_that_is_rebuilt_because_main_moved() {
+    let mut host = Fake::new(&[1]);
+    host.move_main_on_train = Some(1);
+    add_late(&mut host, 2);
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.landed().len(), 1, "{:?}", host.calls);
+    assert_eq!(host.trains, ["h1", "h1,h2"]);
+}
+
+#[test]
+fn a_pr_that_left_the_queue_is_dropped_when_main_moves() {
+    let mut host = Fake::new(&[1]);
+    host.move_main_on_train = Some(1);
+    host.empty_queue_on_move = true;
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.landed().is_empty(), "{:?}", host.calls);
+    assert_eq!(host.remote["main"], "base1");
+}
+
+#[test]
+fn a_halved_train_keeps_its_members_when_main_moves() {
+    let mut host = Fake::new(&[1, 2]);
+    host.bad.insert(head_of(1));
+    host.move_main_on_train = Some(2);
+    add_late(&mut host, 3);
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.said("rebuilding on the new main"));
+    // Train 3 is train 2 again: PR #1 alone, so its failure names it.
+    assert!(host.said("PR #1: failed CI alone"));
+    assert_eq!(host.trains[2], "h1", "{:?}", host.trains);
 }
 
 #[test]
