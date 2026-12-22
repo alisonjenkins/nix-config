@@ -144,28 +144,36 @@ impl FanCurve {
     /// The speed the curve asks for at `temp`: straight lines between the
     /// points, and the end values beyond them.
     pub fn percent_at(&self, temp: f64) -> f64 {
-        let (Some(first), Some(last)) = (self.points.first(), self.points.last()) else {
-            return 0.0;
-        };
-        if temp <= first.temp {
-            return first.percent;
-        }
-        if temp >= last.temp {
-            return last.percent;
-        }
-        for pair in self.points.windows(2) {
-            if let [a, b] = pair {
-                if temp >= a.temp && temp <= b.temp {
-                    let span = b.temp - a.temp;
-                    if span <= 0.0 {
-                        return a.percent;
-                    }
-                    return a.percent + (b.percent - a.percent) * (temp - a.temp) / span;
+        let points: Vec<(f64, f64)> = self.points.iter().map(|p| (p.temp, p.percent)).collect();
+        along(&points, temp)
+    }
+}
+
+/// The value of the curve through `points` (x, y; x not decreasing) at `x`:
+/// straight lines between the points, and the end values beyond them. 0 for
+/// no points.
+pub fn along(points: &[(f64, f64)], x: f64) -> f64 {
+    let (Some(first), Some(last)) = (points.first(), points.last()) else {
+        return 0.0;
+    };
+    if x <= first.0 {
+        return first.1;
+    }
+    if x >= last.0 {
+        return last.1;
+    }
+    for pair in points.windows(2) {
+        if let [a, b] = pair {
+            if x >= a.0 && x <= b.0 {
+                let span = b.0 - a.0;
+                if span <= 0.0 {
+                    return a.1;
                 }
+                return a.1 + (b.1 - a.1) * (x - a.0) / span;
             }
         }
-        last.percent
     }
+    last.1
 }
 
 fn hundredths(value: f64) -> i64 {
