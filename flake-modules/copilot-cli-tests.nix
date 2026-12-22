@@ -3,6 +3,7 @@
   # Run with: nix build .#checks.<system>.copilot-cli-bats
   perSystem = { pkgs, ... }:
     let
+      src = self.lib.repoSubset [ "home/programs/copilot-cli" ];
       scripts = import (self + "/home/programs/copilot-cli/scripts.nix") { inherit pkgs; };
     in
     {
@@ -13,7 +14,7 @@
           TRUST_PROJECT = scripts.trustProject;
           TRUST_PARENTS = scripts.trustParents;
         } ''
-        bats ${self + "/home/programs/copilot-cli/tests/scripts.bats"}
+        bats ${src}/home/programs/copilot-cli/tests/scripts.bats
         touch $out
       '';
     };

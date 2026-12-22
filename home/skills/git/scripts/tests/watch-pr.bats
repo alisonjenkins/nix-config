@@ -197,7 +197,19 @@ SPY
 @test "idle timeout is reported in a readable duration, not truncated hours" {
   WATCH_PR_MAX_SECONDS=90
   export WATCH_PR_MAX_SECONDS
-  run bash "$script" 1
+  # A clock that moves 90 s between reads, so the test need not wait for it.
+  local real_date
+  real_date="$(command -v date)"
+  mkdir -p "$BATS_TEST_TMPDIR/clock"
+  cat >"$BATS_TEST_TMPDIR/clock/date" <<EOF
+#!$(command -v bash)
+[[ "\$*" == +%s ]] || exec "$real_date" "\$@"
+now="\$(cat "$BATS_TEST_TMPDIR/clock/now" 2>/dev/null || echo 1000)"
+echo "\$now"
+echo "\$((now + 90))" >"$BATS_TEST_TMPDIR/clock/now"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/clock/date"
+  PATH="$BATS_TEST_TMPDIR/clock:$PATH" run bash "$script" 1
   [ "$status" -eq 0 ]
   [[ "$output" == *"IDLE_TIMEOUT: no activity in 0h01m30s"* ]]
   [[ "$output" == *"idle timeout 0h01m30s"* ]]

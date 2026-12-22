@@ -5,14 +5,20 @@
     "config:recommended",
     "helpers:pinGitHubActionDigests"
   ],
+  "timezone": "Europe/London",
+  "schedule": ["* 1-4 * * *"],
+  "updateNotScheduled": false,
   "minimumReleaseAge": "7 days",
   "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "description": "Security fast path: a fix for a published advisory skips the cooldown and auto-merges once the PR check passes. Majors still need a human.",
+    "description": "Security fast path: a fix for a published advisory skips the cooldown and the schedule and auto-merges once the PR check passes. Majors still need a human.",
+    "schedule": ["at any time"],
+    "updateNotScheduled": true,
     "minimumReleaseAge": null,
     "automerge": true,
+    "rebaseWhen": "auto",
     "labels": ["security"]
   },
   "packageRules": [
@@ -24,12 +30,14 @@
     {
       "description": "Majors are never auto-merged outside the own tier.",
       "matchUpdateTypes": ["major"],
-      "automerge": false
+      "automerge": false,
+      "rebaseWhen": "conflicted"
     },
     {
       "description": "A digest change under an unchanged tag looks exactly like a re-pointed tag, so it is reviewed by hand.",
       "matchUpdateTypes": ["digest"],
-      "automerge": false
+      "automerge": false,
+      "rebaseWhen": "conflicted"
     },
     {
       "description": "Core tier Actions (actions/*, github/*): 3 day cooldown.",
@@ -41,7 +49,8 @@
       "description": "Sensitive: every Action this repository's own workflows run receives credentials (a write GITHUB_TOKEN, OIDC id-token, secrets) or runs on the self-hosted runner, so its bumps are always a PR to read. Actions in templates/ do not run here and keep the rules above.",
       "matchManagers": ["github-actions"],
       "matchFileNames": [".github/**"],
-      "automerge": false
+      "automerge": false,
+      "rebaseWhen": "conflicted"
     },
     {
       "description": "RustCrypto digest crates move together.",
@@ -50,10 +59,13 @@
       "groupName": "rustcrypto digest crates"
     },
     {
-      "description": "Own tier: your own packages, images and Actions are your CI output, so there is no upstream compromise to wait out.",
+      "description": "Own tier: your own packages, images and Actions are your CI output, so there is no upstream compromise to wait out, and no schedule.",
       "matchPackageNames": ["alisonjenkins/**", "ghcr.io/alisonjenkins/**", "github.com/alisonjenkins/**"],
+      "schedule": ["at any time"],
+      "updateNotScheduled": true,
       "minimumReleaseAge": null,
-      "automerge": true
+      "automerge": true,
+      "rebaseWhen": "auto"
     },
     {
       "description": "containerd-prepopulate is disabled (not built; see enablePrepopulatedContainerdStore in flake-modules/ami-images.nix), so its Go modules are not updated. Remove this rule when it is turned back on, and refresh its vendorHash.",

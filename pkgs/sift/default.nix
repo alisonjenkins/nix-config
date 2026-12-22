@@ -1,4 +1,9 @@
-{ lib, rustPlatform }:
+{
+  lib,
+  rustPlatform,
+  aws-lc,
+  pkg-config,
+}:
 
 rustPlatform.buildRustPackage {
   pname = "sift";
@@ -6,6 +11,10 @@ rustPlatform.buildRustPackage {
 
   src = ./.;
   cargoLock.lockFile = ./Cargo.lock;
+
+  # nixpkgs' cargo hook makes aws-lc-sys find the system library through pkg-config.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ aws-lc ];
 
   # Reduction-engine and response-parsing tests are pure-logic, no
   # network access needed at build time.

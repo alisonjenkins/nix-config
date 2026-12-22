@@ -81,9 +81,9 @@
           {
             nativeBuildInputs = [ pkgs.bats pkgs.git pkgs.openssh pkgs.coreutils pkgs.shellcheck ];
           } ''
-          shellcheck ${self + "/pkgs/merge-train-image/entrypoint.sh"}
+          shellcheck ${self.lib.repoSubset [ "pkgs/merge-train-image" ]}/pkgs/merge-train-image/entrypoint.sh
           export HOME=$TMPDIR
-          bats ${self + "/pkgs/merge-train-image/tests"}
+          bats ${self.lib.repoSubset [ "pkgs/merge-train-image" ]}/pkgs/merge-train-image/tests
           touch $out
         '';
       };
