@@ -293,8 +293,9 @@ Interface 2 passes the only aquaero-specific check in upstream `aqc_probe`. The 
 
 The driver must not bind the aquaero on this kernel. Otherwise `aquaero-ctl` has no device to talk to. So a host workaround is needed now, whatever upstream does.
 
-- **Unbind only the aquaero** (preferred): a udev rule in `hardware.aquaeroCtl` that matches `HID_ID=0003:00000C70:0000F001` and hands the device to hid-generic, through `driver_override` or `unbind` and `bind`. Other Aqua Computer devices keep their hwmon.
-- **Blacklist the module** (`boot.blacklistedKernelModules` from `hardware.aquaeroCtl`): simplest, and it matches what worked in the lab. It removes hwmon for every Aqua Computer device on the host, and breaks any fan2go config that reads it. Make it an option, on for ali-desktop, if the udev route proves fiddly.
+- **Hand only the aquaero to hid-generic** (`hardware.aquaeroCtl.genericHidDriver`, on by default): the kernel parameter `usbhid.quirks=0x0c70:0xf001:0x400000` sets `HID_QUIRK_IGNORE_SPECIAL_DRIVER` for this one device. The HID core then skips every specific driver for it, and hid-generic takes all three interfaces. Other Aqua Computer devices keep `aquacomputer_d5next` and its hwmon. It takes effect at the next boot, because usbhid reads the parameter when it loads.
+  - A udev rule cannot do this. The HID bus has no `driver_override`. And a manual `bind` to hid-generic fails, because hid-generic refuses a device that another loaded driver lists, unless this quirk is set.
+- **Blacklist the module** (`hardware.aquaeroCtl.blacklistKernelDriver`, off by default): what worked in the lab. It removes hwmon for every Aqua Computer device on the host, and breaks any fan2go config that reads it.
 - **Upstream:** two bugs to report to linux-hwmon once the failing step is known.
   - Reject the extra interfaces before `hid_hw_start`, or by interface number, so they fall back to hid-generic.
   - Find why interface 2 fails on 7.3, then fix it there. Check current mainline first; it may already differ.
