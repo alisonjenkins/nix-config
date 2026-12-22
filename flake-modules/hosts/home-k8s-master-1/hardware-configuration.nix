@@ -20,15 +20,6 @@
     boot.initrd.kernelModules = [ "dm-snapshot" ];
     # Same line as the other servers; the RX 9070 (RDNA4) wants a recent amdgpu.
     boot.kernelPackages = pkgs.linuxPackages_latest;
-    boot.kernelPatches = [
-      {
-        name = "enable-netkit";
-        patch = null;
-        extraConfig = ''
-          NETKIT y
-        '';
-      }
-    ];
 
     # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
     # (the default) this is the recommended approach. When using systemd-networkd it's
