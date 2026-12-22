@@ -40,7 +40,7 @@ pub fn draw(frame: &mut Frame, app: &App, live_state: &LiveState) {
         Layout::horizontal([Constraint::Percentage(55), Constraint::Percentage(45)]).areas(body);
     draw_fans(frame, app, fans);
     match app.screen() {
-        Screen::Overview => draw_curve(frame, app, detail),
+        Screen::Overview => draw_curve(frame, app, live_state, detail),
         Screen::Edit => draw_editor(frame, app, detail),
         Screen::Review(plan) | Screen::Writing(plan) => draw_plan(frame, plan, detail),
     }
@@ -116,7 +116,7 @@ fn draw_fans(frame: &mut Frame, app: &App, area: Rect) {
     );
 }
 
-fn draw_curve(frame: &mut Frame, app: &App, area: Rect) {
+fn draw_curve(frame: &mut Frame, app: &App, live_state: &LiveState, area: Rect) {
     let block = Block::new().borders(Borders::ALL).title(" curve ");
     let Some(fan) = app.selected_fan() else {
         frame.render_widget(Paragraph::new("no fans").block(block), area);
@@ -133,13 +133,17 @@ fn draw_curve(frame: &mut Frame, app: &App, area: Rect) {
         );
         return;
     };
-    let mut lines = vec![
-        Line::from(format!(
-            "curve controller {}, from {}",
-            curve.slot, curve.data_source
-        )),
-        Line::from("temperature    controller output"),
-    ];
+    let mut lines = vec![Line::from(format!(
+        "curve controller {}, from {}",
+        curve.slot, curve.data_source
+    ))];
+    let now = live_state
+        .fresh_readings(Instant::now())
+        .and_then(|readings| curve.live_point(readings));
+    if let Some(now) = now {
+        lines.push(Line::styled(now.caption(), Style::new().fg(Color::Cyan)));
+    }
+    lines.push(Line::from("temperature    controller output"));
     lines.extend(curve.points.iter().map(|(temp, output)| {
         Line::from(format!(
             "{:>9}    {:>9}",

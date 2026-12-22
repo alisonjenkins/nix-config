@@ -25,10 +25,14 @@ use aquaero_tui::app::App;
 use aquaero_tui::ui;
 
 fn screen(live: &LiveState) -> String {
+    screen_from(FIXTURE, live)
+}
+
+fn screen_from(fixture: &str, live: &LiveState) -> String {
     let path = format!(
         "{}/../aquaero/tests/fixtures/{}",
         env!("CARGO_MANIFEST_DIR"),
-        FIXTURE
+        fixture
     );
     let config = ConfigBytes::new(std::fs::read(path).unwrap()).unwrap();
     let backups = tempfile::tempdir().unwrap();
@@ -72,4 +76,28 @@ fn the_live_panel_says_why_there_are_no_readings() {
         ..LiveState::default()
     };
     assert!(screen(&state).contains("no live readings: no aquaero is connected"));
+}
+
+fn live_now() -> LiveState {
+    LiveState {
+        readings: Some(sample_readings(true)),
+        received: Some(Instant::now()),
+        source: Some(PathBuf::from("/dev/hidraw19")),
+        error: None,
+    }
+}
+
+#[test]
+fn the_curve_view_shows_where_the_live_temperature_stands() {
+    // pwm-controlled.bin drives fan 4 from curve 1, which reads sensor 1.
+    let text = screen_from("pwm-controlled.bin", &live_now());
+    assert!(text.contains("curve controller 1, from sensor 1"), "{text}");
+    assert!(text.contains("now 35.29 °C, output "), "{text}");
+}
+
+#[test]
+fn the_curve_view_has_no_live_line_without_readings() {
+    let text = screen_from("pwm-controlled.bin", &LiveState::default());
+    assert!(text.contains("curve controller 1, from sensor 1"), "{text}");
+    assert!(!text.contains("now "), "{text}");
 }
