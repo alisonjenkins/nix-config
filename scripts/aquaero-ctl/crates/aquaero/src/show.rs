@@ -4,8 +4,10 @@ use std::fmt::Write as _;
 
 use serde_json::{json, Value};
 
+use crate::curve::along;
 use crate::error::ProfileError;
 use crate::identity::data_version;
+use crate::live::LiveReadings;
 use crate::profile::Profile;
 use crate::snapshot::ConfigBytes;
 
@@ -24,9 +26,39 @@ pub struct ShownFan {
 pub struct ShownCurve {
     pub slot: usize,
     pub data_source: String,
+    /// The temperature sensor (1-based) the curve reads, when its source is one.
+    pub sensor: Option<usize>,
     pub start_hundredths: u16,
     /// (temperature, controller output), both in hundredths.
     pub points: Vec<(u16, u16)>,
+}
+
+/// Where a curve stands now: its source's live temperature and the output
+/// the curve gives for it, both in hundredths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LivePoint {
+    pub temp_hundredths: u16,
+    pub output_hundredths: u16,
+}
+
+impl ShownCurve {
+    /// The point on this curve at its sensor's live temperature, with
+    /// straight lines between the points. `None` when the curve does not
+    /// read a temperature sensor or that sensor has no reading.
+    pub fn live_point(&self, readings: &LiveReadings) -> Option<LivePoint> {
+        let index = self.sensor?.checked_sub(1)?;
+        let temp = (*readings.sensors.get(index)?)?;
+        let points: Vec<(f64, f64)> = self
+            .points
+            .iter()
+            .map(|(t, o)| (f64::from(*t), f64::from(*o)))
+            .collect();
+        let output = along(&points, f64::from(temp)).round();
+        Some(LivePoint {
+            temp_hundredths: temp,
+            output_hundredths: output.clamp(0.0, f64::from(u16::MAX)) as u16,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +91,7 @@ pub fn show(config: &ConfigBytes) -> Result<Shown, ProfileError> {
             Ok(ShownCurve {
                 slot,
                 data_source: profile.describe_source(s.source),
+                sensor: profile.sensor_of_source(s.source),
                 start_hundredths: s.start_hundredths,
                 points: s
                     .temperatures_hundredths

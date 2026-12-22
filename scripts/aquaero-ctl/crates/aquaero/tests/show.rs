@@ -144,3 +144,60 @@ fn fan_mode_and_hold_minimum_power() {
     assert_eq!(json["fans"][3]["mode"], "PWM controlled");
     assert!(json["fans"][3]["hold_min_power"].is_boolean());
 }
+
+fn curve_from_sensor(sensor: Option<usize>) -> aquaero::show::ShownCurve {
+    aquaero::show::ShownCurve {
+        slot: 1,
+        data_source: "sensor 1 (source 0x0000)".to_string(),
+        sensor,
+        start_hundredths: 3000,
+        points: vec![(3000, 0), (4000, 6000), (4500, 10000)],
+    }
+}
+
+fn readings_at(sensor_one: Option<u16>) -> aquaero::live::LiveReadings {
+    let mut readings = aquaero::live::sample_readings(true);
+    readings.sensors = [None; aquaero::live::SENSOR_COUNT];
+    if let Some(temp) = sensor_one {
+        readings.sensors[0] = Some(temp);
+    }
+    readings
+}
+
+#[test]
+fn the_live_point_lies_on_the_curve_at_the_source_temperature() {
+    let curve = curve_from_sensor(Some(1));
+    let point = curve.live_point(&readings_at(Some(3500))).unwrap();
+    assert_eq!(point.temp_hundredths, 3500);
+    assert_eq!(point.output_hundredths, 3000);
+}
+
+#[test]
+fn the_live_point_holds_the_end_values_beyond_the_curve() {
+    let curve = curve_from_sensor(Some(1));
+    let below = curve.live_point(&readings_at(Some(2000))).unwrap();
+    assert_eq!(below.output_hundredths, 0);
+    let above = curve.live_point(&readings_at(Some(6000))).unwrap();
+    assert_eq!(above.output_hundredths, 10000);
+}
+
+#[test]
+fn there_is_no_live_point_without_a_reading_or_a_sensor_source() {
+    assert_eq!(
+        curve_from_sensor(Some(1)).live_point(&readings_at(None)),
+        None
+    );
+    assert_eq!(
+        curve_from_sensor(None).live_point(&readings_at(Some(3500))),
+        None
+    );
+}
+
+#[test]
+fn a_curve_names_the_sensor_it_reads() {
+    let shown = show(&fixture("after-reflash.bin")).unwrap();
+    for curve in &shown.curves {
+        let named = curve.data_source.starts_with("sensor ");
+        assert_eq!(curve.sensor.is_some(), named, "{}", curve.data_source);
+    }
+}

@@ -270,13 +270,21 @@ impl Profile {
             .ok_or(ProfileError::NoSuchCurve { slot, count })
     }
 
+    /// The temperature sensor (1-based) that `source` names, if it names one.
+    pub fn sensor_of_source(&self, source: u16) -> Option<usize> {
+        if source == NO_SOURCE {
+            return None;
+        }
+        let sensors = usize::from(self.sources.sensor_count);
+        (1..=sensors).find(|n| self.sensor_source(*n).ok() == Some(source))
+    }
+
     /// A source number in words, for showing to the owner.
     pub fn describe_source(&self, source: u16) -> String {
         if source == NO_SOURCE {
             return "none".to_string();
         }
-        let sensors = usize::from(self.sources.sensor_count);
-        if let Some(n) = (1..=sensors).find(|n| self.sensor_source(*n).ok() == Some(source)) {
+        if let Some(n) = self.sensor_of_source(source) {
             return format!("sensor {n} (source {source:#06x})");
         }
         let curves = usize::from(self.sources.curve_count);
