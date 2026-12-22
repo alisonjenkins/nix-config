@@ -3,6 +3,9 @@
   # ci-pipeline, dependency-updates, dev-shell, forge, pre-commit, release-management,
   # report, secret-scanning). Run with: nix build .#checks.<system>.skills-repo-audit
   perSystem = { pkgs, ... }:
+    let
+      src = self.lib.repoSubset [ "home/skills/repo-audit/scripts" ];
+    in
     {
       checks.skills-repo-audit = pkgs.runCommand "skills-repo-audit"
         {
@@ -24,7 +27,7 @@
         export GIT_COMMITTER_EMAIL="test@example.com"
         git config --global commit.gpgsign false
         git config --global tag.gpgsign false
-        cp -rL --no-preserve=mode ${self + "/home/skills/repo-audit/scripts"} "$TMPDIR/scripts"
+        cp -rL --no-preserve=mode ${src}/home/skills/repo-audit/scripts "$TMPDIR/scripts"
         # The tests use a nix-shell shebang for running by hand; the check
         # already provides their tools, so run them with bash, and point
         # every shebang at the store since the sandbox has no /usr/bin/env.
