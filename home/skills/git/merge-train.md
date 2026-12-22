@@ -26,10 +26,20 @@ PR that becomes ready during the last pass waits for the next run.
 
 The CronJob lives in home-cluster (`clusters/home-cluster-1/flux-system/merge-train/`,
 runbook `docs/merge-train.md` there). Its image is `.#merge-train-image`
-from nix-config, so a change to `scripts/merge-train.sh` reaches the
-cluster only after the image is republished and the digest bump lands in
-home-cluster. The ali-desktop timers come from `modules.mergeTrain` and run
-the script from the current home-manager generation.
+from nix-config, so a change to the train reaches the cluster only after the
+image is republished and the digest bump lands in home-cluster. The
+ali-desktop timers come from `modules.mergeTrain` and run the train from the
+current home-manager generation.
+
+Both run the Rust train (`pkgs/merge-train`). `scripts/merge-train.sh` is the
+bash train it replaces, kept as the way back
+(`modules.mergeTrain.package = null` on ali-desktop, no `MERGE_TRAIN_BIN` in
+the image). `scripts/tests/merge-train.bats` runs against both, so a change
+to one is made to the other. They differ in two cases: when git cannot make a
+merge commit for a reason other than a conflict (a locked signing key), the
+Rust train stops with git's error, where the bash one labels the PR
+`queue:conflict`; and where every reported check counts, only the Rust train
+makes a head with nothing but `skipped` checks wait.
 
 ## What a PR needs to join
 
@@ -43,7 +53,8 @@ the script from the current home-manager generation.
 - Its required checks green on its head. A check that concluded `skipped`
   or `neutral` counts as passing; a required check that never reported
   keeps the PR waiting. (nix-config's `cve-scan` always reports and skips
-  its steps when no scan is needed.)
+  its steps when no scan is needed.) Where every reported check counts, a head
+  with only `skipped` checks waits too: the others may not have registered yet.
 - No `fixup!`/`squash!`/`amend!` commits, and every commit signed. Commits
   made in a cloud session are unsigned: have a device session re-sign them
   (`git commit -S`, `git rebase --exec 'git commit --amend --no-edit -S'`)

@@ -4,6 +4,9 @@
   # test writes itself.
   # Run with: nix build .#checks.<system>.pr-check-bats
   perSystem = { pkgs, ... }:
+    let
+      src = self.lib.repoSubset [ ".github/scripts" ];
+    in
     {
       checks.pr-check-bats = pkgs.runCommand "pr-check-bats"
         {
@@ -14,7 +17,7 @@
             pkgs.jq
           ];
         } ''
-        cp -r ${self + "/.github/scripts"} work
+        cp -r ${src}/.github/scripts work
         chmod -R u+w work
         bats work/tests
         touch $out

@@ -199,6 +199,15 @@ Design: [`specs/008-ai-control-centre/`](../../specs/008-ai-control-centre/).
 |---|---|---|
 | [0049](0049-select-the-pm-backend-on-every-call.md) | Select the pm backend on every call | Accepted |
 
+## ali-desktop cooling
+
+Start with [`docs/aquaero-config.md`](../aquaero-config.md) for the protocol
+facts and findings.
+
+| # | Decision | Status |
+|---|---|---|
+| [0077](0077-aquaero-config-in-user-space.md) | Configure the aquaero from user space, not from a kernel module | Accepted, first real write pending |
+
 ## Template
 
 ```markdown

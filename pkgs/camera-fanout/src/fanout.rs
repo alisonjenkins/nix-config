@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
+use tracing::{info, warn};
 
 use crate::pack::{pack_yuyv, PackError, Planes};
 use crate::v4l2::sys::{V4L2_PIX_FMT_MJPEG, V4L2_PIX_FMT_YUYV};
@@ -87,6 +88,15 @@ impl Payload {
     }
 }
 
+/// Whether an app reads the slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    /// The driver cannot say, so the slot is always written.
+    Unknown,
+    Absent,
+    Streaming,
+}
+
 pub struct Slot<D: Device> {
     device: D,
     path: PathBuf,
@@ -94,6 +104,8 @@ pub struct Slot<D: Device> {
     width: u32,
     height: u32,
     every: u32,
+    input_fps: u32,
+    reader: Reader,
     free: Vec<u32>,
     queued: u32,
     written: u64,
@@ -195,6 +207,13 @@ impl<D: Device> Slot<D> {
         };
         let free = (0..granted).collect();
         device.stream_on()?;
+        let reader = match device.watch_readers() {
+            Ok(()) => Reader::Absent,
+            Err(error) => {
+                warn!(device = %path.display(), error = %error, "readers are not reported, the slot is always written");
+                Reader::Unknown
+            }
+        };
         Ok(Self {
             device,
             path,
@@ -202,6 +221,8 @@ impl<D: Device> Slot<D> {
             width,
             height,
             every,
+            input_fps,
+            reader,
             free,
             queued: 0,
             written: 0,
@@ -210,8 +231,42 @@ impl<D: Device> Slot<D> {
         })
     }
 
+    /// Whether this camera frame is for the slot: every frame of its rate while an app reads
+    /// it, and one a second while none does.
+    ///
+    /// The one a second is what a new reader sees first: v4l2loopback hands it the last frame
+    /// written, which would otherwise be as old as the last reader.
     pub fn wants(&self, frame_no: u64) -> bool {
-        frame_no.checked_rem(u64::from(self.every)) == Some(0)
+        let every = match self.reader {
+            Reader::Absent => self.input_fps,
+            Reader::Streaming | Reader::Unknown => self.every,
+        };
+        frame_no.checked_rem(u64::from(every)) == Some(0)
+    }
+
+    /// Takes in whether an app started or stopped reading. Call before [`Self::wants`].
+    pub fn update_reader(&mut self) {
+        if self.reader == Reader::Unknown {
+            return;
+        }
+        match self.device.reader_change() {
+            Ok(None) => {}
+            Ok(Some(streaming)) => {
+                let reader = if streaming {
+                    Reader::Streaming
+                } else {
+                    Reader::Absent
+                };
+                if reader != self.reader {
+                    info!(device = %self.path.display(), streaming, "reader changed");
+                    self.reader = reader;
+                }
+            }
+            Err(error) => {
+                warn!(device = %self.path.display(), error = %error, "readers are no longer reported, the slot is always written");
+                self.reader = Reader::Unknown;
+            }
+        }
     }
 
     // Returns a free buffer index, or None when the reader still holds every buffer.
@@ -462,6 +517,52 @@ mod tests {
 
         assert_eq!(slot.written(), 6);
         assert_eq!(slot.skipped(), 0);
+    }
+
+    fn wanted(slot: &Slot<FakeDevice>, frames: std::ops::Range<u64>) -> Vec<u64> {
+        frames.filter(|frame_no| slot.wants(*frame_no)).collect()
+    }
+
+    #[test]
+    fn slot_without_a_reader_takes_one_frame_a_second() {
+        let device = fake("/dev/video10").reporting_readers();
+        let mut slot = Slot::new(device, W, H, 30, 60, 1).expect("valid slot");
+        slot.update_reader();
+        assert_eq!(wanted(&slot, 0..180), [0, 60, 120]);
+    }
+
+    #[test]
+    fn slot_follows_its_reader_from_the_next_frame() {
+        let device = fake("/dev/video10").reporting_readers();
+        let mut slot = Slot::new(device, W, H, 30, 60, 1).expect("valid slot");
+        slot.update_reader();
+
+        slot.device_mut().set_reader(true);
+        slot.update_reader();
+        assert_eq!(wanted(&slot, 61..66), [62, 64]);
+        // No news means no change.
+        slot.update_reader();
+        assert_eq!(wanted(&slot, 61..66), [62, 64]);
+
+        slot.device_mut().set_reader(false);
+        slot.update_reader();
+        assert!(wanted(&slot, 61..66).is_empty());
+    }
+
+    #[test]
+    fn slot_is_always_written_when_readers_are_not_reported() {
+        let mut slot = Slot::new(fake("/dev/video10"), W, H, 60, 60, 1).expect("valid slot");
+        slot.update_reader();
+        assert_eq!(wanted(&slot, 0..4), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn slot_is_always_written_once_reader_reports_fail() {
+        let device = fake("/dev/video10").reporting_readers();
+        let mut slot = Slot::new(device, W, H, 60, 60, 1).expect("valid slot");
+        slot.device_mut().fail_reader_report();
+        slot.update_reader();
+        assert_eq!(wanted(&slot, 1..4), [1, 2, 3]);
     }
 
     #[test]

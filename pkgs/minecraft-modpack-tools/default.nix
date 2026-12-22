@@ -1,4 +1,12 @@
-{ stdenvNoCC, lib, python3, makeWrapper, rustPlatform }:
+{
+  stdenvNoCC,
+  lib,
+  python3,
+  makeWrapper,
+  rustPlatform,
+  aws-lc,
+  pkg-config,
+}:
 # Pre-flight tooling shared across Minecraft modpack server packages.
 #
 # `dep-tree` parses META-INF/neoforge.mods.toml from every jar in a
@@ -37,6 +45,9 @@ let
     version = "0.2.0";
     src = ./find-mod-bumps;
     cargoLock.lockFile = ./find-mod-bumps/Cargo.lock;
+    # nixpkgs' cargo hook makes aws-lc-sys find the system library through pkg-config.
+    nativeBuildInputs = [ pkg-config ];
+    buildInputs = [ aws-lc ];
     # No tests need network at build time — pure-logic unit tests + a
     # zip-roundtrip integration test all run offline.
     doCheck = true;

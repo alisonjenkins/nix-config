@@ -19,6 +19,12 @@ pub const V4L2_COLORSPACE_SRGB: u32 = 8;
 pub const V4L2_PIX_FMT_MJPEG: u32 = fourcc(b'M', b'J', b'P', b'G');
 pub const V4L2_PIX_FMT_YUYV: u32 = fourcc(b'Y', b'U', b'Y', b'V');
 
+/// v4l2loopback's private event: a reader started or stopped streaming.
+/// `V4L2_EVENT_PRIVATE_START + 0x08E00000 + 1` in `v4l2loopback.c`.
+pub const V4L2_EVENT_PRI_CLIENT_USAGE: u32 = 0x10E0_0001;
+/// Asks for one event with the current state as soon as the subscription is made.
+pub const V4L2_EVENT_SUB_FL_SEND_INITIAL: u32 = 1;
+
 /// Packs four ASCII bytes into a V4L2 pixel format code, `a` in the low byte.
 pub const fn fourcc(a: u8, b: u8, c: u8, d: u8) -> u32 {
     u32::from_le_bytes([a, b, c, d])
@@ -204,6 +210,34 @@ impl V4l2Buffer {
     }
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct V4l2EventSubscription {
+    pub type_: u32,
+    pub id: u32,
+    pub flags: u32,
+    pub reserved: [u32; 5],
+}
+
+// The kernel union holds 64-bit control values, so it is 8-byte aligned.
+#[repr(C, align(8))]
+#[derive(Clone, Copy, Debug)]
+pub struct V4l2EventPayload {
+    pub words: [u32; 16],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct V4l2Event {
+    pub type_: u32,
+    pub payload: V4l2EventPayload,
+    pub pending: u32,
+    pub sequence: u32,
+    pub timestamp: V4l2Timeval,
+    pub id: u32,
+    pub reserved: [u32; 8],
+}
+
 pub const VIDIOC_QUERYCAP: Opcode = opcode::read::<V4l2Capability>(b'V', 0);
 pub const VIDIOC_G_FMT: Opcode = opcode::read_write::<V4l2Format>(b'V', 4);
 pub const VIDIOC_S_FMT: Opcode = opcode::read_write::<V4l2Format>(b'V', 5);
@@ -214,6 +248,8 @@ pub const VIDIOC_DQBUF: Opcode = opcode::read_write::<V4l2Buffer>(b'V', 17);
 pub const VIDIOC_STREAMON: Opcode = opcode::write::<u32>(b'V', 18);
 pub const VIDIOC_STREAMOFF: Opcode = opcode::write::<u32>(b'V', 19);
 pub const VIDIOC_S_PARM: Opcode = opcode::read_write::<V4l2Streamparm>(b'V', 22);
+pub const VIDIOC_DQEVENT: Opcode = opcode::read::<V4l2Event>(b'V', 89);
+pub const VIDIOC_SUBSCRIBE_EVENT: Opcode = opcode::write::<V4l2EventSubscription>(b'V', 90);
 
 const _: () = assert!(size_of::<V4l2Capability>() == 104);
 const _: () = assert!(size_of::<V4l2PixFormat>() == 48);
@@ -227,6 +263,8 @@ const _: () = assert!(size_of::<V4l2RequestBuffers>() == 20);
 const _: () = assert!(size_of::<V4l2Timecode>() == 16);
 const _: () = assert!(size_of::<V4l2Buffer>() == 88);
 const _: () = assert!(align_of::<V4l2Buffer>() == 8);
+const _: () = assert!(size_of::<V4l2EventSubscription>() == 32);
+const _: () = assert!(size_of::<V4l2Event>() == 136);
 
 #[cfg(target_arch = "x86_64")]
 const _: () = assert!(VIDIOC_QUERYCAP == 0x8068_5600);
@@ -248,6 +286,10 @@ const _: () = assert!(VIDIOC_STREAMON == 0x4004_5612);
 const _: () = assert!(VIDIOC_STREAMOFF == 0x4004_5613);
 #[cfg(target_arch = "x86_64")]
 const _: () = assert!(VIDIOC_S_PARM == 0xc0cc_5616);
+#[cfg(target_arch = "x86_64")]
+const _: () = assert!(VIDIOC_DQEVENT == 0x8088_5659);
+#[cfg(target_arch = "x86_64")]
+const _: () = assert!(VIDIOC_SUBSCRIBE_EVENT == 0x4020_565a);
 
 pub fn querycap(fd: BorrowedFd<'_>) -> rustix::io::Result<V4l2Capability> {
     // SAFETY: VIDIOC_QUERYCAP writes a `struct v4l2_capability`, which is V4l2Capability.
@@ -297,6 +339,21 @@ pub fn streamon(fd: BorrowedFd<'_>, buf_type: u32) -> rustix::io::Result<()> {
 pub fn streamoff(fd: BorrowedFd<'_>, buf_type: u32) -> rustix::io::Result<()> {
     // SAFETY: VIDIOC_STREAMOFF takes a pointer to an `enum v4l2_buf_type`, which is a u32; Setter passes a pointer to `buf_type`.
     unsafe { ioctl::ioctl(fd, Setter::<VIDIOC_STREAMOFF, u32>::new(buf_type)) }
+}
+
+pub fn subscribe_event(fd: BorrowedFd<'_>, sub: V4l2EventSubscription) -> rustix::io::Result<()> {
+    // SAFETY: VIDIOC_SUBSCRIBE_EVENT takes a pointer to a `struct v4l2_event_subscription`, which is V4l2EventSubscription; Setter passes a pointer to `sub`.
+    unsafe {
+        ioctl::ioctl(
+            fd,
+            Setter::<VIDIOC_SUBSCRIBE_EVENT, V4l2EventSubscription>::new(sub),
+        )
+    }
+}
+
+pub fn dqevent(fd: BorrowedFd<'_>) -> rustix::io::Result<V4l2Event> {
+    // SAFETY: VIDIOC_DQEVENT writes a `struct v4l2_event`, which is V4l2Event; every field is an integer, so any bit pattern is valid.
+    unsafe { ioctl::ioctl(fd, Getter::<VIDIOC_DQEVENT, V4l2Event>::new()) }
 }
 
 #[cfg(test)]

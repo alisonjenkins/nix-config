@@ -113,7 +113,7 @@ The laptops keep today's camera setup. Nothing about them changes.
 
 ### Edge Cases
 
-- **Nobody reads any slot.** The service keeps decoding (always-on). Writes never block, so the stall detector must not fire for lack of readers.
+- **Nobody reads any slot.** The camera keeps streaming (always-on), but the service decodes and writes only one frame a second (FR-004a). The stall detector watches the camera, so it must not fire for lack of readers.
 - **A reader is slow.** That slot skips frames. Other slots are unaffected.
 - **A loopback write fails.** That slot drops the frame and retries on the next one. Other slots continue.
 - **OBS's own virtual camera.** Slot 1 stays written by OBS, not by this service.
@@ -129,8 +129,9 @@ The laptops keep today's camera setup. Nothing about them changes.
 
 - **FR-001**: One service MUST be the only opener of the physical camera on ali-desktop. PipeWire MUST NOT open it.
 - **FR-002**: The service MUST capture the camera at 1920x1080, 60 fps, MJPG, and keep it open while the session runs (always-on).
-- **FR-003**: The service MUST decode each camera frame once, on the CPU, and never through the GPU.
+- **FR-003**: The service MUST decode each camera frame at most once, on the CPU, and never through the GPU.
 - **FR-004**: The service MUST write each enabled output slot at that slot's configured size and rate.
+- **FR-004a**: The service MUST NOT decode, scale or write frames for a slot no app is reading, beyond one frame a second, and MUST return to the slot's full rate within one of its frames once an app starts reading. If the driver cannot report readers, the slot is always written.
 - **FR-005**: The service MUST serve these slots:
 
   | Slot | Device | Written by | Size and rate | Read by | Visible to PipeWire |

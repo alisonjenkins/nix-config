@@ -3,6 +3,9 @@
   # Model-free and network-free. Run with:
   #   nix build .#checks.<system>.skills-time-management
   perSystem = { pkgs, ... }:
+    let
+      src = self.lib.repoSubset [ "home/skills/time-management/scripts" ];
+    in
     {
       checks.skills-time-management = pkgs.runCommand "skills-time-management"
         {
@@ -10,9 +13,9 @@
           # Named-zone tests read the tz database through date.
           TZDIR = "${pkgs.tzdata}/share/zoneinfo";
         } ''
-        bash ${self + "/home/skills/time-management/scripts/lint-aliases.sh"} \
-          ${self + "/home/skills/time-management/scripts/backends"}
-        bats ${self + "/home/skills/time-management/scripts"}/tests
+        bash ${src}/home/skills/time-management/scripts/lint-aliases.sh \
+          ${src}/home/skills/time-management/scripts/backends
+        bats ${src}/home/skills/time-management/scripts/tests
         touch $out
       '';
     };

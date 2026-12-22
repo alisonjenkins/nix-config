@@ -22,6 +22,11 @@ it waited for 19:45 although the train was idle from 19:38.
   becomes ready during the last pass waits for the next run. A pass that
   lands nothing ends the run. `QUEUE_MAX_PASSES` (default 5) bounds one
   run; 1 restores the old single pass.
+- **Run every minute, and look at CI every 10 s** (2026-12-22; every 2
+  minutes and 30 s before). Measured trains landed 18 to 33 s after their CI
+  passed, and a newly ready PR waited up to 2 minutes for a run. An idle run
+  takes 3 to 7 s, so three repositories every minute stay within GitHub's
+  5,000 requests an hour. The paragraph below records the first step.
 - **Run every 2 minutes.** The ali-desktop timers' default becomes every 2
   minutes here. The nix-config CronJob's schedule lives in home-cluster and
   stays every 15 minutes until home-cluster #1943 is deployed. A run with nothing
@@ -43,7 +48,8 @@ it waited for 19:45 although the train was idle from 19:38.
 
 ## Consequences
 
-- About 720 runs a day instead of 96. Each idle run is a fetch and a few
+- About 1,440 runs a day per timer (720 at every 2 minutes) instead of 96.
+  Each idle run is a fetch and a few
   API reads, far inside the token's 5,000 requests an hour.
 - A run can last up to five passes (each one or more trains); the 4-hour
   job deadline still applies.

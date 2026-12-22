@@ -90,6 +90,25 @@ STUB
   grep -qx "gpgsign=true" "$STUB_LOG"
 }
 
+@test "MERGE_TRAIN_BIN is run instead of the script" {
+  # The sandbox has no /usr/bin/env, so the stub's own shebang would not run.
+  printf '#!%s\nexec bash %s "$@"\n' "$(command -v bash)" "$MERGE_TRAIN_SCRIPT" >"$BATS_TEST_TMPDIR/bin-stub"
+  chmod +x "$BATS_TEST_TMPDIR/bin-stub"
+  export MERGE_TRAIN_BIN="$BATS_TEST_TMPDIR/bin-stub"
+  export MERGE_TRAIN_SCRIPT="$BATS_TEST_TMPDIR/does-not-exist"
+  run bash "$entrypoint" --dry-run
+  [ "$status" -eq 0 ]
+  grep -qx "args=--dry-run" "$STUB_LOG"
+  grep -qx "QUEUE_REQUIRE_SIGNED=true" "$STUB_LOG"
+}
+
+@test "neither MERGE_TRAIN_BIN nor MERGE_TRAIN_SCRIPT is named in the missing list" {
+  unset MERGE_TRAIN_SCRIPT MERGE_TRAIN_BIN
+  run bash "$entrypoint"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"MERGE_TRAIN_BIN or MERGE_TRAIN_SCRIPT"* ]]
+}
+
 @test "an explicit QUEUE_ALLOWED_REPOS is kept" {
   export QUEUE_ALLOWED_REPOS="alisonjenkins/other"
   run bash "$entrypoint"

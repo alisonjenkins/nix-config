@@ -71,6 +71,19 @@ let
         '';
       };
 
+      trainMustRun = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "[^|\"%$\\\\]+");
+        default = [ ];
+        example = [ "full ci" ];
+        description = ''
+          Check names that must have run and passed on the train PR before it
+          lands, on top of the rules of requiredChecks. Name the slow check
+          here when requiredChecks is empty: otherwise a train can land on a
+          quick check that finished before the slow one was registered. Names
+          can hold spaces. Only the Rust train reads this.
+        '';
+      };
+
       sshAuthSock = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -85,8 +98,14 @@ let
 
       frequency = lib.mkOption {
         type = lib.types.str;
-        default = "*:0/2";
-        description = "systemd OnCalendar expression for runs.";
+        default = "*:*";
+        description = "systemd OnCalendar expression for runs (default: every minute).";
+      };
+
+      pollInterval = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 10;
+        description = "Seconds between looks at the train's CI, so it lands soon after CI passes.";
       };
     };
   };
@@ -95,6 +114,17 @@ let
 in
 {
   options.modules.mergeTrain = {
+    package = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      example = lib.literalExpression "pkgs.merge-train";
+      description = ''
+        The Rust merge train (pkgs/merge-train). It reads the same QUEUE_*
+        variables and lands PRs the same way as merge-train.sh, and brings
+        its own helper scripts. Null runs merge-train.sh instead.
+      '';
+    };
+
     repos = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule repoOptions);
       default = { };
@@ -130,10 +160,15 @@ in
             "QUEUE_REMOTE=${r.remote}"
             "QUEUE_BASE=${r.base}"
             "QUEUE_BATCH_MAX=${toString r.batchMax}"
+            "QUEUE_POLL_INTERVAL=${toString r.pollInterval}"
             # Quoted: systemd splits an unquoted Environment= value on spaces.
             "\"QUEUE_REQUIRED_CHECKS=${lib.concatStringsSep " " r.requiredChecks}\""
+            "\"QUEUE_TRAIN_MUST_RUN=${lib.concatStringsSep "|" r.trainMustRun}\""
           ] ++ lib.optional (r.sshAuthSock != null) "SSH_AUTH_SOCK=${r.sshAuthSock}";
-          ExecStart = "${pkgs.bash}/bin/bash ${script}";
+          ExecStart =
+            if cfg.package != null
+            then "${cfg.package}/bin/merge-train"
+            else "${pkgs.bash}/bin/bash ${script}";
         };
       })
       cfg.repos;
@@ -143,6 +178,8 @@ in
         Unit.Description = "Run the merge train for ${r.repo}";
         Timer = {
           OnCalendar = r.frequency;
+          # The default accuracy is a minute, which would undo a run every minute.
+          AccuracySec = "5s";
           Persistent = true;
         };
         Install.WantedBy = [ "timers.target" ];

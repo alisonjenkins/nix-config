@@ -68,6 +68,12 @@ Passthrough slots skip steps 2 to 4.
 The daemon copies the camera's JPEG into them, before decoding.
 If every slot is passthrough, it never decodes.
 
+Steps 2 to 4 run only for slots an app is reading.
+v4l2loopback reports readers with its `V4L2_EVENT_PRI_CLIENT_USAGE` event, and the daemon subscribes to it on every slot.
+A slot nobody reads gets one frame a second, not none: a new reader is first handed the last frame written, which would otherwise be as old as the last reader.
+The camera itself keeps streaming, so the stall detector and the reopen path work the same with or without readers.
+On a driver without the event the slot is always written.
+
 The daemon is single-threaded. It uses no GStreamer.
 
 The loopback slots:
