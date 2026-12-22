@@ -38,6 +38,13 @@ Pack updates never overwrite your own settings.
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
 
+### Updating to 0.2.5: Distant Horizons settings
+
+Distant Horizons 3.4 resets settings saved by older versions. That also brings back terrain showing through cave ceilings. Before you first launch 0.2.5, open `config/DistantHorizons.toml` in the instance folder and do one of these:
+
+- Keep your settings: change `_version = 5` to `_version = 6`.
+- Start from the pack's defaults: delete the file.
+
 ## Config the pack owns in `overrides/config/`
 
 Updates replace these.
