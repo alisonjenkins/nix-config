@@ -1,11 +1,14 @@
 //! Drawing the state. Nothing here changes it.
 
+use std::time::Instant;
+
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row as TableRow, Table, Wrap};
 use ratatui::Frame;
 
+use aquaero::live_feed::LiveState;
 use aquaero::plan::Plan;
 
 use crate::app::{App, Screen, Status};
@@ -13,11 +16,11 @@ use crate::keys;
 use crate::picker::Picker;
 use aquaero::editor::draft::{Column, Draft, Row};
 
-pub fn draw(frame: &mut Frame, app: &App) {
+pub fn draw(frame: &mut Frame, app: &App, live_state: &LiveState) {
     let [header, body, live, status, help] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(8),
-        Constraint::Length(3),
+        Constraint::Length(5),
         Constraint::Length(1),
         Constraint::Length(1),
     ])
@@ -42,11 +45,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
         Screen::Review(plan) | Screen::Writing(plan) => draw_plan(frame, plan, detail),
     }
 
-    frame.render_widget(
-        Paragraph::new("not decoded yet: live temperatures and fan speeds come in a later version")
-            .block(Block::new().borders(Borders::ALL).title(" live readings ")),
-        live,
-    );
+    draw_live(frame, live_state, live);
     draw_status(frame, app.status(), status);
     let help_text = match app.screen() {
         Screen::Overview => keys::OVERVIEW_HELP,
@@ -231,6 +230,25 @@ fn draw_plan(frame: &mut Frame, plan: &Plan, area: Rect) {
         Paragraph::new(lines)
             .wrap(Wrap { trim: false })
             .block(Block::new().borders(Borders::ALL).title(" review ")),
+        area,
+    );
+}
+
+fn draw_live(frame: &mut Frame, state: &LiveState, area: Rect) {
+    let now = Instant::now();
+    let head_style = if state.is_stale(now) {
+        Style::new().fg(Color::Yellow)
+    } else {
+        Style::new()
+    };
+    let [head, sensors, fans] = state.summary(now);
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::styled(head, head_style),
+            Line::from(sensors),
+            Line::from(fans),
+        ])
+        .block(Block::new().borders(Borders::ALL).title(" live readings ")),
         area,
     );
 }

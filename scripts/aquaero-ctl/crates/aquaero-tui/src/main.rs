@@ -3,6 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use clap::Parser;
 use ratatui::crossterm::event::{self, Event};
@@ -11,11 +12,15 @@ use ratatui::DefaultTerminal;
 use aquaero::access::{default_backup_dir, Locator};
 use aquaero::editor::backend::Backend;
 use aquaero::editor::backend::SystemDevice;
+use aquaero::live_feed::{device_opener, LiveFeed, Opener};
 use aquaero::select::discover;
 use aquaero_tui::app::App;
 use aquaero_tui::keys;
 use aquaero_tui::picker::{Picked, Picker};
 use aquaero_tui::ui;
+
+/// How often the live panel redraws while no key is pressed.
+const LIVE_REDRAW: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -65,16 +70,21 @@ fn main() -> ExitCode {
 }
 
 fn run(terminal: &mut DefaultTerminal, cli: Cli) -> Result<(), String> {
-    let Some(mut backend) = open_backend(terminal, cli)? else {
+    let Some((mut backend, live_source)) = open_backend(terminal, cli)? else {
         return Ok(());
     };
+    let live = LiveFeed::spawn(live_source, || {});
     let mut app = App::load(backend.as_mut()).map_err(|error| error.to_string())?;
     while !app.should_quit() {
+        let live_state = live.state();
         terminal
-            .draw(|frame| ui::draw(frame, &app))
+            .draw(|frame| ui::draw(frame, &app, &live_state))
             .map_err(terminal_error)?;
         if app.busy() {
             app.tick(backend.as_mut());
+            continue;
+        }
+        if !event::poll(LIVE_REDRAW).map_err(terminal_error)? {
             continue;
         }
         if let Event::Key(key) = event::read().map_err(terminal_error)? {
@@ -86,13 +96,13 @@ fn run(terminal: &mut DefaultTerminal, cli: Cli) -> Result<(), String> {
     Ok(())
 }
 
-fn open_backend(
-    terminal: &mut DefaultTerminal,
-    cli: Cli,
-) -> Result<Option<Box<dyn Backend>>, String> {
+/// The editing backend and where the live readings come from.
+type Opened = (Box<dyn Backend>, Opener);
+
+fn open_backend(terminal: &mut DefaultTerminal, cli: Cli) -> Result<Option<Opened>, String> {
     #[cfg(feature = "fake")]
     if let Some(dump) = &cli.fake {
-        return fake_backend(dump).map(Some);
+        return fake_backend(dump).map(|backend| Some((backend, fake_live())));
     }
     let backup_dir = cli
         .backup_dir
@@ -113,9 +123,11 @@ fn open_backend(
             None => return Ok(None),
         },
     };
-    Ok(Some(Box::new(SystemDevice::new(
-        locator, serial, backup_dir,
-    ))))
+    let live = device_opener(locator.clone(), serial.clone());
+    Ok(Some((
+        Box::new(SystemDevice::new(locator, serial, backup_dir)),
+        live,
+    )))
 }
 
 /// The serial to open: `Some(None)` when only one device is connected,
@@ -164,6 +176,24 @@ fn fake_backend(dump: &std::path::Path) -> Result<Box<dyn Backend>, String> {
         format!("fake device from {}", dump.display()),
         backups,
     )))
+}
+
+/// Live readings for the fake: the sample report, sent over and over.
+#[cfg(feature = "fake")]
+fn fake_live() -> Opener {
+    use std::sync::Arc;
+
+    use aquaero::fake::{FakeDevice, ManualClock};
+    use aquaero::hid::ReportSource;
+    use aquaero::live::{encode, sample_readings};
+    use aquaero::snapshot::{ConfigBytes, CONFIG_LEN};
+
+    Box::new(|| {
+        let config = ConfigBytes::new(vec![0; CONFIG_LEN]).map_err(|error| error.to_string())?;
+        let device = FakeDevice::new(config, Arc::new(ManualClock::new()))
+            .with_input_reports(vec![encode(&sample_readings(true))], true);
+        Ok(Box::new(device) as Box<dyn ReportSource + Send>)
+    })
 }
 
 fn terminal_error(error: io::Error) -> String {
