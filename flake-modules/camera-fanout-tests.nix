@@ -256,9 +256,13 @@ in
               machine.succeed("setsid -f timeout 20 v4l2-ctl -d /dev/video11 --stream-mmap > /tmp/busy.log 2>&1 < /dev/null")
               machine.succeed("sleep 1")
               busy = ticks_over_5s()
-              machine.succeed("pkill -x v4l2-ctl")
-              print(f"camera-fanout CPU ticks over 5 s: idle {idle}, one reader {busy}")
+              # A reader that dies without stopping its stream must not keep the slot busy.
+              machine.succeed("pkill -KILL -x v4l2-ctl")
+              machine.succeed("sleep 1")
+              after = ticks_over_5s()
+              print(f"camera-fanout CPU ticks over 5 s: idle {idle}, one reader {busy}, reader killed {after}")
               assert idle * 4 < busy, f"idle {idle} ticks, one reader {busy}"
+              assert after * 4 < busy, f"reader killed {after} ticks, one reader {busy}"
 
           with subtest("passthrough slot serves the camera's JPEGs"):
               machine.wait_until_succeeds("v4l2-ctl -d /dev/video15 --get-fmt-video | grep -q MJPG", timeout=60)
