@@ -5,12 +5,17 @@
     "config:recommended",
     "helpers:pinGitHubActionDigests"
   ],
+  "timezone": "Europe/London",
+  "schedule": ["* 1-4 * * *"],
+  "updateNotScheduled": false,
   "minimumReleaseAge": "7 days",
   "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
-    "description": "Security fast path: a fix for a published advisory skips the cooldown and auto-merges once the PR check passes. Majors still need a human.",
+    "description": "Security fast path: a fix for a published advisory skips the cooldown and the schedule and auto-merges once the PR check passes. Majors still need a human.",
+    "schedule": ["at any time"],
+    "updateNotScheduled": true,
     "minimumReleaseAge": null,
     "automerge": true,
     "rebaseWhen": "auto",
@@ -54,8 +59,10 @@
       "groupName": "rustcrypto digest crates"
     },
     {
-      "description": "Own tier: your own packages, images and Actions are your CI output, so there is no upstream compromise to wait out.",
+      "description": "Own tier: your own packages, images and Actions are your CI output, so there is no upstream compromise to wait out, and no schedule.",
       "matchPackageNames": ["alisonjenkins/**", "ghcr.io/alisonjenkins/**", "github.com/alisonjenkins/**"],
+      "schedule": ["at any time"],
+      "updateNotScheduled": true,
       "minimumReleaseAge": null,
       "automerge": true,
       "rebaseWhen": "auto"
