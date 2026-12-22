@@ -257,7 +257,8 @@ in
               machine.succeed("sleep 1")
               busy = ticks_over_5s()
               # A reader that dies without stopping its stream must not keep the slot busy.
-              machine.succeed("pkill -KILL -x v4l2-ctl")
+              # nixpkgs wraps v4l2-ctl, and the kernel keeps 15 characters of the name.
+              machine.succeed("pkill -KILL -x '[.]v4l2-ctl-wrapp'")
               machine.succeed("sleep 1")
               after = ticks_over_5s()
               print(f"camera-fanout CPU ticks over 5 s: idle {idle}, one reader {busy}, reader killed {after}")
