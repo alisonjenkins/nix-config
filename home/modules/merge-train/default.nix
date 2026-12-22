@@ -71,6 +71,19 @@ let
         '';
       };
 
+      trainMustRun = lib.mkOption {
+        type = lib.types.listOf (lib.types.strMatching "[^|\"%$\\\\]+");
+        default = [ ];
+        example = [ "full ci" ];
+        description = ''
+          Check names that must have run and passed on the train PR before it
+          lands, on top of the rules of requiredChecks. Name the slow check
+          here when requiredChecks is empty: otherwise a train can land on a
+          quick check that finished before the slow one was registered. Names
+          can hold spaces. Only the Rust train reads this.
+        '';
+      };
+
       sshAuthSock = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
@@ -143,6 +156,7 @@ in
             "QUEUE_BATCH_MAX=${toString r.batchMax}"
             # Quoted: systemd splits an unquoted Environment= value on spaces.
             "\"QUEUE_REQUIRED_CHECKS=${lib.concatStringsSep " " r.requiredChecks}\""
+            "\"QUEUE_TRAIN_MUST_RUN=${lib.concatStringsSep "|" r.trainMustRun}\""
           ] ++ lib.optional (r.sshAuthSock != null) "SSH_AUTH_SOCK=${r.sshAuthSock}";
           ExecStart =
             if cfg.package != null
