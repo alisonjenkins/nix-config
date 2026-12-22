@@ -52,7 +52,8 @@ Rust train stops with git's error, where the bash one labels the PR
 - Its required checks green on its head. A check that concluded `skipped`
   or `neutral` counts as passing; a required check that never reported
   keeps the PR waiting. (nix-config's `cve-scan` always reports and skips
-  its steps when no scan is needed.)
+  its steps when no scan is needed.) Where every reported check counts, a head
+  with only `skipped` checks waits too: the others may not have registered yet.
 - No `fixup!`/`squash!`/`amend!` commits, and every commit signed. Commits
   made in a cloud session are unsigned: have a device session re-sign them
   (`git commit -S`, `git rebase --exec 'git commit --amend --no-edit -S'`)

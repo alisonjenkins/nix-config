@@ -16,7 +16,8 @@ pub struct CheckRun {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChecksState {
-    /// The commit has no check runs at all.
+    /// The commit has no check runs, or no list says which are required and
+    /// every run so far was skipped.
     None,
     /// A relevant check is missing or still running.
     Pending,
@@ -46,7 +47,8 @@ fn is_green(run: &CheckRun) -> bool {
 
 /// Only the newest run of each check name counts, because a rerun
 /// replaces the earlier result. An empty `required` list means every
-/// check is relevant.
+/// check is relevant. GitHub reports a skipped job before the slower workflows
+/// register, so without a list skipped runs alone do not show that CI passed.
 pub fn state(runs: &[CheckRun], required: &[String]) -> ChecksState {
     let mut latest: BTreeMap<&str, &CheckRun> = BTreeMap::new();
     for run in runs {
@@ -55,7 +57,10 @@ pub fn state(runs: &[CheckRun], required: &[String]) -> ChecksState {
             *slot = run;
         }
     }
-    if latest.is_empty() {
+    let only_skipped = latest
+        .values()
+        .all(|run| run.conclusion.as_deref() == Some("skipped"));
+    if latest.is_empty() || (required.is_empty() && only_skipped) {
         return ChecksState::None;
     }
 
@@ -121,6 +126,23 @@ mod tests {
             done(3, "c", "neutral"),
         ];
         assert_eq!(state(&runs, &[]), ChecksState::Ok);
+    }
+
+    #[test]
+    fn only_skipped_runs_is_none() {
+        let runs = [done(1, "a", "skipped"), done(2, "b", "skipped")];
+        assert_eq!(state(&runs, &[]), ChecksState::None);
+    }
+
+    #[test]
+    fn only_neutral_runs_is_ok() {
+        assert_eq!(state(&[done(1, "a", "neutral")], &[]), ChecksState::Ok);
+    }
+
+    #[test]
+    fn a_required_check_may_be_the_only_run_and_skipped() {
+        let runs = [done(1, "build", "skipped")];
+        assert_eq!(state(&runs, &names(&["build"])), ChecksState::Ok);
     }
 
     #[test]

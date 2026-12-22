@@ -877,6 +877,23 @@ HOOK
   ! grep -q '^gh pr \(edit\|comment\)' "$MT_FIX/calls.log"
 }
 
+@test "27b. without QUEUE_REQUIRED_CHECKS, a PR with only skipped checks waits" {
+  make_pr 1 feat-1 f1.txt
+  sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"
+  before="$(origin_sha refs/heads/main)"
+
+  echo skipped >"$MT_FIX/conclusion"
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"checks state is 'none'"* ]]
+  [ "$(origin_sha refs/heads/main)" = "$before" ]
+
+  echo success >"$MT_FIX/conclusion"
+  run bash "$script"
+  [ "$status" -eq 0 ]
+  git -C "$MT_ORIGIN" merge-base --is-ancestor "$sha1" "$(origin_sha refs/heads/main)"
+}
+
 @test "28. with QUEUE_REQUIRED_CHECKS, skipped and neutral pass but cancelled fails" {
   make_pr 1 feat-1 f1.txt
   sha1="$(jq -r '.[] | select(.number==1) | .headRefOid' "$MT_FIX/prs.json")"

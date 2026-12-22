@@ -157,6 +157,8 @@ fi
 # Only the newest run of each check counts: a run that a later push or
 # retarget cancelled (workflow concurrency) is superseded by its rerun,
 # and must not mark the commit failing once that rerun passes.
+# GitHub reports a skipped job before the slower workflows register, so
+# without QUEUE_REQUIRED_CHECKS skipped runs alone count as "none".
 checks_state() {
   local sha="$1"
   if [[ -z "$required_checks" ]]; then
@@ -164,7 +166,7 @@ checks_state() {
     gh api "repos/{owner}/{repo}/commits/$sha/check-runs?per_page=100" \
       --jq '
         (.check_runs | group_by(.name) | map(max_by(.id))) as $runs
-        | if ($runs | length) == 0 then "none"
+        | if all($runs[]; .conclusion == "skipped") then "none"
           elif any($runs[]; .status != "completed") then "pending"
           elif all($runs[]; .conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") then "ok"
           else "failing" end'
