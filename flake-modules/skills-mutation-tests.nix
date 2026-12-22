@@ -8,11 +8,12 @@
     {
       checks.skills-mutation = pkgs.runCommand "skills-mutation"
         {
-          nativeBuildInputs = [ pkgs.bats pkgs.jq pkgs.coreutils ];
+          nativeBuildInputs = [ pkgs.bats pkgs.parallel pkgs.jq pkgs.coreutils ];
         } ''
+        export HOME="$TMPDIR" # for GNU parallel, behind bats --jobs
         bash ${self + "/home/skills/skill-authoring/scripts/mutate-scripts.sh"} --check \
           --root ${self + "/home/skills"}
-        bats ${self + "/home/skills/skill-authoring/scripts"}/tests/mutate-scripts.bats
+        bats --jobs "$NIX_BUILD_CORES" ${self + "/home/skills/skill-authoring/scripts"}/tests/mutate-scripts.bats
         touch $out
       '';
     };

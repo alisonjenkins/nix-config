@@ -8,6 +8,7 @@
         {
           nativeBuildInputs = [
             pkgs.bats
+            pkgs.parallel
             pkgs.git
             pkgs.jq
             pkgs.openssh
@@ -19,7 +20,9 @@
             pkgs.util-linux
           ];
         } ''
-        bats ${self + "/home/skills/git/scripts"}/tests
+        export HOME="$TMPDIR" # for GNU parallel, behind bats --jobs
+        # One after another the cases took most of the PR check's 4.5 minutes.
+        bats --jobs "$NIX_BUILD_CORES" ${self + "/home/skills/git/scripts"}/tests
         touch $out
       '';
 
@@ -35,6 +38,7 @@
         {
           nativeBuildInputs = [
             pkgs.bats
+            pkgs.parallel
             pkgs.git
             pkgs.jq
             pkgs.openssh
@@ -45,8 +49,10 @@
             pkgs.util-linux
           ];
         } ''
+        export HOME="$TMPDIR" # for GNU parallel, behind bats --jobs
         bash ${self + "/pkgs/merge-train/tests/parity.sh"} \
-          ${self'.packages.merge-train}/bin/.merge-train-wrapped ${self + "/home/skills/git/scripts"}
+          ${self'.packages.merge-train}/bin/.merge-train-wrapped ${self + "/home/skills/git/scripts"} \
+          --jobs "$NIX_BUILD_CORES"
         touch $out
       '';
     };
