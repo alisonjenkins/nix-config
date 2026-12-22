@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use crate::access::Locator;
 use crate::hid::ReportSource;
-use crate::live::{next_readings, LiveReadings};
+use crate::live::{hundredths, next_readings, LiveReadings};
 
 /// The device sends a status report about once a second.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(3);
@@ -38,6 +38,57 @@ impl LiveState {
     pub fn is_stale(&self, now: Instant) -> bool {
         self.received
             .is_none_or(|at| now.saturating_duration_since(at) > STALE_AFTER)
+    }
+
+    /// Three short lines for a live panel: state, temperatures, fans.
+    pub fn summary(&self, now: Instant) -> [String; 3] {
+        let Some(readings) = &self.readings else {
+            let state = match &self.error {
+                Some(error) => format!("no live readings: {error}"),
+                None => "waiting for the first status report".to_string(),
+            };
+            return [state, String::new(), String::new()];
+        };
+        let mut state = readings.supply().describe().to_string();
+        if let Some(path) = &self.source {
+            state.push_str(&format!(", from {}", path.display()));
+        }
+        if self.is_stale(now) {
+            let age = self
+                .received
+                .map_or(0, |at| now.saturating_duration_since(at).as_secs());
+            state = format!("STALE, last reading {age} s ago: {state}");
+            if let Some(error) = &self.error {
+                state.push_str(&format!(" ({error})"));
+            }
+        }
+        let sensors: Vec<String> = readings
+            .sensors
+            .iter()
+            .enumerate()
+            .filter_map(|(i, value)| {
+                value.map(|v| format!("sensor {} {}", i.saturating_add(1), hundredths(v, "°C")))
+            })
+            .collect();
+        let sensors = if sensors.is_empty() {
+            "no temperature sensor connected".to_string()
+        } else {
+            sensors.join("   ")
+        };
+        let fans: Vec<String> = readings
+            .fans
+            .iter()
+            .enumerate()
+            .map(|(i, fan)| {
+                format!(
+                    "fan {} {} rpm {}",
+                    i.saturating_add(1),
+                    fan.rpm,
+                    hundredths(fan.volts_hundredths, "V")
+                )
+            })
+            .collect();
+        [state, sensors, fans.join("   ")]
     }
 }
 

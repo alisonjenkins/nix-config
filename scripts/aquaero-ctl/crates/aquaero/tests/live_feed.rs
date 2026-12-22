@@ -66,3 +66,49 @@ fn the_feed_reports_why_it_cannot_open_the_device() {
     assert_eq!(state.error.as_deref(), Some("no aquaero found"));
     assert!(state.is_stale(Instant::now()));
 }
+
+#[test]
+fn the_summary_shows_sensors_fans_and_supply() {
+    let now = Instant::now();
+    let state = LiveState {
+        readings: Some(sample_readings(true)),
+        received: Some(now),
+        source: Some(PathBuf::from("/dev/hidraw19")),
+        error: None,
+    };
+    let [head, sensors, fans] = state.summary(now);
+    assert_eq!(head, "12 V present, from /dev/hidraw19");
+    assert_eq!(sensors, "sensor 1 35.29 °C");
+    assert!(fans.starts_with("fan 1 0 rpm 11.99 V"), "{fans}");
+    assert!(fans.ends_with("fan 4 897 rpm 12.08 V"), "{fans}");
+}
+
+#[test]
+fn the_summary_marks_old_readings_stale_with_the_reason() {
+    let then = Instant::now();
+    let state = LiveState {
+        readings: Some(sample_readings(false)),
+        received: Some(then),
+        source: None,
+        error: Some("device unplugged".to_string()),
+    };
+    let [head, ..] = state.summary(then + Duration::from_secs(9));
+    assert_eq!(
+        head,
+        "STALE, last reading 9 s ago: no 12 V detected (standby) (device unplugged)"
+    );
+}
+
+#[test]
+fn the_summary_before_any_reading_says_why() {
+    let waiting = LiveState::default().summary(Instant::now());
+    assert_eq!(waiting[0], "waiting for the first status report");
+    let failed = LiveState {
+        error: Some("no aquaero is connected".to_string()),
+        ..LiveState::default()
+    };
+    assert_eq!(
+        failed.summary(Instant::now())[0],
+        "no live readings: no aquaero is connected"
+    );
+}
