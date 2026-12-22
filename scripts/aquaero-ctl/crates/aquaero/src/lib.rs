@@ -13,6 +13,7 @@ pub mod fake;
 pub mod hid;
 pub mod hidraw;
 pub mod identity;
+pub mod live;
 pub mod lock;
 pub mod plan;
 pub mod profile;
