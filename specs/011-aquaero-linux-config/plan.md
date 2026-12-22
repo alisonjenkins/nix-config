@@ -1,8 +1,8 @@
 # Implementation Plan: Aquaero Fan Controller Configuration on Linux
 
-**Branch**: `008-aquaero-linux-config` | **Date**: 2026-10-13 | **Spec**: [spec.md](spec.md)
+**Branch**: `011-aquaero-linux-config` | **Date**: 2026-10-13 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/008-aquaero-linux-config/spec.md`
+**Input**: Feature specification from `/specs/011-aquaero-linux-config/spec.md`
 
 ## Summary
 
@@ -54,7 +54,7 @@ No violations, so the Complexity Tracking table is empty.
 ### Documentation (this feature)
 
 ```text
-specs/008-aquaero-linux-config/
+specs/011-aquaero-linux-config/
 ├── plan.md              # This file
 ├── research.md          # Phase 0 output
 ├── data-model.md        # Phase 1 output

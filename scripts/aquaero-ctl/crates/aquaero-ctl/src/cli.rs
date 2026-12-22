@@ -1,5 +1,5 @@
 //! Command-line interface: argument parsing, output and the exit-code mapping
-//! from `specs/008-aquaero-linux-config/contracts/cli.md`.
+//! from `specs/011-aquaero-linux-config/contracts/cli.md`.
 
 use std::error::Error;
 use std::fs;

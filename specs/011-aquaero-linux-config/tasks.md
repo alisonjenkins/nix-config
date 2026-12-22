@@ -5,7 +5,7 @@ description: "Task list for configuring the aquaero fan controller from Linux"
 
 # Tasks: Aquaero Fan Controller Configuration on Linux
 
-**Input**: Design documents from `/specs/008-aquaero-linux-config/`
+**Input**: Design documents from `/specs/011-aquaero-linux-config/`
 
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md
 

@@ -1,6 +1,6 @@
 # Evaluates the hardware-aquaero-ctl module with a minimal stub of the NixOS
 # options it touches: a bad value must fail the build with a message naming it
-# (spec 008, FR-016), and the generated service must follow the mode.
+# (spec 011, FR-016), and the generated service must follow the mode.
 #   nix build .#checks.x86_64-linux.aquaero-ctl-module
 { self, ... }:
 {

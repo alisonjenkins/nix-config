@@ -1,6 +1,6 @@
 # Feature Specification: Aquaero Fan Controller Configuration on Linux
 
-**Feature Branch**: `008-aquaero-linux-config`
+**Feature Branch**: `011-aquaero-linux-config`
 
 **Created**: 2026-10-13
 

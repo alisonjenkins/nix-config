@@ -798,7 +798,7 @@ in {
 
         # The radiator fans (fan 4 on the aquaero) follow the coolant
         # (Sensor 1) by a curve stored on the device, so no software has to
-        # run for it to hold (spec 008). "check" only reports drift in the
+        # run for it to hold (spec 011). "check" only reports drift in the
         # journal and never writes: flip it to "apply" after the first manual
         # `aquaero-ctl plan` and `apply` have been verified on the device.
         # loggedInUserAccess lets the desktop user read the device unprivileged

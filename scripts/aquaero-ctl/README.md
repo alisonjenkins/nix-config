@@ -3,7 +3,7 @@
 Read, compare and set the stored configuration of an Aquacomputer aquaero fan
 controller from Linux. It reads (`dump`, `diff`, `show`, `plan`,
 `list-backups`) and sets a fan curve (`apply`, `restore`); see
-`specs/008-aquaero-linux-config/`. `aquaero-tui` does the same from a terminal
+`specs/011-aquaero-linux-config/`. `aquaero-tui` does the same from a terminal
 interface, and `aquaero-gui` from a window.
 
 It talks to the device through its `hidraw` node, from user space, and works

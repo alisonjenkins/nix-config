@@ -50,7 +50,7 @@ That the report 6 value 2 is the vendor's `SaveSettings` is inferred, not confir
 ## Evidence
 
 - `docs/aquaero-config.md`: findings 1 to 9, the controller layout, and the USB capture of a save.
-- `specs/008-aquaero-linux-config/research.md`: the analysis of the driver and the staged first write (R10).
+- `specs/011-aquaero-linux-config/research.md`: the analysis of the driver and the staged first write (R10).
 - Tests against the fake device in `scripts/aquaero-ctl/crates/aquaero/tests/`.
 
 ## Revisit when

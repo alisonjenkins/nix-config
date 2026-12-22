@@ -1,6 +1,6 @@
 # Configuring an aquaero from Linux
 
-Working notes for `scripts/aquaero-ctl` and spec `specs/008-aquaero-linux-config/`.
+Working notes for `scripts/aquaero-ctl` and spec `specs/011-aquaero-linux-config/`.
 They record how the stored-configuration layout is being learned, and what is
 known, inferred and still unknown. Nothing here is verified against a device
 until a finding says so.
