@@ -8,13 +8,14 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Cell, Paragraph, Row as TableRow, Table, Wrap};
 use ratatui::Frame;
 
+use aquaero::editor::session::sharing_text;
 use aquaero::live_feed::LiveState;
 use aquaero::plan::Plan;
 
 use crate::app::{App, Screen, Status};
 use crate::keys;
 use crate::picker::Picker;
-use aquaero::editor::draft::{Column, Draft, Row};
+use aquaero::editor::draft::{mode_name, Column, Draft, Row};
 
 pub fn draw(frame: &mut Frame, app: &App, live_state: &LiveState) {
     let [header, body, live, status, help] = Layout::vertical([
@@ -155,17 +156,29 @@ fn draw_curve(frame: &mut Frame, app: &App, live_state: &LiveState, area: Rect) 
 }
 
 fn draw_editor(frame: &mut Frame, app: &App, area: Rect) {
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .title(" edit fan 4 (fan power) ");
     let Ok(draft) = app.draft() else {
+        let block = Block::new().borders(Borders::ALL).title(" edit ");
         frame.render_widget(Paragraph::new("no curve to edit").block(block), area);
         return;
     };
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .title(format!(" edit fan {} ", draft.fan));
     let (cursor_row, column) = app.cursor();
-    let mut lines: Vec<Line> = (0..draft.rows())
-        .map(|index| editor_line(draft, index, index == cursor_row, column))
-        .collect();
+    let mut lines = vec![Line::from(format!(
+        "curve controller {}   mode {}",
+        draft
+            .controller
+            .map_or_else(|| "next free".to_owned(), |slot| slot.to_string()),
+        mode_name(draft.mode)
+    ))];
+    lines.extend(
+        (0..draft.rows()).map(|index| editor_line(draft, index, index == cursor_row, column)),
+    );
+    if let Some(sharing) = app.draft_sharing() {
+        lines.push(Line::from(""));
+        lines.push(Line::styled(sharing, Style::new().fg(Color::Yellow)));
+    }
     if let Some(problem) = app.draft_problem() {
         lines.push(Line::from(""));
         lines.push(Line::styled(problem, Style::new().fg(Color::Red)));
@@ -219,6 +232,9 @@ fn draw_plan(frame: &mut Frame, plan: &Plan, area: Rect) {
             format!("  + {}", change.new),
             Style::new().fg(Color::Green),
         ));
+    }
+    if let Some(sharing) = sharing_text(&plan.shared) {
+        lines.push(Line::styled(sharing, Style::new().fg(Color::Yellow)));
     }
     if !plan.untouched_equal {
         lines.push(Line::styled(

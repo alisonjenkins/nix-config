@@ -133,3 +133,12 @@ fn hundredths(value: f64) -> i64 {
 fn units(hundredths: i64) -> f64 {
     hundredths as f64 / 100.0
 }
+
+/// How a draft's mode reads on screen.
+pub fn mode_name(mode: Option<FanMode>) -> &'static str {
+    match mode {
+        Some(FanMode::Pwm) => "PWM signal",
+        Some(FanMode::Power) => "fan power",
+        None => "unchanged",
+    }
+}

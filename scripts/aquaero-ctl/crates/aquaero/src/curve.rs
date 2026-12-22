@@ -5,9 +5,6 @@ use serde::Deserialize;
 
 use crate::error::CurveError;
 
-/// The one fan the editor opens.
-pub const SUPPORTED_FAN: usize = 4;
-
 /// Highest temperature a curve may use. The device's own limit is not known;
 /// this keeps values in a range that makes sense for coolant.
 const MAX_TEMP: f64 = 100.0;

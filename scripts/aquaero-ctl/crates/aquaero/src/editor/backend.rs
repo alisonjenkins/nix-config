@@ -75,7 +75,7 @@ impl<D: HidDevice> Backend for HeldDevice<D> {
         plan_for_device(
             &mut self.device,
             std::slice::from_ref(curve),
-            Sharing::Refuse,
+            Sharing::Allow,
         )
         .map(|(_, plan)| plan)
         .map_err(|error| BackendError::from_error(&error))
@@ -85,7 +85,7 @@ impl<D: HidDevice> Backend for HeldDevice<D> {
         apply_desired(
             &mut self.device,
             std::slice::from_ref(curve),
-            Sharing::Refuse,
+            Sharing::Allow,
             false,
             &self.backup_dir,
             UtcTimestamp::now(),
@@ -162,7 +162,7 @@ impl Backend for SystemDevice {
 
     fn plan(&mut self, curve: &FanCurve) -> Result<Plan, BackendError> {
         self.run(|device| {
-            plan_for_device(device, std::slice::from_ref(curve), Sharing::Refuse)
+            plan_for_device(device, std::slice::from_ref(curve), Sharing::Allow)
                 .map(|(_, plan)| plan)
         })
     }
@@ -173,7 +173,7 @@ impl Backend for SystemDevice {
             apply_desired(
                 device,
                 std::slice::from_ref(curve),
-                Sharing::Refuse,
+                Sharing::Allow,
                 false,
                 &backup_dir,
                 UtcTimestamp::now(),
