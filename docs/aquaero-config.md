@@ -252,53 +252,52 @@ The owner ran `aquaero-ctl apply` once with the VM stopped. Observed:
 
 ## The kernel driver on ali-desktop (2026-12-22)
 
-On kernel `7.3.8-cachyos-lto`, `aquacomputer_d5next` claims each of the aquaero's three HID interfaces and then gives each one up. This section says what is known and what is not. Nothing here is fixed yet.
+On kernel `7.3.8-cachyos-lto`, `aquacomputer_d5next` claims all three of the aquaero's HID interfaces and keeps none of them. While it is loaded the aquaero has no hidraw node, so `aquaero-ctl` cannot reach it. Nothing here is fixed yet.
 
 - **Module:** `/run/booted-system/kernel-modules/lib/modules/7.3.8-cachyos-lto/kernel/drivers/hwmon/aquacomputer_d5next.ko.xz`.
 - **Source read:** upstream `drivers/hwmon/aquacomputer_d5next.c`, function `aqc_probe`. The cachyos 7.3.8 patch set was not diffed against it.
 
-### What the log shows
+### Evidence
 
-At 2026-12-21T18:38:52Z (local time in the log) the module loaded. It printed one connect line for each interface, `0003:0C70:F001.0022` to `.0024`. All three name `hidraw17`.
+- 2026-12-21, driver loaded: no `/dev/hidraw*` node for `0c70:f001` on any interface (`hidraw17: No such file or directory`). `aquaero-ctl show` exited 1 with "no aquaero is connected".
+- The kernel log has the same pattern at 17:52:02, 17:52:40, 18:36:20 and 18:38:52 (local time): one `aquacomputer_d5next` connect line per interface, and all three name `hidraw17`. hid-generic does not bind them again afterwards.
+- Only blocking the module (`blacklist` plus `install aquacomputer_d5next /bin/false` in `/run/modprobe.d/aquaero-lab.conf`) and unloading it gave back `hidraw17`, `hidraw18` and `hidraw19` under hid-generic (2026-12-21T18:36Z and 2026-12-22T11:19Z).
 
-- `aqc_probe` calls `hid_hw_start(HID_CONNECT_HIDRAW)` first. That call creates a hidraw node and prints the line.
-- The interface check comes after it. A rejected interface then runs `hid_hw_stop`, which frees the node.
-- The same number three times means the first two interfaces were rejected after their node was made. The third got the freed number.
-- No "probe failed" line appears. The driver returns `-ENODEV`, and the HID core does not log that.
+### What the log means
 
-### Why interfaces 0 and 1 are dropped
+- `aqc_probe` calls `hid_hw_start(HID_CONNECT_HIDRAW)` first. That call creates a hidraw node and prints the connect line.
+- A later failure runs `hid_hw_stop`, which frees the node again. The next interface then gets the same number. Three lines naming `hidraw17`, and no node left, means all three probes failed after that point.
+- The driver returns an error code, and the HID core does not log it. So no "probe failed" line appears.
+- hid-generic skips a device that a specific driver lists in its ID table. So a failed probe leaves the interface with no driver at all. The aquaero's keyboard, mouse and media-key inputs are gone too.
 
-This part is by design. The aquaero check rejects an interface when `maxcollection > 1 && collection[1].type != 0`.
+### Why each interface fails
 
-- Interface 0 (keyboard and mouse) has two application collections.
-- Interface 1 (consumer and system control) has two application collections.
-- Interface 2 has one vendor `0xFF00` collection. Report 1 is 902 bytes. It passes the check.
+The collections were read from `/sys/bus/hid/devices/0003:0C70:F001.002{2,3,4}/report_descriptor`.
 
-### What is not proven
+| Interface | Collections | Upstream check `maxcollection > 1 && collection[1].type != 0` |
+|---|---|---|
+| 0 (keyboard, mouse) | application, application, physical | rejected, by design |
+| 1 (consumer, system control) | application, application | rejected, by design |
+| 2 (vendor `0xFF00`) | one application | passes |
 
-- **Whether interface 2 stayed bound and registered an hwmon.** The log is consistent with that. Nobody checked `/sys/class/hwmon/*/name` while the module was loaded.
-- **Whether interfaces 0 and 1 were left with no driver.** hid-generic skips a device that a specific driver lists in its ID table. So a failed specific probe may leave the interface unbound. That would remove the aquaero's keyboard, mouse and media-key inputs. The log fits this: hid-generic took these interfaces back only at 2026-12-22T11:19:01Z, when the module was unloaded.
-
-So the likely cause is upstream's design, matching all three interfaces by product ID. It is probably not a regression in 7.3.
+Interface 2 passes the only aquaero-specific check in upstream `aqc_probe`. The remaining failure points are `hid_hw_open`, the buffer allocation and `hwmon_device_register_with_info`. **Which one fails is not known.** A difference in the cachyos patch set is also possible.
 
 ### Next checks (read-only, run as root)
 
-1. Remove `/run/modprobe.d/aquaero-lab.conf`, then run `modprobe aquacomputer_d5next`.
-2. Run `ls -l /sys/bus/hid/devices/*0C70:F001*/driver`. This shows which interface each driver holds.
-3. Run `grep -l aquaero /sys/class/hwmon/*/name`. This shows whether the hwmon appeared.
-4. If interface 2 is unbound too, enable dynamic debug for `hid-core` and the module, unload it, load it again, and read `dmesg`.
-
-`aquaero-ctl` needs only interface 2's hidraw node, and it finds that node through sysfs. The driver keeps that node when it binds, because it connects with `HID_CONNECT_HIDRAW`. So a bound driver does not block the tool.
+1. Diff the cachyos 7.3.8 `aquacomputer_d5next.c` against upstream.
+2. Remove `/run/modprobe.d/aquaero-lab.conf`, then run `echo 'module aquacomputer_d5next +p; file drivers/hid/hid-core.c +p' > /sys/kernel/debug/dynamic_debug/control` and `modprobe aquacomputer_d5next`.
+3. Read `dmesg`, `ls -l /sys/bus/hid/devices/*0C70:F001*/driver` and `grep -l aquaero /sys/class/hwmon/*/name`.
+4. Unload the module again and put the lab file back, so `aquaero-ctl` keeps working.
 
 ### Workaround or upstream fix
 
-- **NixOS blacklist** (`boot.blacklistedKernelModules` from `hardware.aquaeroCtl`): easy, but it is a blunt tool.
-  - It removes hwmon for every Aqua Computer device on the host, not only the aquaero.
-  - It also breaks any fan2go config that reads the driver's hwmon.
-  - Make it opt-in, off by default. Do it only if step 2 shows interfaces 0 and 1 left unbound and their inputs are wanted.
-- **Upstream fix:** reject the extra interfaces before `hid_hw_start`, or by interface number. Then they fall back to hid-generic. This is the better fix if step 2 confirms it.
-  - The patch goes to linux-hwmon.
-  - Check the current mainline source first. It may already behave differently.
+The driver must not bind the aquaero on this kernel. Otherwise `aquaero-ctl` has no device to talk to. So a host workaround is needed now, whatever upstream does.
+
+- **Unbind only the aquaero** (preferred): a udev rule in `hardware.aquaeroCtl` that matches `HID_ID=0003:00000C70:0000F001` and hands the device to hid-generic, through `driver_override` or `unbind` and `bind`. Other Aqua Computer devices keep their hwmon.
+- **Blacklist the module** (`boot.blacklistedKernelModules` from `hardware.aquaeroCtl`): simplest, and it matches what worked in the lab. It removes hwmon for every Aqua Computer device on the host, and breaks any fan2go config that reads it. Make it an option, on for ali-desktop, if the udev route proves fiddly.
+- **Upstream:** two bugs to report to linux-hwmon once the failing step is known.
+  - Reject the extra interfaces before `hid_hw_start`, or by interface number, so they fall back to hid-generic.
+  - Find why interface 2 fails on 7.3, then fix it there. Check current mainline first; it may already differ.
 
 ## Open items
 
@@ -309,5 +308,5 @@ So the likely cause is upstream's design, matching all three interfaces by produ
 | Set-point and two-point controller field meanings | snapshot diffs (T029) |
 | What the fan does when its sensor is lost, and where that is stored | snapshot diffs (T029) |
 | Why `pwm4` writes through the driver did not change fan 4's speed | experiment (T028); likely the missing 12 V supply, fixed 2026-12-22 |
-| Whether the driver leaves aquaero interfaces 0 and 1 unbound on 7.3 | the read-only checks under "The kernel driver on ali-desktop" |
+| Which step of `aqc_probe` fails for aquaero interface 2 on 7.3 | the read-only checks under "The kernel driver on ali-desktop" |
 | Clock bytes 3 to 6 of the written configuration (finding 6): whether the device accepts zeros there | a write with zeros in those bytes, then a read-back check (T029) |
