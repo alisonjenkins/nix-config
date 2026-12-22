@@ -48,7 +48,8 @@ it waited for 19:45 although the train was idle from 19:38.
 
 ## Consequences
 
-- About 720 runs a day instead of 96. Each idle run is a fetch and a few
+- About 1,440 runs a day per timer (720 at every 2 minutes) instead of 96.
+  Each idle run is a fetch and a few
   API reads, far inside the token's 5,000 requests an hour.
 - A run can last up to five passes (each one or more trains); the 4-hour
   job deadline still applies.
