@@ -172,6 +172,9 @@ impl<O: Device> FanOut<O> {
     /// Numbers the next camera frame; every slot's cadence counts camera frames.
     fn next_frame(&mut self) -> u64 {
         self.stats.record_frame();
+        for slot in &mut self.slots {
+            slot.update_reader();
+        }
         let frame_no = self.frame_no;
         self.frame_no = frame_no.wrapping_add(1);
         frame_no
@@ -787,6 +790,38 @@ mod tests {
         assert_eq!(scaled.written(), 2, "scaled slot written count");
         let used: Vec<u32> = scaled.device().written().iter().map(|w| w.1).collect();
         assert_eq!(used, vec![32 * 16 * 2, 32 * 16 * 2]);
+    }
+
+    /// A YUYV slot at the input size whose device says whether it is read.
+    fn reported_slot(path: &str) -> Slot<FakeDevice> {
+        let (width, height) = (INPUT.width, INPUT.height);
+        let buffer_len = width as usize * height as usize * 2;
+        let device =
+            FakeDevice::new(PathBuf::from(path), Direction::Output, buffer_len).reporting_readers();
+        Slot::new(device, width, height, INPUT.fps, INPUT.fps, 2).unwrap()
+    }
+
+    #[test]
+    fn frames_nobody_reads_are_not_decoded() {
+        let mut pipeline = Pipeline::new(INPUT, vec![reported_slot("/dev/video14")]).unwrap();
+        pipeline.process(&frame()).unwrap();
+        // Decoding any of these would fail, so succeeding shows they were not decoded.
+        for _ in 1..60 {
+            pipeline.process(&[0u8; 16]).unwrap();
+        }
+        pipeline.process(&frame()).unwrap();
+        assert_eq!(pipeline.slots()[0].written(), 2, "one frame a second");
+    }
+
+    #[test]
+    fn a_new_reader_gets_the_next_frame() {
+        let mut pipeline = Pipeline::new(INPUT, vec![reported_slot("/dev/video14")]).unwrap();
+        pipeline.process(&frame()).unwrap();
+        pipeline.process(&frame()).unwrap();
+        assert_eq!(pipeline.slots()[0].written(), 1, "nobody reads yet");
+        pipeline.fanout.slots[0].device_mut().set_reader(true);
+        pipeline.process(&frame()).unwrap();
+        assert_eq!(pipeline.slots()[0].written(), 2);
     }
 
     #[test]
