@@ -85,8 +85,14 @@ let
 
       frequency = lib.mkOption {
         type = lib.types.str;
-        default = "*:0/2";
-        description = "systemd OnCalendar expression for runs.";
+        default = "*:*";
+        description = "systemd OnCalendar expression for runs (default: every minute).";
+      };
+
+      pollInterval = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 10;
+        description = "Seconds between looks at the train's CI, so it lands soon after CI passes.";
       };
     };
   };
@@ -141,6 +147,7 @@ in
             "QUEUE_REMOTE=${r.remote}"
             "QUEUE_BASE=${r.base}"
             "QUEUE_BATCH_MAX=${toString r.batchMax}"
+            "QUEUE_POLL_INTERVAL=${toString r.pollInterval}"
             # Quoted: systemd splits an unquoted Environment= value on spaces.
             "\"QUEUE_REQUIRED_CHECKS=${lib.concatStringsSep " " r.requiredChecks}\""
           ] ++ lib.optional (r.sshAuthSock != null) "SSH_AUTH_SOCK=${r.sshAuthSock}";
@@ -157,6 +164,8 @@ in
         Unit.Description = "Run the merge train for ${r.repo}";
         Timer = {
           OnCalendar = r.frequency;
+          # The default accuracy is a minute, which would undo a run every minute.
+          AccuracySec = "5s";
           Persistent = true;
         };
         Install.WantedBy = [ "timers.target" ];
