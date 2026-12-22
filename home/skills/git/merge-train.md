@@ -26,10 +26,19 @@ PR that becomes ready during the last pass waits for the next run.
 
 The CronJob lives in home-cluster (`clusters/home-cluster-1/flux-system/merge-train/`,
 runbook `docs/merge-train.md` there). Its image is `.#merge-train-image`
-from nix-config, so a change to `scripts/merge-train.sh` reaches the
-cluster only after the image is republished and the digest bump lands in
-home-cluster. The ali-desktop timers come from `modules.mergeTrain` and run
-the script from the current home-manager generation.
+from nix-config, so a change to the train reaches the cluster only after the
+image is republished and the digest bump lands in home-cluster. The
+ali-desktop timers come from `modules.mergeTrain` and run the train from the
+current home-manager generation.
+
+Both run the Rust train (`pkgs/merge-train`). `scripts/merge-train.sh` is the
+bash train it replaces, kept as the way back
+(`modules.mergeTrain.package = null` on ali-desktop, no `MERGE_TRAIN_BIN` in
+the image). `scripts/tests/merge-train.bats` runs against both, so a change
+to one is made to the other. They differ in one case: when git cannot make a
+merge commit for a reason other than a conflict (a locked signing key), the
+Rust train stops with git's error, where the bash one labels the PR
+`queue:conflict`.
 
 ## What a PR needs to join
 

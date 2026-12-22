@@ -20,6 +20,8 @@ pub struct Config {
     pub checks_register_timeout: u64,
     pub ci_timeout: u64,
     pub max_rebuilds: u32,
+    /// How many times one run reads the queue (1: one pass only).
+    pub max_passes: u32,
     pub gh_retries: u32,
     pub gh_retry_delay: u64,
     /// `None` means follow `commit.gpgsign`.
@@ -33,6 +35,8 @@ pub enum ConfigError {
     NotANumber { var: &'static str, value: String },
     #[error("QUEUE_REQUIRE_SIGNED must be 'true', 'false' or unset, got '{0}'")]
     RequireSigned(String),
+    #[error("QUEUE_MAX_PASSES must be a positive number, got '{0}'")]
+    MaxPasses(String),
 }
 
 impl Config {
@@ -69,6 +73,15 @@ impl Config {
             Some(other) => return Err(ConfigError::RequireSigned(other.to_owned())),
         };
 
+        // Zero passes would read as "nothing to land" for ever, so it is refused.
+        let max_passes = match lookup("QUEUE_MAX_PASSES") {
+            Some(value) if !value.is_empty() => match value.parse::<u32>() {
+                Ok(passes) if passes > 0 => passes,
+                _ => return Err(ConfigError::MaxPasses(value)),
+            },
+            _ => 5,
+        };
+
         Ok(Self {
             worktree: lookup("QUEUE_WORKTREE").filter(|w| !w.is_empty()),
             remote: text("QUEUE_REMOTE", "origin"),
@@ -81,6 +94,7 @@ impl Config {
             checks_register_timeout: number("QUEUE_CHECKS_REGISTER_TIMEOUT", 600)?,
             ci_timeout: number("QUEUE_CI_TIMEOUT", 10800)?,
             max_rebuilds: u32::try_from(number("QUEUE_MAX_REBUILDS", 3)?).unwrap_or(u32::MAX),
+            max_passes,
             gh_retries: u32::try_from(number("QUEUE_GH_RETRIES", 4)?).unwrap_or(u32::MAX),
             gh_retry_delay: number("QUEUE_GH_RETRY_DELAY", 15)?,
             require_signed,
@@ -174,5 +188,17 @@ mod tests {
             cfg(&[("QUEUE_REQUIRE_SIGNED", "maybe")]).unwrap_err(),
             ConfigError::RequireSigned("maybe".into())
         );
+    }
+
+    #[test]
+    fn max_passes_defaults_to_five_and_must_be_positive() {
+        assert_eq!(cfg(&[]).unwrap().max_passes, 5);
+        assert_eq!(cfg(&[("QUEUE_MAX_PASSES", "2")]).unwrap().max_passes, 2);
+        for bad in ["0", "-1", "two"] {
+            assert_eq!(
+                cfg(&[("QUEUE_MAX_PASSES", bad)]).unwrap_err().to_string(),
+                format!("QUEUE_MAX_PASSES must be a positive number, got '{bad}'")
+            );
+        }
     }
 }

@@ -49,6 +49,14 @@ struct Fake {
     prs: Vec<PullRequest>,
     /// Heads that conflict when merged.
     conflicts: BTreeSet<String>,
+    /// Pairs of heads that clash with each other but not with main.
+    clashes: Vec<(String, String)>,
+    /// PRs that become ready once a train's CI is first read.
+    late: Vec<PullRequest>,
+    /// Heads that have landed.
+    on_main: BTreeSet<String>,
+    /// What git says when it cannot sign a merge commit.
+    signing_fails: Option<String>,
     /// Heads whose presence in a train turns its CI red.
     bad: BTreeSet<String>,
     gate_denied: BTreeSet<u64>,
@@ -79,6 +87,10 @@ impl Fake {
         Self {
             prs: numbers.iter().map(|n| pr(*n)).collect(),
             conflicts: BTreeSet::new(),
+            clashes: Vec::new(),
+            late: Vec::new(),
+            on_main: BTreeSet::new(),
+            signing_fails: None,
             bad: BTreeSet::new(),
             gate_denied: BTreeSet::new(),
             pr_checks: HashMap::new(),
@@ -147,13 +159,35 @@ impl Host for Fake {
     fn short_sha(&mut self, sha: &str) -> HostResult<String> {
         Ok(sha.chars().take(7).collect())
     }
-    fn merge_pr(&mut self, head: &str, _message: &str) -> HostResult<bool> {
-        if self.conflicts.contains(head) {
-            return Ok(false);
+    fn merge_pr(&mut self, head: &str, _message: &str) -> HostResult<Result<(), String>> {
+        if let Some(why) = self.signing_fails.clone() {
+            return Ok(Err(why));
+        }
+        let clash = self.clashes.iter().any(|(a, b)| {
+            let other = if a == head { b } else { a };
+            (a == head || b == head) && (self.train.contains(other) || self.on_main.contains(other))
+        });
+        if clash || self.conflicts.contains(head) {
+            return Ok(Err("CONFLICT".into()));
         }
         self.train.push(head.to_owned());
         self.trains_built += 1;
-        Ok(true)
+        Ok(Ok(()))
+    }
+    fn is_on_base(&mut self, sha: &str) -> HostResult<bool> {
+        Ok(self.on_main.contains(sha))
+    }
+    fn try_merge_onto_base(&mut self, head: &str) -> HostResult<TrialMerge> {
+        let main = &self.on_main;
+        let clash = self
+            .clashes
+            .iter()
+            .any(|(a, b)| (a == head && main.contains(b)) || (b == head && main.contains(a)));
+        Ok(if clash || self.conflicts.contains(head) {
+            TrialMerge::Conflict(vec!["shared.txt".into()])
+        } else {
+            TrialMerge::Clean
+        })
     }
     fn push_train(&mut self, branch: &str) -> HostResult<()> {
         let sha = self.train_sha();
@@ -167,6 +201,7 @@ impl Host for Fake {
             return Ok(Err(why));
         }
         self.remote.insert(branch.to_owned(), sha.to_owned());
+        self.on_main.extend(self.train.iter().cloned());
         Ok(Ok(()))
     }
     fn delete_remote_branch(&mut self, branch: &str) -> HostResult<()> {
@@ -192,6 +227,7 @@ impl Host for Fake {
     }
     fn check_runs(&mut self, sha: &str) -> HostResult<Vec<CheckRun>> {
         if sha.starts_with("train") {
+            self.prs.append(&mut self.late);
             if self.move_main_on_poll {
                 self.move_main_on_poll = false;
                 self.remote.insert("main".into(), "base1".into());
@@ -223,6 +259,9 @@ impl Host for Fake {
     }
     fn add_label(&mut self, number: u64, label: &str) -> HostResult<()> {
         self.labels_added.push((number, label.to_owned()));
+        for pr in self.prs.iter_mut().filter(|pr| pr.number == number) {
+            pr.labels.push(Label { name: label.into() });
+        }
         Ok(())
     }
     fn remove_label(&mut self, number: u64, label: &str) -> HostResult<()> {
@@ -409,4 +448,69 @@ fn a_moved_branch_skips_the_pr() {
 fn titles_are_flattened_to_one_line() {
     assert_eq!(flatten_whitespace("a\r\n\tb"), "a b");
     assert_eq!(flatten_whitespace("plain"), "plain");
+}
+
+/// Make PR `n` ready only once the first train's CI is running.
+fn add_late(host: &mut Fake, n: u64) {
+    host.tracking.insert(format!("feat-{n}"), head_of(n));
+    host.late.push(pr(n));
+}
+
+#[test]
+fn a_pr_that_becomes_ready_during_ci_boards_the_next_train_of_the_same_run() {
+    let mut host = Fake::new(&[1]);
+    add_late(&mut host, 2);
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.landed().len(), 2, "{:?}", host.calls);
+    assert!(host.said("landed; reading the queue again"));
+    assert!(host.said("PR #1: h1 is already on main; skipping"));
+    assert_eq!(host.remote["main"], "train2:h2");
+    assert!(host.said("nothing more to land"));
+}
+
+#[test]
+fn the_pass_limit_leaves_a_late_pr_for_the_next_run() {
+    let mut host = Fake::new(&[1]);
+    add_late(&mut host, 2);
+    let mut one = cfg();
+    one.max_passes = 1;
+    run(&one, false, &mut host, false).unwrap();
+    assert_eq!(host.landed().len(), 1);
+    assert!(host.said("landed trains in 1 passes (QUEUE_MAX_PASSES)"));
+    assert!(!host.said("reading the queue again"));
+}
+
+#[test]
+fn a_pass_that_lands_nothing_does_not_read_the_queue_again() {
+    let mut host = Fake::new(&[1]);
+    host.conflicts.insert(head_of(1));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(!host.said("reading the queue again"));
+    assert_eq!(host.labels_added.len(), 1);
+}
+
+#[test]
+fn a_clash_with_a_pr_ahead_is_labelled_only_once_that_pr_is_on_main() {
+    let mut host = Fake::new(&[1, 2]);
+    host.clashes.push((head_of(1), head_of(2)));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.landed(), vec!["push_land train1:h1".to_owned()]);
+    let at = |needle: &str| host.logs.iter().position(|l| l.contains(needle)).unwrap();
+    assert!(
+        at("PR #2: conflicts with a PR ahead of it in this train but not with main")
+            < at("PR #2: merge conflict with main; labelling queue:conflict")
+    );
+    assert_eq!(host.labels_added, vec![(2, CONFLICT_LABEL.to_owned())]);
+    assert!(host.comments[&2][0].contains("(conflict in: `shared.txt`)"));
+}
+
+#[test]
+fn a_merge_commit_that_cannot_be_signed_stops_the_run_and_blames_no_pr() {
+    let mut host = Fake::new(&[1, 2]);
+    host.signing_fails = Some("error: 1Password: agent locked".into());
+    let err = run(&cfg(), false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("1Password: agent locked"), "{err}");
+    assert!(host.labels_added.is_empty());
+    assert!(host.comments.is_empty());
+    assert!(host.landed().is_empty());
 }

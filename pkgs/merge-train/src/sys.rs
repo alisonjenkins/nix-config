@@ -13,7 +13,7 @@ use crate::candidates::PullRequest;
 use crate::checks::CheckRun;
 use crate::config::{Config, REQUIRED_OWNER};
 use crate::eligibility::Gate;
-use crate::host::{Host, HostError, HostResult};
+use crate::host::{Host, HostError, HostResult, TrialMerge};
 
 pub const HELPERS: [&str; 3] = [
     "merge-train-gate.sh",
@@ -38,6 +38,18 @@ fn fail(what: &str, out: &Output) -> HostError {
 
 fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).trim_end().to_owned()
+}
+
+/// The clashing files in the output of `git merge-tree --write-tree
+/// --name-only`: the first line is the result tree, the file names follow,
+/// up to a blank line.
+fn clashing_files(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .skip(1)
+        .take_while(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// GitHub's transient server errors, the ones worth retrying.
@@ -256,7 +268,7 @@ impl Host for SysHost {
         self.git(&["rev-parse", "--short", sha])
     }
 
-    fn merge_pr(&mut self, head: &str, message: &str) -> HostResult<bool> {
+    fn merge_pr(&mut self, head: &str, message: &str) -> HostResult<Result<(), String>> {
         let out = self.run(
             "git",
             &[
@@ -270,11 +282,35 @@ impl Host for SysHost {
             ],
         )?;
         if out.status.success() {
-            return Ok(true);
+            return Ok(Ok(()));
         }
         // Nothing to abort when the merge never started; either way the tree is clean.
         let _ = self.run("git", &["merge", "--abort"]);
-        Ok(false)
+        Ok(Err(text(&out.stderr)))
+    }
+
+    fn is_on_base(&mut self, sha: &str) -> HostResult<bool> {
+        let base = format!("refs/remotes/{}/{}", self.cfg.remote, self.cfg.base);
+        let out = self.run("git", &["merge-base", "--is-ancestor", sha, &base])?;
+        // Any failure reads as "not there", as in the bash train: the rules
+        // after this one then decide about the PR.
+        Ok(out.status.success())
+    }
+
+    fn try_merge_onto_base(&mut self, head: &str) -> HostResult<TrialMerge> {
+        let base = format!("refs/remotes/{}/{}", self.cfg.remote, self.cfg.base);
+        let out = self.run(
+            "git",
+            &["merge-tree", "--write-tree", "--name-only", &base, head],
+        )?;
+        // Any other answer than a clean merge (a conflict, or a git too old
+        // for --write-tree) counts as a conflict, so the PR gets its label
+        // rather than stay queued though it may never merge.
+        Ok(if out.status.success() {
+            TrialMerge::Clean
+        } else {
+            TrialMerge::Conflict(clashing_files(&String::from_utf8_lossy(&out.stdout)))
+        })
     }
 
     fn push_train(&mut self, branch: &str) -> HostResult<()> {
@@ -604,6 +640,19 @@ fn is_executable(path: &Path) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_clashing_files_up_to_the_blank_line() {
+        assert_eq!(
+            clashing_files("tree\na.txt\ndir/b c.txt\n\nAuto-merging a.txt\n"),
+            vec!["a.txt", "dir/b c.txt"]
+        );
+    }
+
+    #[test]
+    fn no_output_names_no_clashing_files() {
+        assert!(clashing_files("").is_empty());
+    }
 
     #[test]
     fn formats_the_epoch() {

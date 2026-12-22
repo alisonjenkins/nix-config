@@ -38,6 +38,16 @@ pub fn train_body(members: &[(u64, &str)]) -> String {
     body
 }
 
+/// The clashing files for the conflict comment, as " in: `a`, `b`"; nothing
+/// when git could not name them.
+pub fn file_list(files: &[String]) -> String {
+    if files.is_empty() {
+        return String::new();
+    }
+    let quoted: Vec<String> = files.iter().map(|file| format!("`{file}`")).collect();
+    format!(" in: {}", quoted.join(", "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -79,5 +89,11 @@ mod tests {
     #[test]
     fn body_warns_against_updating_the_branch() {
         assert!(train_body(&[]).contains("Do not push to this branch or press \"Update branch\""));
+    }
+
+    #[test]
+    fn the_file_list_quotes_each_file() {
+        assert_eq!(file_list(&["a".into(), "b c".into()]), " in: `a`, `b c`");
+        assert_eq!(file_list(&[]), "");
     }
 }

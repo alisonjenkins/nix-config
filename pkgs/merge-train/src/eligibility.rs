@@ -17,6 +17,7 @@ pub enum Gate {
 /// Where the facts come from. Each method is called at most once per PR,
 /// and only when the rules before it passed.
 pub trait FactSource {
+    fn on_base(&mut self) -> Result<bool, HostError>;
     fn remote_head(&mut self) -> Result<Option<String>, HostError>;
     fn gate(&mut self) -> Result<Gate, HostError>;
     fn checks(&mut self) -> Result<ChecksState, HostError>;
@@ -26,6 +27,9 @@ pub trait FactSource {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SkipReason {
+    /// Landed by an earlier pass of this run, before GitHub marked it
+    /// merged (a branch kept for stacked PRs survives).
+    AlreadyOnBase,
     /// The branch moved between listing the PR and fetching it.
     BranchMoved {
         remote_head: Option<String>,
@@ -83,14 +87,19 @@ impl SkipReason {
             Self::ChecksNotOk(ChecksState::Failing) => Some(Notice::ChecksFailing),
             Self::Fixups => Some(Notice::Fixups),
             Self::Unsigned => Some(Notice::Unsigned),
-            Self::BranchMoved { .. } | Self::NotAuthorised(_) | Self::ChecksNotOk(_) => None,
+            Self::AlreadyOnBase
+            | Self::BranchMoved { .. }
+            | Self::NotAuthorised(_)
+            | Self::ChecksNotOk(_) => None,
         }
     }
 
     /// The log line the bash train writes for this skip. `branch_ref` is
-    /// the remote-tracking name, such as `origin/feat-1`.
-    pub fn log_line(&self, number: u64, head: &str, branch_ref: &str) -> String {
+    /// the remote-tracking name, such as `origin/feat-1`; `base` is the
+    /// default branch.
+    pub fn log_line(&self, number: u64, head: &str, branch_ref: &str, base: &str) -> String {
         match self {
+            Self::AlreadyOnBase => format!("PR #{number}: {head} is already on {base}; skipping"),
             Self::BranchMoved { remote_head } => format!(
                 "PR #{number}: {branch_ref} ({}) != headRefOid ({head}); skipping",
                 remote_head.as_deref().unwrap_or("")
@@ -113,6 +122,9 @@ pub fn evaluate(
     require_signed: bool,
     facts: &mut impl FactSource,
 ) -> Result<Verdict, HostError> {
+    if facts.on_base()? {
+        return Ok(Verdict::Skip(SkipReason::AlreadyOnBase));
+    }
     let remote_head = facts.remote_head()?;
     if remote_head.as_deref() != Some(head) {
         return Ok(Verdict::Skip(SkipReason::BranchMoved { remote_head }));
@@ -143,6 +155,7 @@ mod tests {
 
     /// Records which facts were asked for, in order.
     struct Facts {
+        on_base: bool,
         remote_head: Option<String>,
         gate: Gate,
         checks: ChecksState,
@@ -153,6 +166,7 @@ mod tests {
 
     fn good() -> Facts {
         Facts {
+            on_base: false,
             remote_head: Some(HEAD.into()),
             gate: Gate::Authorised("PR #5: authorised".into()),
             checks: ChecksState::Ok,
@@ -163,6 +177,10 @@ mod tests {
     }
 
     impl FactSource for Facts {
+        fn on_base(&mut self) -> Result<bool, HostError> {
+            self.asked.push("on_base");
+            Ok(self.on_base)
+        }
         fn remote_head(&mut self) -> Result<Option<String>, HostError> {
             self.asked.push("remote_head");
             Ok(self.remote_head.clone())
@@ -203,8 +221,29 @@ mod tests {
         );
         assert_eq!(
             f.asked,
-            vec!["remote_head", "gate", "checks", "fixups", "unsigned"]
+            vec![
+                "on_base",
+                "remote_head",
+                "gate",
+                "checks",
+                "fixups",
+                "unsigned"
+            ]
         );
+    }
+
+    #[test]
+    fn a_pr_already_on_the_base_is_skipped_quietly_before_anything_else_is_asked() {
+        let mut f = good();
+        f.on_base = true;
+        let reason = skip(&mut f, true);
+        assert_eq!(reason, SkipReason::AlreadyOnBase);
+        assert_eq!(reason.notice(), None);
+        assert_eq!(
+            reason.log_line(5, HEAD, "origin/b", "main"),
+            format!("PR #5: {HEAD} is already on main; skipping")
+        );
+        assert_eq!(f.asked, vec!["on_base"]);
     }
 
     #[test]
@@ -212,7 +251,7 @@ mod tests {
         let mut f = good();
         f.remote_head = Some("2".repeat(40));
         assert!(matches!(skip(&mut f, true), SkipReason::BranchMoved { .. }));
-        assert_eq!(f.asked, vec!["remote_head"]);
+        assert_eq!(f.asked, vec!["on_base", "remote_head"]);
     }
 
     #[test]
@@ -232,10 +271,10 @@ mod tests {
         f.checks = ChecksState::Failing;
         let reason = skip(&mut f, true);
         assert_eq!(
-            reason.log_line(5, HEAD, "origin/b"),
+            reason.log_line(5, HEAD, "origin/b", "main"),
             "PR #5: not authorised: nobody approved; skipping"
         );
-        assert_eq!(f.asked, vec!["remote_head", "gate"]);
+        assert_eq!(f.asked, vec!["on_base", "remote_head", "gate"]);
     }
 
     #[test]
@@ -248,7 +287,7 @@ mod tests {
             let mut f = good();
             f.checks = state;
             assert_eq!(skip(&mut f, true), SkipReason::ChecksNotOk(state));
-            assert_eq!(f.asked, vec!["remote_head", "gate", "checks"]);
+            assert_eq!(f.asked, vec!["on_base", "remote_head", "gate", "checks"]);
         }
     }
 
@@ -296,22 +335,22 @@ mod tests {
     #[test]
     fn log_lines_match_the_bash_train() {
         assert_eq!(
-            SkipReason::ChecksNotOk(ChecksState::Pending).log_line(5, HEAD, "origin/b"),
+            SkipReason::ChecksNotOk(ChecksState::Pending).log_line(5, HEAD, "origin/b", "main"),
             format!("PR #5: checks state is 'pending' on {HEAD}; skipping")
         );
         assert_eq!(
-            SkipReason::Fixups.log_line(5, HEAD, "origin/b"),
+            SkipReason::Fixups.log_line(5, HEAD, "origin/b", "main"),
             "PR #5: contains fixup/squash/amend commits; skipping"
         );
         assert_eq!(
-            SkipReason::Unsigned.log_line(5, HEAD, "origin/b"),
+            SkipReason::Unsigned.log_line(5, HEAD, "origin/b", "main"),
             "PR #5: contains unsigned commits; skipping"
         );
         assert_eq!(
             SkipReason::BranchMoved {
                 remote_head: Some("abc".into())
             }
-            .log_line(5, HEAD, "origin/b"),
+            .log_line(5, HEAD, "origin/b", "main"),
             format!("PR #5: origin/b (abc) != headRefOid ({HEAD}); skipping")
         );
     }
