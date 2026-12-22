@@ -167,6 +167,22 @@ fn the_mode_key_switches_pwm_only_on_a_fan_that_can_send_it() {
 }
 
 #[test]
+fn after_a_write_the_next_fan_defaults_to_a_free_controller() {
+    let mut rig = Rig::new(fixture("after-reflash.bin"));
+    let mut app = edited(&mut rig);
+    press(&mut app, &mut rig, &[Action::Review, Action::Confirm]);
+    assert_eq!(rig.writes(), 1);
+    let slot = app.curve_for(4).unwrap().slot;
+
+    press(&mut app, &mut rig, &[Action::Up, Action::Up, Action::Edit]);
+
+    assert_eq!(app.draft().unwrap().fan, 2);
+    assert_ne!(app.draft().unwrap().controller, Some(slot));
+    assert!(app.draft_sharing().is_none());
+    assert!(app.draft_problem().is_none());
+}
+
+#[test]
 fn sharing_a_controller_warns_and_names_the_other_fan() {
     let mut rig = Rig::new(fixture("after-reflash.bin"));
     let mut app = edited(&mut rig);
