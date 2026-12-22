@@ -14,6 +14,7 @@ pub mod hid;
 pub mod hidraw;
 pub mod identity;
 pub mod live;
+pub mod live_feed;
 pub mod lock;
 pub mod plan;
 pub mod profile;
