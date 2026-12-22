@@ -32,6 +32,7 @@ struct FanLayout {
     mode_power: u8,
     mode_speed: u8,
     mode_pwm: u8,
+    pwm_fans: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -213,6 +214,17 @@ impl Profile {
     /// comes from elsewhere and the aquaero only sends the PWM signal.
     pub fn pwm_mode(&self) -> u8 {
         self.fan.mode_pwm
+    }
+
+    /// The control mode byte that means "power controlled": the aquaero
+    /// powers the fan from its own output.
+    pub fn power_mode(&self) -> u8 {
+        self.fan.mode_power
+    }
+
+    /// Whether fan `fan` (1-based) can send a PWM signal.
+    pub fn supports_pwm(&self, fan: usize) -> bool {
+        self.fan.pwm_fans.contains(&fan)
     }
 
     /// A control mode byte in words.
