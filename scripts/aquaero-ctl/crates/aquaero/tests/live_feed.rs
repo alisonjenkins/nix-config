@@ -50,6 +50,10 @@ fn the_feed_publishes_readings_from_its_thread() {
     assert_eq!(state.source, Some(PathBuf::from("/dev/fake-hidraw0")));
     assert!(!state.is_stale(Instant::now()));
     assert!(state.is_stale(Instant::now() + STALE_AFTER + Duration::from_secs(1)));
+    assert!(state.fresh_readings(Instant::now()).is_some());
+    assert!(state
+        .fresh_readings(Instant::now() + STALE_AFTER + Duration::from_secs(1))
+        .is_none());
 }
 
 #[test]

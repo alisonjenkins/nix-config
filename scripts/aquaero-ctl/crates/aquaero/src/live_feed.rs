@@ -40,6 +40,14 @@ impl LiveState {
             .is_none_or(|at| now.saturating_duration_since(at) > STALE_AFTER)
     }
 
+    /// The readings, unless they are stale.
+    pub fn fresh_readings(&self, now: Instant) -> Option<&LiveReadings> {
+        if self.is_stale(now) {
+            return None;
+        }
+        self.readings.as_ref()
+    }
+
     /// Three short lines for a live panel: state, temperatures, fans.
     pub fn summary(&self, now: Instant) -> [String; 3] {
         let Some(readings) = &self.readings else {
