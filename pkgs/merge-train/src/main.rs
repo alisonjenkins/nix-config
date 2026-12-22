@@ -15,7 +15,8 @@ fn usage() -> ExitCode {
 
 fn script_dir(cfg: &Config) -> PathBuf {
     if let Some(dir) = &cfg.script_dir {
-        return PathBuf::from(dir);
+        // The train changes to its worktree before it calls the scripts.
+        return std::path::absolute(dir).unwrap_or_else(|_| PathBuf::from(dir));
     }
     // Next to the binary when installed together with the scripts, else
     // the directory the binary was started from.

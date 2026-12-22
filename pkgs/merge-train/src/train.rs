@@ -216,7 +216,17 @@ impl<H: Host> Run<'_, H> {
                 number,
                 info: &info,
             };
-            eligibility::evaluate(&info.head, self.require_signed, &mut facts)?
+            eligibility::evaluate(&info.head, self.require_signed, &mut facts)
+        };
+        // One PR's failed lookup must not keep the others off the train.
+        let verdict = match verdict {
+            Ok(verdict) => verdict,
+            Err(err) => {
+                self.host.log(&format!(
+                    "PR #{number}: could not check whether it may board ({err}); skipping"
+                ));
+                return Ok(false);
+            }
         };
         match verdict {
             Verdict::Eligible { gate_note } => {
@@ -510,7 +520,14 @@ impl<H: Host> Run<'_, H> {
                     .log(&format!("PR #{number}: could not remove {READY_LABEL}"));
             }
 
-            for child in self.host.open_prs_with_base(&branch)? {
+            let children = match self.host.open_prs_with_base(&branch) {
+                Ok(children) => children,
+                Err(err) => {
+                    self.log_kept_branch(number, &branch, &err);
+                    continue;
+                }
+            };
+            for child in children {
                 self.host.log(&format!(
                     "PR #{child}: retargeting base from {branch} to {base}"
                 ));
@@ -520,7 +537,13 @@ impl<H: Host> Run<'_, H> {
                 }
             }
 
-            let left = self.host.open_prs_with_base(&branch)?;
+            let left = match self.host.open_prs_with_base(&branch) {
+                Ok(left) => left,
+                Err(err) => {
+                    self.log_kept_branch(number, &branch, &err);
+                    continue;
+                }
+            };
             if left.is_empty() {
                 if self.host.delete_remote_branch(&branch).is_err() {
                     self.host.log(&format!(
@@ -555,6 +578,14 @@ impl<H: Host> Run<'_, H> {
             self.remove_pending(number);
         }
         Ok(())
+    }
+
+    /// Deleting a branch closes the PRs based on it, so it stays unless a
+    /// lookup said there are none.
+    fn log_kept_branch(&mut self, number: u64, branch: &str, err: &HostError) {
+        self.host.log(&format!(
+            "PR #{number}: keeping branch {branch} (could not list the PRs based on it: {err})"
+        ));
     }
 
     fn rebuild_limit(&self, rebuilds: u32, why: &str) -> Result<(), RunError> {

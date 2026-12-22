@@ -28,7 +28,9 @@
       # the scripts directory, so a copy of it holds the binary under that
       # name; the test file itself knows nothing of this, which keeps its
       # recorded mutation baseline valid. Case 54 is about bash's ERR trap; the
-      # binary names a failed command in its error instead.
+      # binary names a failed command in its error instead. The cases put a
+      # fake gh first in PATH, and the package's wrapper would put the real one
+      # ahead of it, so they run the binary inside the wrapper.
       checks.merge-train-rust-bats = pkgs.runCommand "merge-train-rust-bats"
         {
           nativeBuildInputs = [
@@ -44,7 +46,7 @@
           ];
         } ''
         bash ${self + "/pkgs/merge-train/tests/parity.sh"} \
-          ${self'.packages.merge-train}/bin/merge-train ${self + "/home/skills/git/scripts"}
+          ${self'.packages.merge-train}/bin/.merge-train-wrapped ${self + "/home/skills/git/scripts"}
         touch $out
       '';
     };

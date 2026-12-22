@@ -61,6 +61,10 @@ struct Fake {
     bad: BTreeSet<String>,
     gate_denied: BTreeSet<u64>,
     pr_checks: HashMap<String, Vec<CheckRun>>,
+    /// Heads whose check runs GitHub does not return.
+    checks_unreadable: BTreeSet<String>,
+    /// Branches whose list of PRs based on them GitHub does not return.
+    children_unreadable: BTreeSet<String>,
     remote: HashMap<String, String>,
     tracking: HashMap<String, String>,
     train: Vec<String>,
@@ -94,6 +98,8 @@ impl Fake {
             bad: BTreeSet::new(),
             gate_denied: BTreeSet::new(),
             pr_checks: HashMap::new(),
+            checks_unreadable: BTreeSet::new(),
+            children_unreadable: BTreeSet::new(),
             remote,
             tracking,
             train: Vec::new(),
@@ -241,6 +247,9 @@ impl Host for Fake {
             let red = self.bad.iter().any(|b| sha.contains(b.as_str()));
             return Ok(run_of(if red { "failure" } else { "success" }));
         }
+        if self.checks_unreadable.contains(sha) {
+            return Err(HostError("gh api: HTTP 502".into()));
+        }
         Ok(self
             .pr_checks
             .get(sha)
@@ -284,7 +293,10 @@ impl Host for Fake {
     fn pr_url(&mut self, number: u64) -> HostResult<String> {
         Ok(format!("https://example.test/pull/{number}"))
     }
-    fn open_prs_with_base(&mut self, _branch: &str) -> HostResult<Vec<u64>> {
+    fn open_prs_with_base(&mut self, branch: &str) -> HostResult<Vec<u64>> {
+        if self.children_unreadable.contains(branch) {
+            return Err(HostError("gh pr list: HTTP 502".into()));
+        }
         Ok(Vec::new())
     }
     fn failed_run_ids(&mut self, _sha: &str) -> HostResult<Vec<u64>> {
@@ -513,4 +525,28 @@ fn a_merge_commit_that_cannot_be_signed_stops_the_run_and_blames_no_pr() {
     assert!(host.labels_added.is_empty());
     assert!(host.comments.is_empty());
     assert!(host.landed().is_empty());
+}
+
+#[test]
+fn a_pr_whose_checks_cannot_be_read_waits_and_the_rest_land() {
+    let mut host = Fake::new(&[1, 2]);
+    host.checks_unreadable.insert(head_of(1));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert_eq!(host.landed().len(), 1);
+    assert!(host.on_main.contains(&head_of(2)));
+    assert!(!host.on_main.contains(&head_of(1)));
+    assert!(host.said("PR #1: could not check whether it may board (gh api: HTTP 502); skipping"));
+    // Unknown is not failing: nothing is said on the PR.
+    assert!(!host.comments.contains_key(&1));
+}
+
+#[test]
+fn a_branch_whose_children_cannot_be_listed_is_kept_and_clean_up_goes_on() {
+    let mut host = Fake::new(&[1, 2]);
+    host.children_unreadable.insert("feat-1".into());
+    run(&cfg(), false, &mut host, false).unwrap();
+    let deleted: Vec<&String> = host.calls.iter().filter(|c| c.contains("delete")).collect();
+    assert!(!deleted.iter().any(|c| c.contains("feat-1")), "{deleted:?}");
+    assert!(deleted.iter().any(|c| c.contains("feat-2")), "{deleted:?}");
+    assert!(host.said("PR #1: keeping branch feat-1 (could not list the PRs based on it"));
 }
