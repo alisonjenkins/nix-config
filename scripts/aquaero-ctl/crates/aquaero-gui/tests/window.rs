@@ -146,3 +146,38 @@ fn a_plan_that_would_change_unlisted_bytes_offers_no_write() {
     assert_eq!(rig.writes.get(), 0);
     assert!(matches!(screen(&harness), Screen::Review(_)));
 }
+
+#[test]
+fn the_device_curve_marks_the_live_temperature_of_its_sensor() {
+    // pwm-controlled.bin drives fan 4 from curve 1, which reads sensor 1.
+    let (model, _rig) = common::rig_from("pwm-controlled.bin", &[], false);
+    let app = GuiApp::new(model).with_live(Box::new(|_| sample_opener()));
+    let mut harness = Harness::builder()
+        .with_size([900.0, 1000.0])
+        .build_ui_state(|ui, app: &mut GuiApp| app.show(ui), app);
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while harness
+        .state()
+        .live_state()
+        .and_then(|state| state.readings)
+        .is_none()
+    {
+        assert!(Instant::now() < deadline, "no live reading arrived");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    harness.step();
+
+    harness.get_by_label_contains("now 35.29 °C, output ");
+}
+
+#[test]
+fn the_device_curve_has_no_live_mark_without_live_readings() {
+    let (model, _rig) = common::rig_from("pwm-controlled.bin", &[], false);
+    let harness = Harness::builder()
+        .with_size([900.0, 1000.0])
+        .build_ui_state(|ui, app: &mut GuiApp| app.show(ui), GuiApp::new(model));
+
+    harness.get_by_label_contains("curve controller 1, from sensor 1");
+    assert!(harness.query_by_label_contains("now ").is_none());
+}

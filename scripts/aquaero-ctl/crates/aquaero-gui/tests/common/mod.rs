@@ -16,9 +16,9 @@ use aquaero::snapshot::ConfigBytes;
 use aquaero::workflow::Outcome;
 use aquaero_gui::model::{Model, Opener};
 
-pub fn fixture() -> ConfigBytes {
+pub fn fixture(name: &str) -> ConfigBytes {
     let path = format!(
-        "{}/../aquaero/tests/fixtures/after-reflash.bin",
+        "{}/../aquaero/tests/fixtures/{name}",
         env!("CARGO_MANIFEST_DIR")
     );
     ConfigBytes::new(std::fs::read(path).unwrap()).unwrap()
@@ -59,6 +59,11 @@ pub struct Rig {
 }
 
 pub fn rig(devices: &[&str], hide: bool) -> (Model, Rig) {
+    rig_from("after-reflash.bin", devices, hide)
+}
+
+/// A rig whose fake device starts from the snapshot fixture `name`.
+pub fn rig_from(name: &'static str, devices: &[&str], hide: bool) -> (Model, Rig) {
     let backups = tempfile::tempdir().unwrap();
     let dir: PathBuf = backups.path().to_path_buf();
     let writes = Rc::new(Cell::new(0));
@@ -68,7 +73,7 @@ pub fn rig(devices: &[&str], hide: bool) -> (Model, Rig) {
         let opened = Rc::clone(&opened);
         Box::new(move |serial| {
             opened.borrow_mut().push(serial.map(str::to_owned));
-            let device = FakeDevice::new(fixture(), Arc::new(ManualClock::new()));
+            let device = FakeDevice::new(fixture(name), Arc::new(ManualClock::new()));
             Box::new(Fake {
                 inner: HeldDevice::new(device, "fake", dir.clone()),
                 writes: Rc::clone(&writes),

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 use egui::{Color32, RichText};
-use egui_plot::{HLine, Line, Plot, PlotBounds, PlotPoint, PlotTransform, Points};
+use egui_plot::{HLine, Line, Plot, PlotBounds, PlotPoint, PlotTransform, Points, Text, VLine};
 
 use crate::model::Model;
 
@@ -21,6 +21,8 @@ const GRAB_RADIUS: f32 = 16.0;
 
 const ERROR: Color32 = Color32::from_rgb(0xe0, 0x50, 0x50);
 const STALE: Color32 = Color32::from_rgb(0xe0, 0xb0, 0x40);
+/// The current temperature and controller output on a curve.
+const NOW: Color32 = Color32::from_rgb(0x40, 0xc0, 0xe0);
 
 /// Redraw this often while a device is open, so an old reading is marked
 /// stale even when the reader has nothing new.
@@ -255,7 +257,7 @@ fn draw_overview(
     ui.separator();
     if let Some(fan) = session.selected_fan() {
         match session.curve_for(fan.fan) {
-            Some(curve) => draw_device_curve(ui, curve),
+            Some(curve) => draw_device_curve(ui, curve, live),
             None => {
                 ui.label(format!(
                     "fan {} is not driven by a curve controller",
@@ -305,11 +307,17 @@ fn draw_live(ui: &mut egui::Ui, live: Option<&LiveState>) {
     }
 }
 
-fn draw_device_curve(ui: &mut egui::Ui, curve: &ShownCurve) {
+fn draw_device_curve(ui: &mut egui::Ui, curve: &ShownCurve, live: Option<&LiveState>) {
     ui.label(format!(
         "curve controller {}, from {}",
         curve.slot, curve.data_source
     ));
+    let now = live
+        .and_then(|state| state.fresh_readings(Instant::now()))
+        .and_then(|readings| curve.live_point(readings));
+    if let Some(now) = &now {
+        ui.label(now.caption());
+    }
     let points: Vec<[f64; 2]> = curve
         .points
         .iter()
@@ -319,6 +327,24 @@ fn draw_device_curve(ui: &mut egui::Ui, curve: &ShownCurve) {
         plot.set_plot_bounds(PlotBounds::from_min_max([0.0, 0.0], [100.0, 100.0]));
         plot.line(Line::new("curve", points.clone()));
         plot.points(Points::new("points", points).radius(4.0));
+        if let Some(now) = &now {
+            let at = [
+                units(i64::from(now.temp_hundredths)),
+                units(i64::from(now.output_hundredths)),
+            ];
+            plot.vline(VLine::new("now", at[0]).color(NOW));
+            plot.points(
+                Points::new("now point", vec![at])
+                    .radius(7.0)
+                    .filled(true)
+                    .color(NOW),
+            );
+            plot.text(
+                Text::new("now label", PlotPoint::new(at[0], at[1]), now.caption())
+                    .anchor(egui::Align2::LEFT_BOTTOM)
+                    .color(NOW),
+            );
+        }
     });
 }
 
