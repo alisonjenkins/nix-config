@@ -38,6 +38,18 @@ in
   # directory under home/skills/ is all it takes to expose it.
   flake.lib.skills = lib.genAttrs skillNames (name: skillsDir + "/${name}");
 
+  # repoSubset [ "home/skills/git" ... ] -> a store path holding only those
+  # files, at their usual place in the repository. A check that reads
+  # `self + "/..."` depends on the whole repository, so any commit rebuilds
+  # it. With this it is rebuilt only when its own files or tools change, and
+  # the merge train reuses the result the pull request's own check built.
+  flake.lib.repoSubset =
+    paths:
+    lib.fileset.toSource {
+      root = ../.;
+      fileset = lib.fileset.unions (map (path: ../. + "/${path}") paths);
+    };
+
   # Home LAN address map: the single source of truth for LAN IPs. See the
   # header of lib/home-lan.nix for the fields and the ip/plannedIp rule.
   flake.lib.homeLan = import ../lib/home-lan.nix { inherit lib; };
