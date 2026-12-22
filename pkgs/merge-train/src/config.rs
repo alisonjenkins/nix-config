@@ -15,6 +15,8 @@ pub struct Config {
     pub batch_max: usize,
     pub allowed_repos: Vec<String>,
     pub required_checks: Vec<String>,
+    /// Checks that must have run and passed on the train itself.
+    pub train_must_run: Vec<String>,
     pub train_branch: String,
     pub poll_interval: u64,
     pub checks_register_timeout: u64,
@@ -89,6 +91,14 @@ impl Config {
             batch_max: usize::try_from(number("QUEUE_BATCH_MAX", 8)?).unwrap_or(usize::MAX),
             allowed_repos: words("QUEUE_ALLOWED_REPOS"),
             required_checks: words("QUEUE_REQUIRED_CHECKS"),
+            // Check names can hold spaces and commas.
+            train_must_run: lookup("QUEUE_TRAIN_MUST_RUN")
+                .unwrap_or_default()
+                .split('|')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned)
+                .collect(),
             train_branch: text("QUEUE_TRAIN_BRANCH", "queue/train"),
             poll_interval: number("QUEUE_POLL_INTERVAL", 30)?,
             checks_register_timeout: number("QUEUE_CHECKS_REGISTER_TIMEOUT", 600)?,
@@ -136,6 +146,13 @@ mod tests {
         assert_eq!(c.gh_retry_delay, 15);
         assert_eq!(c.require_signed, None);
         assert!(c.allowed_repos.is_empty());
+        assert!(c.train_must_run.is_empty());
+    }
+
+    #[test]
+    fn train_must_run_is_split_on_bars_so_names_keep_their_spaces() {
+        let c = cfg(&[("QUEUE_TRAIN_MUST_RUN", "full ci | deny (a, b)|")]).unwrap();
+        assert_eq!(c.train_must_run, vec!["full ci", "deny (a, b)"]);
     }
 
     #[test]

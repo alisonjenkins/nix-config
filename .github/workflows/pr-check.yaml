@@ -119,12 +119,21 @@ jobs:
       - name: Configure host Nix
         if: steps.scope.outputs.scan == 'true'
         uses: ./.github/actions/setup-host-nix
+      # The scanner's own tests take about 40 s, and only a change to the
+      # scanner, its tests or the tools it runs on can alter their result.
       - name: Test the scanner
         if: steps.scope.outputs.scan == 'true'
-        run: >-
-          nix shell --inputs-from . nixpkgs#bats nixpkgs#python3 nixpkgs#jq --command bash -c
-          "bats scripts/tests/cve-scan.bats scripts/tests/cve-scan-needed.bats
-          && python3 -m unittest discover -s scripts/tests -p 'test_cve_*.py'"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ] &&
+            git diff --quiet "$BASE_SHA" HEAD -- scripts flake.lock .github/workflows/pr-check.yaml; then
+            echo "no change to the scanner since the base, whose own checks tested it"
+            exit 0
+          fi
+          nix shell --inputs-from . nixpkgs#bats nixpkgs#python3 nixpkgs#jq --command bash -c \
+            "bats scripts/tests/cve-scan.bats scripts/tests/cve-scan-needed.bats &&
+            python3 -m unittest discover -s scripts/tests -p 'test_cve_*.py'"
       # vulnix's NVD database, as the daily scan of main last left it. Without
       # it every scan downloads and indexes every NVD feed since 2002, its
       # slowest step. Only cve-daily.yaml writes it, on main: a PR can read

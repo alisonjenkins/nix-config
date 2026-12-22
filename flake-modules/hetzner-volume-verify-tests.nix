@@ -4,6 +4,9 @@
   # curl and hcloud are fakes in tests/bin; sql.bats starts a throwaway Postgres.
   # Run with: nix build .#checks.<system>.hetzner-volume-verify-bats
   perSystem = { pkgs, ... }:
+    let
+      src = self.lib.repoSubset [ "scripts/hetzner-volume-verify" ];
+    in
     {
       checks.hetzner-volume-verify-bats = pkgs.runCommand "hetzner-volume-verify-bats"
         {
@@ -22,7 +25,7 @@
           ];
         } ''
         # The sandbox has no /usr/bin/env, so rewrite the scripts' shebangs on a writable copy.
-        cp -r ${self + "/scripts/hetzner-volume-verify"} work
+        cp -r ${src}/scripts/hetzner-volume-verify work
         chmod -R u+w work
         patchShebangs work
         bats work/tests
