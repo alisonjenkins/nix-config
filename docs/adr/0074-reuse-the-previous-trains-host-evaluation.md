@@ -29,12 +29,29 @@ is also a GC root and its `.drv` stays valid while the entry exists.
   evaluated on the base as before. (All or nothing until 2026-12-22: a host
   that does not evaluate never gets an entry, so while any host was broken no
   train reused anything.)
-- **Short-lived.** Each write drops entries over two hours old, so the cache
-  roots a few commits' derivations at most; the drop box's own sweep removes
-  anything left over a day.
+- **Short-lived.** Each write drops entries over 20 hours old, so the cache
+  roots a day's train heads at most (derivations, not built systems); the drop
+  box's own sweep removes anything left over a day. (Two hours until
+  2026-12-22: a train after a longer gap evaluated the base again.)
+
+The rest of the scan was tuned on 2026-12-22, when the base came from the
+cache for the first time and vulnix became a large part of what was left:
+
+- **NVD refresh during evaluation.** vulnix refreshed its data at the start of
+  the base scan (about 20 s). `cve_nvd_refresh` now does that in the
+  background while hosts are evaluated.
+- **Base and head at once.** The head scan reads a copy of the refreshed data,
+  since vulnix locks its cache. If the refresh fails, the two run one after
+  the other as before, so both still see the same data.
+- **Closures beside vulnix.** Listing derivation and runtime closures only
+  reads the store, so it runs at the same time.
+- **Scanner tests only when the scanner can have changed** (`scripts/`,
+  `flake.lock`, the workflow): about 40 s per train.
 
 ## Alternatives rejected
 
+- **One vulnix run over both sides.** vulnix keeps one derivation per name and
+  patch list, so a finding both sides share would be credited to one of them.
 - **Caching vulnix's base report as well.** Base and head must be judged
   against the same NVD data, and vulnix refreshes that data on almost every
   train run, so a cached report would rarely match.
