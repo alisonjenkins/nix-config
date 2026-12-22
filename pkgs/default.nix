@@ -23,6 +23,7 @@
   tiny4linux-cli = pkgs.callPackage ./tiny4linux { inherit pkgs; withGui = false; };
   lucien = pkgs.callPackage ./lucien {};
   kollate-cli = pkgs.callPackage ./kollate {};
+  merge-train = pkgs.callPackage ./merge-train {};
   rootly-cli = pkgs.callPackage ./rootly-cli { inherit (pkgs.master) go_1_26; };
   photocraft = pkgs.callPackage ./photocraft {};
   filmcraft = pkgs.callPackage ./filmcraft {};
