@@ -3,10 +3,12 @@
 
 use std::io;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use thiserror::Error;
 
 use crate::diff::DiffRun;
+use crate::live::LiveError;
 use crate::snapshot::SnapshotPaths;
 
 /// Failures talking to the device through a [`crate::hid::HidDevice`].
@@ -51,6 +53,13 @@ pub enum HidError {
         got: u8,
     },
 
+    #[error("{path}: reading an input report failed")]
+    ReadInput {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+
     #[error("{path}: the device disappeared during {operation}")]
     Disconnected {
         path: PathBuf,
@@ -70,6 +79,44 @@ pub enum HidError {
         #[source]
         source: LockError,
     },
+}
+
+/// Why one node gave no live readings.
+#[derive(Debug, Error)]
+pub enum ReadLiveError {
+    #[error(transparent)]
+    Hid(#[from] HidError),
+
+    #[error("{path}: no status report within {waited:?}")]
+    Timeout { path: PathBuf, waited: Duration },
+
+    #[error("{path}: this interface does not send the status report")]
+    NotStatusInterface {
+        path: PathBuf,
+        #[source]
+        source: LiveError,
+    },
+}
+
+/// Why no node of the device gave live readings.
+#[derive(Debug, Error)]
+pub enum LiveAccessError {
+    #[error(transparent)]
+    Select(#[from] SelectError),
+
+    #[error("no node of the aquaero sent a status report: {}", join_failures(.failures))]
+    NoNodeAnswered { failures: Vec<ReadLiveError> },
+}
+
+fn join_failures(failures: &[ReadLiveError]) -> String {
+    if failures.is_empty() {
+        return "it has no hidraw nodes".to_string();
+    }
+    failures
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// Failures applying a configuration to the device. Every variant that can

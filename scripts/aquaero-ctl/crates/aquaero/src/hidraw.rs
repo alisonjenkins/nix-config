@@ -3,15 +3,16 @@
 //! binds the same HID device.
 
 use std::fs::{File, OpenOptions};
-use std::io;
-use std::os::fd::AsRawFd;
+use std::io::{self, Read};
+use std::os::fd::{AsFd, AsRawFd};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nix::errno::Errno;
+use nix::poll::{poll, PollFd, PollFlags, PollTimeout};
 
 use crate::error::HidError;
-use crate::hid::HidDevice;
+use crate::hid::{HidDevice, ReportSource};
 
 mod sys {
     // The size in these request numbers is the buffer length, so each call
@@ -115,6 +116,91 @@ impl HidDevice for HidrawDevice {
                 len: report.len(),
                 source: self.errno_to_error(errno, "set_feature")?,
             }),
+        }
+    }
+}
+
+/// Longer than any input report of the aquaero; the status report is 903
+/// bytes.
+const INPUT_BUFFER_LEN: usize = 1024;
+
+/// A hidraw node opened read-only, for the input reports the device sends
+/// by itself. Without write access it cannot send a feature report.
+#[derive(Debug)]
+pub struct HidrawReader {
+    file: File,
+    path: PathBuf,
+}
+
+impl HidrawReader {
+    pub fn open(path: &Path) -> Result<Self, HidError> {
+        let file = OpenOptions::new()
+            .read(true)
+            .open(path)
+            .map_err(|source| HidError::Open {
+                path: path.to_path_buf(),
+                source,
+            })?;
+        Ok(Self {
+            file,
+            path: path.to_path_buf(),
+        })
+    }
+
+    fn disconnected(&self) -> HidError {
+        HidError::Disconnected {
+            path: self.path.clone(),
+            operation: "read",
+        }
+    }
+
+    fn read_error(&self, errno: Errno) -> HidError {
+        // An unplugged node fails reads with ENODEV, or EIO mid-transfer.
+        if matches!(errno, Errno::ENODEV | Errno::EIO) {
+            return self.disconnected();
+        }
+        HidError::ReadInput {
+            path: self.path.clone(),
+            source: io::Error::from(errno),
+        }
+    }
+}
+
+impl ReportSource for HidrawReader {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn read_report(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, HidError> {
+        let timeout = PollTimeout::try_from(timeout).unwrap_or(PollTimeout::MAX);
+        let mut fds = [PollFd::new(self.file.as_fd(), PollFlags::POLLIN)];
+        match poll(&mut fds, timeout) {
+            Ok(0) | Err(Errno::EINTR) => return Ok(None),
+            Ok(_) => {}
+            Err(errno) => return Err(self.read_error(errno)),
+        }
+        let events = fds
+            .first()
+            .and_then(|fd| fd.revents())
+            .unwrap_or(PollFlags::empty());
+        let hung_up = PollFlags::POLLHUP | PollFlags::POLLERR | PollFlags::POLLNVAL;
+        if events.intersects(hung_up) && !events.contains(PollFlags::POLLIN) {
+            return Err(self.disconnected());
+        }
+        let mut buffer = vec![0u8; INPUT_BUFFER_LEN];
+        match (&self.file).read(&mut buffer) {
+            Ok(0) => Err(self.disconnected()),
+            Ok(read) => {
+                buffer.truncate(read);
+                Ok(Some(buffer))
+            }
+            Err(error) => match error.raw_os_error().map(Errno::from_raw) {
+                Some(errno) => Err(self.read_error(errno)),
+                None => Err(HidError::ReadInput {
+                    path: self.path.clone(),
+                    source: error,
+                }),
+            },
         }
     }
 }

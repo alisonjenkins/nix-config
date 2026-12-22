@@ -2,8 +2,13 @@
 //! second, decoded with the offsets of the kernel's `aquacomputer_d5next`
 //! driver. Reading it never writes to the device.
 
+use std::time::{Duration, Instant};
+
 use serde_json::{json, Value};
 use thiserror::Error;
+
+use crate::error::ReadLiveError;
+use crate::hid::ReportSource;
 
 /// Input report id of the status report.
 pub const STATUS_REPORT_ID: u8 = 0x01;
@@ -198,6 +203,40 @@ impl LiveReadings {
             ));
         }
         lines.join("\n")
+    }
+}
+
+/// Reads `source` until a status report arrives, skipping other reports.
+/// A report with the status id but too short means this is another
+/// interface of the aquaero, so it gives up at once instead of waiting.
+pub fn next_readings(
+    source: &mut dyn ReportSource,
+    timeout: Duration,
+) -> Result<LiveReadings, ReadLiveError> {
+    let started = Instant::now();
+    let path = source.path().to_path_buf();
+    let timed_out = || ReadLiveError::Timeout {
+        path: path.clone(),
+        waited: timeout,
+    };
+    loop {
+        let remaining = timeout.saturating_sub(started.elapsed());
+        if remaining.is_zero() {
+            return Err(timed_out());
+        }
+        let Some(report) = source.read_report(remaining)? else {
+            return Err(timed_out());
+        };
+        match decode(&report) {
+            Ok(readings) => return Ok(readings),
+            Err(LiveError::WrongReport { .. }) => continue,
+            Err(error @ LiveError::TooShort { .. }) => {
+                return Err(ReadLiveError::NotStatusInterface {
+                    path,
+                    source: error,
+                })
+            }
+        }
     }
 }
 

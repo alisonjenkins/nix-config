@@ -4,12 +4,17 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use crate::error::{HidError, LockError, SelectError};
+use crate::error::{HidError, LiveAccessError, LockError, SelectError};
 use crate::hid::{HidDevice, SystemClock};
-use crate::hidraw::{HidrawDevice, UNKNOWN_SERIAL};
+use crate::hidraw::{HidrawDevice, HidrawReader, UNKNOWN_SERIAL};
+use crate::live::{next_readings, LiveReadings};
 use crate::lock::{default_lock_path, DeviceLock, SpacedDevice};
 use crate::select::{choose, discover};
+
+/// How the aquaero's vendor interface descriptor opens: Usage Page 0xFF00.
+const VENDOR_USAGE_PAGE: [u8; 3] = [0x06, 0x00, 0xff];
 
 /// Each hidraw node of the chosen device with the serial it reports.
 pub type Nodes = Vec<(PathBuf, String)>;
@@ -79,6 +84,48 @@ impl Locator {
                     .collect())
             }
         }
+    }
+
+    /// The node that sends the status report, opened read-only, with the
+    /// first readings it gave. Nodes whose report descriptor starts with the
+    /// vendor usage page are tried first, so the keyboard and consumer
+    /// interfaces, which send nothing, cost no wait unless the vendor one
+    /// fails. Takes no lock: input reports are read on a file descriptor of
+    /// their own and cannot interleave with a write.
+    pub fn open_live(
+        &self,
+        serial: Option<&str>,
+        timeout: Duration,
+    ) -> Result<(HidrawReader, LiveReadings), LiveAccessError> {
+        let mut nodes = self.select_nodes(serial)?;
+        nodes.sort_by_key(|(path, _)| !self.is_vendor_interface(path));
+        let mut failures = Vec::new();
+        for (path, _) in nodes {
+            let mut reader = match HidrawReader::open(&path) {
+                Ok(reader) => reader,
+                Err(error) => {
+                    failures.push(error.into());
+                    continue;
+                }
+            };
+            match next_readings(&mut reader, timeout) {
+                Ok(readings) => return Ok((reader, readings)),
+                Err(error) => failures.push(error),
+            }
+        }
+        Err(LiveAccessError::NoNodeAnswered { failures })
+    }
+
+    fn is_vendor_interface(&self, node: &Path) -> bool {
+        let Some(name) = node.file_name() else {
+            return false;
+        };
+        let descriptor = self
+            .sysfs_root
+            .join("class/hidraw")
+            .join(name)
+            .join("device/report_descriptor");
+        std::fs::read(descriptor).is_ok_and(|bytes| bytes.starts_with(&VENDOR_USAGE_PAGE))
     }
 
     pub fn lock_path(&self) -> PathBuf {

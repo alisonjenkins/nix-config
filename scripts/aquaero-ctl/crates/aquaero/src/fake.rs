@@ -2,6 +2,7 @@
 //! feature reports the tool uses, records when each operation happened, and
 //! can be told to fail in the ways a real device can.
 
+use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -9,7 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::error::HidError;
-use crate::hid::{Clock, HidDevice, CTRL_REPORT_ID, SECONDARY_REPORT_ID, SECONDARY_REPORT_LEN};
+use crate::hid::{
+    Clock, HidDevice, ReportSource, CTRL_REPORT_ID, SECONDARY_REPORT_ID, SECONDARY_REPORT_LEN,
+};
 use crate::snapshot::{ConfigBytes, CONFIG_LEN};
 
 /// A clock that only moves when [`Clock::sleep`] is called.
@@ -77,6 +80,8 @@ pub struct FakeDevice {
     short_read_next: Option<usize>,
     disconnect_after: Option<usize>,
     drift_after_write: Option<usize>,
+    input_reports: VecDeque<Vec<u8>>,
+    repeat_input_reports: bool,
 }
 
 impl FakeDevice {
@@ -94,6 +99,8 @@ impl FakeDevice {
             short_read_next: None,
             disconnect_after: None,
             drift_after_write: None,
+            input_reports: VecDeque::new(),
+            repeat_input_reports: false,
         }
     }
 
@@ -127,6 +134,15 @@ impl FakeDevice {
     #[must_use]
     pub fn with_serial(mut self, serial: &str) -> Self {
         self.serial = serial.to_string();
+        self
+    }
+
+    /// Input reports to hand out, in order, through [`ReportSource`]; once
+    /// they run out a read times out, unless `repeat` starts them again.
+    #[must_use]
+    pub fn with_input_reports(mut self, reports: Vec<Vec<u8>>, repeat: bool) -> Self {
+        self.input_reports = reports.into();
+        self.repeat_input_reports = repeat;
         self
     }
 
@@ -280,5 +296,22 @@ impl HidDevice for FakeDevice {
                 io::Error::new(io::ErrorKind::Unsupported, "report not served by the fake"),
             )),
         }
+    }
+}
+
+impl ReportSource for FakeDevice {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    fn read_report(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, HidError> {
+        let Some(report) = self.input_reports.pop_front() else {
+            self.clock.sleep(timeout);
+            return Ok(None);
+        };
+        if self.repeat_input_reports {
+            self.input_reports.push_back(report.clone());
+        }
+        Ok(Some(report))
     }
 }

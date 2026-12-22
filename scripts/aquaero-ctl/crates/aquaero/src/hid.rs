@@ -110,3 +110,12 @@ impl Clock for SystemClock {
         std::thread::sleep(duration);
     }
 }
+
+/// Input reports the device sends by itself, read without writing to it.
+pub trait ReportSource {
+    fn path(&self) -> &Path;
+
+    /// The next input report, `report[0]` being its id, or `None` if none
+    /// came within `timeout`.
+    fn read_report(&mut self, timeout: Duration) -> Result<Option<Vec<u8>>, HidError>;
+}
