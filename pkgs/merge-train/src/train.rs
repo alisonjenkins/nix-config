@@ -9,7 +9,7 @@ use crate::checks::{self, ChecksState};
 use crate::config::{Config, CONFLICT_LABEL, FAILED_LABEL, HOLD_LABEL, READY_LABEL};
 use crate::eligibility::{self, FactSource, Gate, Verdict};
 use crate::format;
-use crate::host::{Host, HostError, HostResult};
+use crate::host::{Host, HostError, HostResult, TrialMerge};
 
 /// A run that ends in an error: the text goes to stderr after `error: `.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -37,6 +37,9 @@ struct Facts<'a, H: Host> {
 }
 
 impl<H: Host> FactSource for Facts<'_, H> {
+    fn on_base(&mut self) -> HostResult<bool> {
+        self.host.is_on_base(&self.info.head)
+    }
     fn remote_head(&mut self) -> HostResult<Option<String>> {
         self.host.remote_tracking(&self.info.branch)
     }
@@ -127,7 +130,43 @@ fn flatten_whitespace(title: &str) -> String {
 }
 
 impl<H: Host> Run<'_, H> {
+    /// Run passes until one lands nothing. After a pass lands anything, the
+    /// queue is read again: a PR that became ready while the train's CI ran
+    /// boards the next train now, not at the next scheduled run.
+    /// `QUEUE_MAX_PASSES` bounds how long one run keeps going.
     fn go(&mut self) -> Result<(), RunError> {
+        for pass in 1..=self.cfg.max_passes {
+            self.pick_candidates()?;
+            if self.pending.is_empty() {
+                self.host.log(if pass == 1 {
+                    "nothing to land"
+                } else {
+                    "nothing more to land"
+                });
+                return Ok(());
+            }
+            if self.dry_run {
+                self.log_first_train();
+                return Ok(());
+            }
+            if !self.land_pending()? {
+                return Ok(());
+            }
+            if pass < self.cfg.max_passes {
+                self.host
+                    .log("landed; reading the queue again for PRs that became ready during CI");
+            }
+        }
+        self.host.log(&format!(
+            "landed trains in {} passes (QUEUE_MAX_PASSES); the next run picks up anything left",
+            self.cfg.max_passes
+        ));
+        Ok(())
+    }
+
+    /// Every open, ready PR that may board, in number order, into `pending`.
+    fn pick_candidates(&mut self) -> Result<(), RunError> {
+        self.pending.clear();
         self.host.git_fetch(true)?;
         let raw = self.host.list_ready_prs(READY_LABEL)?;
         let blocking = BlockingLabels {
@@ -146,26 +185,19 @@ impl<H: Host> Run<'_, H> {
                 self.pending.push(pr.number);
             }
         }
+        Ok(())
+    }
 
-        if self.pending.is_empty() {
-            self.host.log("nothing to land");
-            return Ok(());
-        }
-
-        if self.dry_run {
-            let take = self.cfg.batch_max.min(self.pending.len());
-            let members: Vec<u64> = self.pending.iter().copied().take(take).collect();
-            let list = members
-                .iter()
-                .map(u64::to_string)
-                .collect::<Vec<_>>()
-                .join(" ");
-            self.host
-                .log(&format!("dry-run: first train would include PRs: {list}"));
-            return Ok(());
-        }
-
-        self.main_loop()
+    fn log_first_train(&mut self) {
+        let list = self
+            .pending
+            .iter()
+            .take(self.cfg.batch_max)
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join(" ");
+        self.host
+            .log(&format!("dry-run: first train would include PRs: {list}"));
     }
 
     fn info(&self, number: u64) -> Result<PrInfo, RunError> {
@@ -194,7 +226,7 @@ impl<H: Host> Run<'_, H> {
             Verdict::Skip(reason) => {
                 let branch_ref = format!("{}/{}", self.cfg.remote, info.branch);
                 self.host
-                    .log(&reason.log_line(number, &info.head, &branch_ref));
+                    .log(&reason.log_line(number, &info.head, &branch_ref, &self.cfg.base));
                 if let Some(notice) = reason.notice() {
                     self.notify_skip(number, &info.head, notice)?;
                 }
@@ -242,8 +274,52 @@ impl<H: Host> Run<'_, H> {
         self.pending.retain(|n| *n != number);
     }
 
+    /// A PR that did not merge into the train. One that fits the default
+    /// branch but clashes with a PR ahead of it waits for the next train,
+    /// which is built on a default branch that holds the PR it clashed with,
+    /// or that PR failed and left the queue. Only a PR that clashes with the
+    /// default branch itself needs its author, so only that one is labelled.
+    fn leave_out(
+        &mut self,
+        number: u64,
+        head: &str,
+        others: bool,
+        git_said: &str,
+    ) -> Result<(), RunError> {
+        let base = self.cfg.base.clone();
+        let files = match self.host.try_merge_onto_base(head)? {
+            TrialMerge::Clean if others => {
+                self.host.log(&format!(
+                    "PR #{number}: conflicts with a PR ahead of it in this train but not with {base}; leaving it queued for the next train"
+                ));
+                return Ok(());
+            }
+            // No clash with the default branch and no PR ahead of it: git
+            // failed for another reason, which is not the PR's fault.
+            TrialMerge::Clean => {
+                return Err(RunError(format!(
+                    "PR #{number} merges cleanly into {base}, but git could not make the merge commit (is the commit signing key available?): {git_said}"
+                )));
+            }
+            TrialMerge::Conflict(files) => files,
+        };
+        self.host.log(&format!(
+            "PR #{number}: merge conflict with {base}; labelling {CONFLICT_LABEL}"
+        ));
+        let file_list = format::file_list(&files);
+        self.host.add_label(number, CONFLICT_LABEL)?;
+        self.host.pr_comment(
+            number,
+            &format!(
+                "The merge train could not merge this PR into `{base}` (conflict{file_list}). Merge `{base}` into it, resolve the conflict and remove the `{CONFLICT_LABEL}` label to queue it again."
+            ),
+        )?;
+        self.remove_pending(number);
+        Ok(())
+    }
+
     /// Merge each requested PR onto the base. Returns the PRs that merged;
-    /// the ones that conflicted are labelled and dropped from the queue.
+    /// `leave_out` deals with the ones that did not.
     fn build_train(&mut self, requested: &[u64]) -> Result<Vec<u64>, RunError> {
         let mut built = Vec::new();
         let base_sha = self.host.remote_tracking(&self.cfg.base)?.ok_or_else(|| {
@@ -258,21 +334,11 @@ impl<H: Host> Run<'_, H> {
         for &number in requested {
             let info = self.info(number)?;
             let message = format!("Merge PR #{number}: {}", info.title);
-            if self.host.merge_pr(&info.head, &message)? {
-                built.push(number);
-            } else {
-                self.host.log(&format!(
-                    "PR #{number}: merge conflict; labelling {CONFLICT_LABEL}"
-                ));
-                self.host.add_label(number, CONFLICT_LABEL)?;
-                self.host.pr_comment(
-                    number,
-                    &format!(
-                        "The merge train could not merge this PR with the PRs ahead of it (conflict). Rebase it onto `{}` and remove the `{CONFLICT_LABEL}` label to queue it again.",
-                        self.cfg.base
-                    ),
-                )?;
-                self.remove_pending(number);
+            match self.host.merge_pr(&info.head, &message)? {
+                Ok(()) => built.push(number),
+                Err(git_said) => {
+                    self.leave_out(number, &info.head, !built.is_empty(), &git_said)?;
+                }
             }
         }
         self.train_head = self.host.head_sha()?;
@@ -498,7 +564,9 @@ impl<H: Host> Run<'_, H> {
         Ok(())
     }
 
-    fn main_loop(&mut self) -> Result<(), RunError> {
+    /// Land or label everything in `pending`. True when a train landed.
+    fn land_pending(&mut self) -> Result<bool, RunError> {
+        let mut landed = false;
         let batch_max = self.cfg.batch_max;
         let mut cap = batch_max;
         while !self.pending.is_empty() {
@@ -537,6 +605,7 @@ impl<H: Host> Run<'_, H> {
                         }
                         // Keep a halved cap after a green half lands: the culprit is still queued.
                         self.land_train()?;
+                        landed = true;
                         break;
                     }
                     Tested::BaseMoved => {
@@ -602,7 +671,7 @@ impl<H: Host> Run<'_, H> {
                 }
             }
         }
-        Ok(())
+        Ok(landed)
     }
 }
 

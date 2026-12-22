@@ -12,6 +12,15 @@ pub struct HostError(pub String);
 
 pub type HostResult<T> = Result<T, HostError>;
 
+/// What merging one PR onto the default branch, with no other PR in the
+/// way, would do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrialMerge {
+    Clean,
+    /// The files that clash; empty when git could not name them.
+    Conflict(Vec<String>),
+}
+
 pub trait Host {
     // diagnostics and time
     /// One line on stdout, stamped with the time.
@@ -32,8 +41,14 @@ pub trait Host {
     fn head_sha(&mut self) -> HostResult<String>;
     fn short_sha(&mut self, sha: &str) -> HostResult<String>;
     /// Merge `head` into the checked-out train with a merge commit.
-    /// `Ok(false)` means a conflict; the merge has been aborted.
-    fn merge_pr(&mut self, head: &str, message: &str) -> HostResult<bool>;
+    /// `Ok(Err(text))` is a merge git did not finish, with what it said; the
+    /// merge has been aborted. Usually a conflict, but a merge commit that
+    /// could not be signed ends here too.
+    fn merge_pr(&mut self, head: &str, message: &str) -> HostResult<Result<(), String>>;
+    /// Whether `sha` is already contained in `refs/remotes/<remote>/<base>`.
+    fn is_on_base(&mut self, sha: &str) -> HostResult<bool>;
+    /// Merge `head` onto the remote base alone, touching no checkout.
+    fn try_merge_onto_base(&mut self, head: &str) -> HostResult<TrialMerge>;
     fn push_train(&mut self, branch: &str) -> HostResult<()>;
     /// Fast-forward the base branch. `Ok(Err(text))` is a refused push.
     fn push_land(&mut self, sha: &str, branch: &str) -> HostResult<Result<(), String>>;
