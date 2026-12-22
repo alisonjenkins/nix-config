@@ -170,6 +170,7 @@ fn the_live_point_lies_on_the_curve_at_the_source_temperature() {
     let point = curve.live_point(&readings_at(Some(3500))).unwrap();
     assert_eq!(point.temp_hundredths, 3500);
     assert_eq!(point.output_hundredths, 3000);
+    assert_eq!(point.caption(), "now 35.00 °C, output 30.0 %");
 }
 
 #[test]
@@ -195,9 +196,9 @@ fn there_is_no_live_point_without_a_reading_or_a_sensor_source() {
 
 #[test]
 fn a_curve_names_the_sensor_it_reads() {
-    let shown = show(&fixture("after-reflash.bin")).unwrap();
-    for curve in &shown.curves {
-        let named = curve.data_source.starts_with("sensor ");
-        assert_eq!(curve.sensor.is_some(), named, "{}", curve.data_source);
-    }
+    let shown = show(&fixture("pwm-controlled.bin")).unwrap();
+    let curve = shown.curves.iter().find(|c| c.slot == 1).unwrap();
+    assert_eq!(curve.sensor, Some(1), "{}", curve.data_source);
+    let unset = shown.curves.iter().find(|c| c.slot == 2).unwrap();
+    assert_eq!(unset.sensor, None, "{}", unset.data_source);
 }

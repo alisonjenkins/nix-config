@@ -41,6 +41,17 @@ pub struct LivePoint {
     pub output_hundredths: u16,
 }
 
+impl LivePoint {
+    /// One short line for a curve view, such as "now 34.17 °C, output 27.4 %".
+    pub fn caption(&self) -> String {
+        format!(
+            "now {:.2} °C, output {:.1} %",
+            units(self.temp_hundredths),
+            units(self.output_hundredths)
+        )
+    }
+}
+
 impl ShownCurve {
     /// The point on this curve at its sensor's live temperature, with
     /// straight lines between the points. `None` when the curve does not
