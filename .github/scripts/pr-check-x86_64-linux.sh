@@ -439,6 +439,8 @@ section_skills() {
 section_hetzner_bats() { build_check hetzner-volume-verify-bats; }
 section_pr_check_bats() { build_check pr-check-bats; }
 section_try_pr_bats() { build_check try-pr-bats; }
+# The Rust train on the bash train's own cases, and the image's entrypoint.
+section_merge_train() { build_checks merge-train-rust-bats merge-train-entrypoint-bats; }
 section_rea_ghidra() { build_check rea-ghidra; }
 section_cachyos_kernel() { build_check cachyos-kernel-stable; }
 
@@ -490,6 +492,8 @@ want "shared skills (lint, triggers, script tests)" section_skills touches home/
 want "hetzner-volume-verify script tests (bats)" section_hetzner_bats touches scripts/hetzner-volume-verify/
 want "pr-check script tests (bats)" section_pr_check_bats touches .github/scripts/
 want "try-pr script tests (bats)" section_try_pr_bats touches scripts/try-pr/
+want "merge train parity and entrypoint tests (bats)" section_merge_train \
+    touches pkgs/merge-train/ pkgs/merge-train-image/ home/skills/git/scripts/
 want "REA with the pinned Ghidra and JDK" section_rea_ghidra touches home/programs/rea/ pkgs/rea/
 want "CachyOS kernel hash does not follow nixpkgs" section_cachyos_kernel touches overlays/ patches/pahole/
 run_section "CurseForge CDN paths, skill frontmatter" section_scripts

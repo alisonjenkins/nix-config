@@ -24,7 +24,11 @@
       '';
 
       # The same merge-train cases against the Rust binary, the parity oracle
-      # for the rewrite (pkgs/merge-train).
+      # for the rewrite (pkgs/merge-train). The cases run merge-train.sh from
+      # the scripts directory, so a copy of it holds the binary under that
+      # name; the test file itself knows nothing of this, which keeps its
+      # recorded mutation baseline valid. Case 54 is about bash's ERR trap; the
+      # binary names a failed command in its error instead.
       checks.merge-train-rust-bats = pkgs.runCommand "merge-train-rust-bats"
         {
           nativeBuildInputs = [
@@ -38,9 +42,9 @@
             pkgs.findutils
             pkgs.util-linux
           ];
-          MERGE_TRAIN_BIN = "${self'.packages.merge-train}/bin/merge-train";
         } ''
-        bats ${self + "/home/skills/git/scripts"}/tests/merge-train.bats
+        bash ${self + "/pkgs/merge-train/tests/parity.sh"} \
+          ${self'.packages.merge-train}/bin/merge-train ${self + "/home/skills/git/scripts"}
         touch $out
       '';
     };
