@@ -24,9 +24,11 @@ is also a GC root and its `.drv` stays valid while the entry exists.
   train head that lands. No host reads the flake's revision.
 - **Only the train writes.** `CVE_EVAL_CACHE_WRITE=1` only when the PR's
   head is `queue/train`, and only from a clean checkout.
-- **All or nothing.** The base is read from the cache only when every host
-  has an entry whose `.drv` is in the store, after rooting it for the scan.
-  Any miss evaluates the base as before.
+- **Host by host.** A host whose entry points at a `.drv` in the store,
+  after rooting it for the scan, is read from the cache; the others are
+  evaluated on the base as before. (All or nothing until 2026-12-22: a host
+  that does not evaluate never gets an entry, so while any host was broken no
+  train reused anything.)
 - **Short-lived.** Each write drops entries over two hours old, so the cache
   roots a few commits' derivations at most; the drop box's own sweep removes
   anything left over a day.
