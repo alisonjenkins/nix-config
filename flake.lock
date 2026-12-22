@@ -19,11 +19,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797836445,
-        "narHash": "sha256-ND5JqvZmm7KyInYGvbQuCAJqEU9dapzhrkeA2VhIcnY=",
+        "lastModified": 1797924286,
+        "narHash": "sha256-c4/YV0+c8OWwL8/yGa1oYKHqccuGTSTKhrozHnaSVPg=",
         "owner": "alisonjenkins",
         "repo": "neovim-nix-flake",
-        "rev": "be9a017ac95af91faf69fa3f8ee3d27232e2ece5",
+        "rev": "e3b4cbcac6bc6874f07f49f95c762ba7384a10bf",
         "type": "github"
       },
       "original": {
@@ -207,11 +207,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797252468,
-        "narHash": "sha256-RpQgyPtFW4L4zZZYpK9+lYGLnEv7MmT4BhuyOrfdN6E=",
+        "lastModified": 1797297802,
+        "narHash": "sha256-Kk6j555cr76dbVRIRdRYcKkTnH5orhqD5E0QyCmSTmA=",
         "owner": "lnl7",
         "repo": "nix-darwin",
-        "rev": "c1aad647490cfae6c4228ca0e1f475ae34a90191",
+        "rev": "4748a9b01d0df23ea74e42fe300c51a1900a5c20",
         "type": "github"
       },
       "original": {
@@ -311,11 +311,11 @@
         "rust-analyzer-src": "rust-analyzer-src_2"
       },
       "locked": {
-        "lastModified": 1797196142,
-        "narHash": "sha256-n1LlhxZFPLhik5VBSoXgnKd4k2yKntIrb1OXoigpfe4=",
+        "lastModified": 1797296798,
+        "narHash": "sha256-MU5MIUNGDxTztErxsgZ8SxFGoFaqbrtP6AC+wrHmeoo=",
         "owner": "nix-community",
         "repo": "fenix",
-        "rev": "4f75733024c4aa9361214f87d2cb573a8ec14d09",
+        "rev": "02f06fe6040dc6b54603cb2fbb0eba6313248683",
         "type": "github"
       },
       "original": {
@@ -1308,11 +1308,11 @@
     },
     "nixpkgs_5": {
       "locked": {
-        "lastModified": 1797719385,
-        "narHash": "sha256-UgwRsfGoNoMjKFOyAY/xWPsF2XcxUUAt54h///W4ceU=",
+        "lastModified": 1797808816,
+        "narHash": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
         "type": "github"
       },
       "original": {
@@ -1340,11 +1340,11 @@
     },
     "nixpkgs_master": {
       "locked": {
-        "lastModified": 1797580255,
-        "narHash": "sha256-RJT6nlH52vzmxjDdeM63loPWjFQHmjJQZ43REKZCSJc=",
+        "lastModified": 1797664989,
+        "narHash": "sha256-cRxhpkMqaJCDdlnHFwJOhHV0EdfTDTlUsd/ZOh0bQ9M=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "99e00fa4cd60912352e98a25c570f101117de2d8",
+        "rev": "59d5197c21a660c73d4211a50cb34994bb527cc9",
         "type": "github"
       },
       "original": {
@@ -1371,11 +1371,11 @@
     },
     "nixpkgs_stable": {
       "locked": {
-        "lastModified": 1797719385,
-        "narHash": "sha256-UgwRsfGoNoMjKFOyAY/xWPsF2XcxUUAt54h///W4ceU=",
+        "lastModified": 1797808816,
+        "narHash": "sha256-vJFigjmXHH8iHNqF5rExgZeRZktXNgyxaGLo+jFnY28=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
+        "rev": "1fbe61b5b2777efca71359c92e61e1a638760997",
         "type": "github"
       },
       "original": {
@@ -1541,11 +1541,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797840932,
-        "narHash": "sha256-ptyvrQBL5q+IOH3jmSFonsMHRnxjwts3iHMxnaa+x38=",
+        "lastModified": 1797927004,
+        "narHash": "sha256-iExweJ2iHHfmGcvAm9R0xpVbphaE1lMX9HFZAwWUcco=",
         "owner": "alisonjenkins",
         "repo": "photon",
-        "rev": "731536ee2a8907e8a8636d8439902a02396dd1b2",
+        "rev": "afe71b6f6bfa28a01015926e656d7edea20b4835",
         "type": "github"
       },
       "original": {
@@ -1706,11 +1706,11 @@
     "rust-analyzer-src_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1797095208,
-        "narHash": "sha256-Lb4RcXV3uxqKSYaUr/SnjvEsmC9L3R1Kv3PL9kDz3NU=",
+        "lastModified": 1797280579,
+        "narHash": "sha256-dSILGK2xIBlcxz6ETFY9dkYHiMHvyygrciavTiy0yOw=",
         "owner": "rust-lang",
         "repo": "rust-analyzer",
-        "rev": "80249582dcba56a2e4a62276ed0c0b4d7872763b",
+        "rev": "ca7d021bfee9f497024afa5528c41350e1d415e0",
         "type": "github"
       },
       "original": {
