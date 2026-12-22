@@ -86,7 +86,7 @@ when the session has a runtime directory, else `/run/aquaero-ctl.lock`).
 
 ## Terminal interface
 
-`aquaero-tui` shows the same configuration in the terminal and edits one fan's
+`aquaero-tui` shows the same configuration in the terminal and edits any fan's
 curve:
 
 ```
@@ -102,15 +102,29 @@ not decoded yet.
 | Key | Does |
 |---|---|
 | `↑`/`↓` or `k`/`j` | move between fans, or between rows in the editor |
-| `Enter` or `e` | edit the selected fan (fan 4 only in this version) |
+| `Enter` or `e` | edit the selected fan |
 | `←`/`→`, `h`/`l`, `Tab` | pick the temperature or percent column |
 | `+`/`-` | change the value by 0.5 °C or 1 % |
 | `]`/`[` (`PgUp`/`PgDn`) | change it ten times as much |
+| `c` | move the fan to the next curve controller |
+| `m` | switch between PWM signal and fan power (PWM-capable fans only) |
 | `p` | review what would be written |
 | `y` | write it, on the review screen only |
 | `Esc` | go back without writing |
 | `r` | read the device again |
 | `q` or `Ctrl-c` | quit |
+
+The editor opens on the first fan that already follows a curve, else fan 1.
+The profile lets only fan 4 send a PWM signal, the only fan seen in PWM mode
+(not checked against a vendor document); `m` on another fan says so and keeps
+it power controlled. When the chosen curve controller already drives
+another fan, the editor and the review screen name that fan: the write replaces
+that controller's curve with the draft's points, so the other fan's speed
+changes too.
+
+Writes to fans 1-3 and to curve controllers 2-4 are planned from the decoded
+layout and tested on the fake device only; the hardware writes so far were to
+fan 4 and curve controller 1.
 
 The write is the same path `aquaero-ctl` takes: a backup first, then the
 write, save and read-back. Just before it writes, the TUI plans again; if the
@@ -140,9 +154,10 @@ aquaero-gui [--serial SERIAL | --hidraw PATH] [--lock-file PATH] [--backup-dir D
 
 With more than one aquaero connected and no `--serial`, it shows a button for
 each. The first screen lists the fans and plots the curve that drives the
-selected one. "Edit the fan 4 curve" opens the editor: drag a point on the
+selected one. "Edit the fan N curve" opens the editor for the selected fan: drag a point on the
 plot, or type a temperature or power into the table below it. Values snap to
-the 0.5 °C and 1 % steps the device stores. "Review the change" shows each
+the 0.5 °C and 1 % steps the device stores. "Next controller" and "Switch PWM / power"
+match the TUI's `c` and `m`. "Review the change" shows each
 change as its old and new value, and "Write these changes" writes them.
 
 The write is the TUI's: both use the lib's editing session

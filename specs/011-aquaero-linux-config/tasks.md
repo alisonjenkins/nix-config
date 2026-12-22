@@ -192,6 +192,17 @@ Rust crate: `scripts/aquaero-ctl/`. Package: `pkgs/aquaero-ctl/`. Module: `modul
 - [ ] T065 Walk quickstart.md end to end on the real device and record each scenario's result in the pull request body, with the command output as evidence (Principle II)
 - [ ] T066 Run `just check` and `nix build .#nixosConfigurations.ali-desktop.config.system.build.toplevel`; open the pull request with prek passing and no fixup commits left
 
+## Phase 10: Every fan
+
+v1 drove fan 4 on curve controller 1 only. This phase opens the other fans and controllers.
+
+- [x] T067 Record in the 1200 profile which fans can send a PWM signal (`pwm_fans = [4]`) and refuse PWM on the others
+- [x] T068 Plan a curve for any fan on any curve controller (`plan_fans`), keeping the fan's controller or taking the lowest free one; refuse, or with `Sharing::Allow` report, a controller that drives a fan outside the request
+- [x] T069 Take every fan in the desired-state file in `aquaero-ctl plan` and `apply`
+- [x] T070 Allow fans 1 to 4, sensors 1 to 64, `controller` and `mode` in `hardware.aquaeroCtl.fans`, with assertions for PWM and conflicting shared curves
+- [x] T071 Edit any fan in the TUI and GUI, with controller and mode switches and a warning naming the fans a shared controller also drives
+- [ ] T072 [HW] With the owner's go-ahead: one reviewed write to each of fans 1 to 3 and to curve controllers 2 to 4, each followed by a read-back diff and a check of the fan's speed
+
 ---
 
 ## Dependencies and execution order

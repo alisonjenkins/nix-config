@@ -309,5 +309,7 @@ The driver must not bind the aquaero on this kernel. Otherwise `aquaero-ctl` has
 | Set-point and two-point controller field meanings | snapshot diffs (T029) |
 | What the fan does when its sensor is lost, and where that is stored | snapshot diffs (T029) |
 | Why `pwm4` writes through the driver did not change fan 4's speed | experiment (T028); likely the missing 12 V supply, fixed 2026-12-22 |
+| Whether writes to fans 1 to 3 and curve controllers 2 to 4 behave as planned (the tool plans them from the same stride as fan 4 and controller 1; only those two have been written) | one reviewed write per fan, then a read-back diff and a look at the fan's speed |
+| Which fans can send a PWM signal (the profile lists fan 4 only: the only fan seen in PWM mode; not checked against a vendor document) | a PWM write to each fan with a PWM fan plugged in |
 | Which step of `aqc_probe` fails for aquaero interface 2 on 7.3 | the read-only checks under "The kernel driver on ali-desktop" |
 | Clock bytes 3 to 6 of the written configuration (finding 6): whether the device accepts zeros there | a write with zeros in those bytes, then a read-back check (T029) |
