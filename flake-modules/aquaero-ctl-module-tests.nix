@@ -74,13 +74,25 @@
               (withFan { points = [ (point 30 50) (point 45 40) ]; });
           "a percent above 100 is rejected" =
             rejectsWith "percent 120 is above 100" (withFan { points = [ (point 30 30) (point 45 120) ]; });
-          "another fan is not supported" = rejectsWith "fan 2 is not supported" { "2" = good."4"; };
+          "every fan can have a curve" = failed { fans = { "1" = good."4"; "2" = good."4"; "3" = good."4"; "4" = good."4"; }; } == [ ];
+          "a fan past 4 is rejected" = rejectsWith "there is no fan 5" { "5" = good."4"; };
+          "pwm on fan 2 is rejected" = rejectsWith "fan 2 cannot send a PWM signal" { "2" = good."4" // { mode = "pwm"; }; };
+          "power mode on fan 4 passes" = failed { fans = withFan { mode = "power"; }; } == [ ];
+          "a controller past 4 is rejected" = rejectsWith "no curve controller 5" (withFan { controller = 5; });
+          "fans sharing a controller with one curve pass" =
+            failed { fans = { "1" = good."4" // { controller = 1; }; "4" = good."4" // { controller = 1; }; }; } == [ ];
+          "fans sharing a controller with two curves are rejected" =
+            rejectsWith "fans 1, 4 share curve controller 1" {
+              "1" = good."4" // { controller = 1; sensor = 2; };
+              "4" = good."4" // { controller = 1; };
+            };
           "the aquaero goes to hid-generic by default" = (boot { }).kernelParams == [ quirk ];
           "the hid-generic quirk can be turned off" = (boot { genericHidDriver = false; }).kernelParams == [ ];
           "the kernel driver is not blacklisted by default" = (boot { }).blacklistedKernelModules == [ ];
           "the kernel driver blacklist is opt-in" =
             (boot { blacklistKernelDriver = true; }).blacklistedKernelModules == [ "aquacomputer_d5next" ];
-          "another sensor is not supported" = rejectsWith "sensor 3 is not supported" (withFan { sensor = 3; });
+          "another sensor passes" = failed { fans = withFan { sensor = 3; }; } == [ ];
+          "a sensor past 64 is rejected" = rejectsWith "there is no sensor 65" (withFan { sensor = 65; });
         };
 
         failedCases = lib.attrNames (lib.filterAttrs (_: ok: !ok) cases);
