@@ -3,6 +3,10 @@ let
   system = "x86_64-linux";
   lib = inputs.nixpkgs.lib;
 
+  # ali-desktop's LAN addresses, both ip and plannedIp while it moves.
+  aliDesktopIPs = lib.unique (lib.filter (ip: ip != null)
+    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]));
+
   # IPs allowed to access the qBittorrent WebUI (used in both firewall
   # allowedServices and qBittorrent's AuthSubnetWhitelist)
   qbittorrentAllowedIPs = [
@@ -11,9 +15,7 @@ let
   # ali-framework-laptop, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.ali-framework-laptop-wifi; [ ip plannedIp ]))
-  # ali-desktop, at both addresses while it moves.
-  ++ lib.unique (lib.filter (ip: ip != null)
-    (with self.lib.homeLan.hosts.ali-desktop; [ ip plannedIp ]))
+  ++ aliDesktopIPs
   # home-kvm-hypervisor-1, at both addresses while it moves.
   ++ lib.unique (lib.filter (ip: ip != null)
     (with self.lib.homeLan.hosts.home-kvm-hypervisor-1; [ ip plannedIp ]));
@@ -107,7 +109,6 @@ in {
       self.nixosModules.nohang
       self.nixosModules.servers
       self.nixosModules.proxy-vpn-gateway
-      self.nixosModules.btfs-streaming
       self.nixosModules.storage-server
       self.nixosModules.initrd-ssh
       self.nixosModules.download-server-1-hardware
@@ -188,8 +189,8 @@ in {
         time.timeZone = "Europe/London";
 
         # 3.8 GB RAM is structurally tight for the full media stack (sonarr +
-        # radarr + prowlarr + bazarr + qbittorrent + flaresolverr + i2pd +
-        # btfs). The base module enables zram (zstd); override it larger here
+        # radarr + prowlarr + bazarr + qbittorrent + flaresolverr + i2pd).
+        # The base module enables zram (zstd); override it larger here
         # because this box has 16 idle cores (cpu PSI ~0) but is memory-bound
         # (memory PSI was ~60% full-stall) — trade cheap CPU for effective RAM.
         # 200% + ~2.7:1 zstd ratio yields roughly 2-3x usable memory and keeps
@@ -211,7 +212,7 @@ in {
             "console=tty0"
             "console=ttyS0,115200"
           ];
-          # Enable NFS client and server support (server for BTFS streaming export)
+          # NFS client, for /media/storage from home-storage-server-1.
           supportedFilesystems = [ "nfs" "nfs4" ];
         };
 
@@ -247,6 +248,12 @@ in {
               directories = [
                 {
                   directory = "/var/lib/qBittorrent";
+                  user = "root";
+                  group = "root";
+                  mode = "0755";
+                }
+                {
+                  directory = "/var/lib/radicle";
                   user = "root";
                   group = "root";
                   mode = "0755";
@@ -297,48 +304,20 @@ in {
                   group = "nginx";
                   mode = "0755";
                 }
-                {
-                  directory = "/var/lib/btfs-streaming";
-                  user = "root";
-                  group = "root";
-                  mode = "0755";
-                }
-                {
-                  directory = "/var/lib/btfs-cache";
-                  user = "root";
-                  group = "root";
-                  mode = "0755";
-                }
-                {
-                  directory = "/var/lib/btfs-bridge";
-                  user = "root";
-                  group = "root";
-                  mode = "0755";
-                }
               ];
             };
           };
         };
 
-        # BTFS torrent streaming via FUSE
-        modules.btfsStreaming = {
-          enable = true;
-          mountRoot = "/media/btfs-streaming";
-          cacheDir = "/var/lib/btfs-cache";
-          cacheEvictionDays = 14;
-        };
-
-        # NFS server to export BTFS streaming mounts to storage server
-        services.nfs.server = {
-          enable = true;
-          exports = ''
-            /media/btfs-streaming 192.168.1.0/24(ro,sync,no_subtree_check,no_root_squash,fsid=10,crossmnt)
-          '';
-        };
-
         networking = {
           hostName = "download-server-1";
           networkmanager.enable = true;
+          # No automatic "Wired connection N" DHCP profiles. With them, NM
+          # started DHCP on stor0 before ensureProfiles had written
+          # storage-jumbo, so stor0 had no address when network-online was
+          # reached and the first /media/storage mount hung for 2 minutes
+          # (2026-12-13). Every NIC here has a declarative profile.
+          networkmanager.settings.main.no-auto-default = "*";
 
           firewall = {
             enable = true;
@@ -347,14 +326,8 @@ in {
             allowedTCPPorts = [
               22
               80
-              111   # NFS portmapper
               443
-              2049  # NFS server (for BTFS streaming export)
               8118
-            ];
-            allowedUDPPorts = [
-              111   # NFS portmapper
-              2049  # NFS server
             ];
 
             # VPN leak protection - only allow Wireguard and internal network traffic
@@ -1153,7 +1126,7 @@ in {
             MOUNT=/media/storage
             # Services that hold open filehandles on the mount and therefore both
             # (a) pin the old superblock and (b) need restarting once it is
-            # replaced. btfs-bridge is partOf qbittorrent, so it follows along.
+            # replaced.
             CONSUMERS=(qbittorrent sonarr radarr bazarr seerr)
 
             # Repairing stops the entire media stack, so it must stay rare: at
@@ -1446,29 +1419,6 @@ in {
           serviceConfig = {
             UMask = lib.mkForce "0002";
             SupplementaryGroups = [ "media" "tv" "movies" ];
-          };
-        };
-
-        # BTFS Bridge: watches qBittorrent for "stream" category and mounts via BTFS
-        systemd.services.btfs-bridge = {
-          description = "BTFS Bridge - qBittorrent to BTFS streaming";
-          after = [ "network-online.target" "btfs-restore.service" "qbittorrent.service" ];
-          wants = [ "network-online.target" ];
-          requires = [ "qbittorrent.service" ];
-          # partOf so a qbittorrent *restart* propagates a restart here instead
-          # of just stopping us: protonvpn-portforward restarts qbittorrent when
-          # the forwarded port changes, and with requires= alone that left
-          # btfs-bridge dead (requires propagates stop, never re-start).
-          # wantedBy qbittorrent.service also pull-starts us whenever qbittorrent
-          # comes up, not only at boot.
-          partOf = [ "qbittorrent.service" ];
-          wantedBy = [ "multi-user.target" "qbittorrent.service" ];
-
-          serviceConfig = {
-            ExecStart = "${pkgs.btfs-bridge}/bin/btfs-bridge --qbt-host 127.0.0.1 --qbt-port 8080 --qbt-username admin --qbt-password-file ${config.sops.secrets."qbittorrent/webui/password".path} --category stream --poll-interval 15";
-            Restart = "always";
-            RestartSec = "10s";
-            StateDirectory = "btfs-bridge";
           };
         };
 
@@ -1802,21 +1752,6 @@ EOF
 
           nginx = {
             enable = true;
-            # nginx 1.30.7 fixes the HTTP/2 flaws CVE-2026-123007 and
-            # CVE-2026-123633; the pinned nixpkgs still has 1.30.6. The
-            # override switches itself off once nixpkgs catches up; drop it
-            # then (see pins/registry.json).
-            package =
-              if lib.versionAtLeast pkgs.nginxStable.version "1.30.7" then
-                pkgs.nginxStable
-              else
-                pkgs.nginxStable.overrideAttrs (_: rec {
-                  version = "1.30.7";
-                  src = pkgs.fetchurl {
-                    url = "https://nginx.org/download/nginx-${version}.tar.gz";
-                    hash = "sha256-JWW1yDcFDpWPcPsPc8SOK8pFQq00n9NW9G+wxyYQvG4=";
-                  };
-                });
             recommendedProxySettings = true;
             recommendedTlsSettings = true;
             recommendedOptimisation = true;
@@ -2043,6 +1978,22 @@ EOF
           bazarr = {
             enable = true;
             openFirewall = true;
+          };
+
+          # Radicle seed node (https://radicle.dev). Identity key lives in sops;
+          # profile state under /var/lib/radicle is persisted (impermanence).
+          # Seeding is manual: the default policy is block, so after deploy run
+          # `rad seed <rid>` for each public repo. An allow-all policy would also
+          # seed private repos, which is what the insecure-package permit warns about.
+          radicle = {
+            enable = true;
+            publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
+            privateKey = config.sops.secrets."radicle/private_key".path;
+            # rad rejects an empty config.json: `node` is required.
+            settings.node = {
+              alias = "download-server-1";
+              seedingPolicy.default = "block";
+            };
           };
 
           flaresolverr = {
@@ -2306,6 +2257,9 @@ EOF
                 port = 9696;
                 sources = qbittorrentAllowedIPs;
               }
+              # Radicle node, from ali-desktop only. proxyVpnGateway's own input
+              # chain drops everything else, so node.openFirewall would not open it.
+              { port = 8776; sources = aliDesktopIPs; interfaces = [ "lan0" ]; }
               # Prometheus exporters (scraped by the k8s cluster + LAN admins)
               { port = 9100; sources = monitoringSources; }  # node exporter
               { port = 9558; sources = monitoringSources; }  # systemd exporter
@@ -2365,6 +2319,10 @@ EOF
           };
         };
 
+        # radicle-node is flagged insecure only for *private* repos (traffic
+        # unencrypted/unauthenticated). This host seeds public repos only.
+        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" ];
+
         sops = {
           defaultSopsFile = self + "/secrets/main.enc.yaml";
           defaultSopsFormat = "yaml";
@@ -2396,6 +2354,15 @@ EOF
               owner = config.users.users.root.name;
               restartUnits = ["microsocks-proxy.service"];
               sopsFile = ./secrets/microsocks.yaml;
+            };
+
+            "radicle/private_key" = {
+              format = "yaml";
+              group = config.users.users.root.group;
+              mode = "0400";
+              owner = config.users.users.root.name;
+              restartUnits = ["radicle-node.service"];
+              sopsFile = ./secrets/radicle.yaml;
             };
 
             "qbittorrent/webui/password" = {

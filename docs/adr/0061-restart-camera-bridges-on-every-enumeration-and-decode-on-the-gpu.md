@@ -1,6 +1,6 @@
 # 0061. Restart the camera bridges on every enumeration, and decode on the GPU
 
-- Status: Accepted
+- Status: Superseded by [0072](0072-one-decoder-owns-the-webcam.md) (camera-fanout replaces the bridges and decodes on the CPU)
 - Date: 2026-11-04
 
 ## Context

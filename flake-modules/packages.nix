@@ -22,6 +22,8 @@ in
       home-lan-json = inputs.nixpkgs.legacyPackages.${system}.writeText "home-lan.json"
         (builtins.toJSON self.lib.homeLan);
       positional-audio-bench = (pkgsFor system).positional-audio-bench;
+      # Builds with doCheck, so the PR check runs its bats suite.
+      claude-time-hooks = (pkgsFor system).claude-time-hooks;
       # Renovate bumps these packages' lockfiles, but cannot update the Nix
       # hash of their dependencies, so a bump can break the build while still
       # evaluating. Exposed here so the PR check builds them when they change.
@@ -43,6 +45,9 @@ in
       # exposed/buildable on x86_64-linux, where CI compiles + caches it.
       lib.optionalAttrs (system == "x86_64-linux") {
         camoufox-browser = (pkgsFor system).camoufox-browser;
+
+        # Webcam fan-out daemon for ali-desktop; Linux-only (V4L2).
+        camera-fanout = (pkgsFor system).camera-fanout;
 
         # Pinned upstream llama.cpp (compiles from source); exposed so a bump
         # that breaks the override's patch/npm-deps assumptions shows up in CI.

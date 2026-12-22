@@ -414,7 +414,7 @@ in
             default = [ ];
             description = ''
               HOME-relative per-emulator dirs to symlink this set's contents
-              into (e.g. RetroArch system dir, citron keys dir). Wired via
+              into (e.g. RetroArch system dir, eden keys dir). Wired via
               home-manager home.activation, idempotent + impermanence-safe.
 
               Timing note: on a first boot the symlinks point at content that
@@ -486,7 +486,7 @@ in
 
       # BIOS / keys / firmware placement: symlink each set's synced dest into
       # the dirs each emulator expects (RetroArch system dir, PCSX2 bios,
-      # citron/eden keys + nand, Ryujinx system, ...).
+      # eden keys + nand, Ryujinx system, ...).
       home.activation =
         lib.mkMerge (lib.mapAttrsToList symlinkActivationFor allSets);
     };

@@ -5,14 +5,16 @@
 }:
 
 let
+  rev = "787e2bde51f316fdd6727dbe37b765f37c766413";
+
   model = fetchurl {
-    url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx";
-    hash = "sha256-RpxjDSCeE53TkqZr9KveSrhjkKAmnB5HtOXXzoFSawE=";
+    url = "https://huggingface.co/rhasspy/piper-voices/resolve/${rev}/en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx";
+    hash = "sha256-YroYOlBM/NiBbsG1DuhW7TGMzJ3SL9C+3X2DnJXfog4=";
   };
 
   config = fetchurl {
-    url = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx.json";
-    hash = "sha256-qaepOjF8mjy2Vj436wV9+e8JwGGIqKQ0Gw/LWMulTdQ=";
+    url = "https://huggingface.co/rhasspy/piper-voices/resolve/${rev}/en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx.json";
+    hash = "sha256-LSiAQUXjfPayd9F0F3aaLIT25BVyc2eN/klSQMxuAOk=";
   };
 in
 stdenvNoCC.mkDerivation {

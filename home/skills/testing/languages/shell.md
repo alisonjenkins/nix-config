@@ -58,7 +58,11 @@ operator at a time (`-eq`/`-ne`, `&&`/`||`, `exit 1`/`exit 0`, a dropped
 each mutant no test killed as `SURVIVED <script>:<line> <op>`.
 
 - Default `--changed` mode re-runs only pairs whose script or tests changed
-  since the recorded baseline, or that still have open survivors.
+  since the recorded baseline, or that still have open survivors. Dozens of
+  pairs still have survivors, so `--changed` alone took a median 27 minutes.
+  While iterating, name the script you touched
+  (`mutate-scripts.sh git/scripts/merge-train.sh`, path relative to
+  `home/skills/`) and run it in the background.
 - Which tests belong to a script: `<skill>/scripts/tests/<name>.bats` (or
   `.test.sh`) by default, else an entry in `mutation/map.json`. A new script
   with neither fails the check.

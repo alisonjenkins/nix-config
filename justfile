@@ -203,6 +203,12 @@ install-anywhere hostname target keyfile="":
       --extra-files "$extra" \
       --disk-encryption-keys /tmp/secret.key "$keyfile"
 
+# Build an open PR (merged onto main) for this machine and activate it until
+# reboot, before it merges. Owner-signed or owner-approved PRs only.
+# `just try-pr 1208 --switch` makes it the boot default; see docs/try-pr.md.
+try-pr pr *extraargs:
+    scripts/try-pr/try-pr.sh {{extraargs}} {{pr}}
+
 # Build the config for this system and activate it
 switch *extraargs:
     #!/usr/bin/env bash

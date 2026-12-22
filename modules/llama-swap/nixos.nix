@@ -108,8 +108,8 @@ in
       type = lib.types.package;
       # Master's llama.cpp, Vulkan: past the b9644 tool-call whitespace fix
       # (unstable was b9190), same build ali-desktop benchmarked.
-      default = pkgs.master.llama-cpp.override { vulkanSupport = true; };
-      defaultText = lib.literalExpression "pkgs.master.llama-cpp.override { vulkanSupport = true; }";
+      default = pkgs.llama-cpp-vulkan;
+      defaultText = lib.literalExpression "pkgs.llama-cpp-vulkan";
       description = "The llama.cpp package providing `llama-server`.";
     };
 

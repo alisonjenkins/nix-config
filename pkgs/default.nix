@@ -6,6 +6,7 @@
   hm-backup-file = pkgs.callPackage ./hm-backup-file { inherit pkgs; };
   kpatch = pkgs.callPackage ./kpatch {};
   lock-session = pkgs.callPackage ./lock-session { inherit pkgs; };
+  claude-time-hooks = pkgs.callPackage ./claude-time-hooks { };
   steamvr-ready = pkgs.callPackage ./steamvr-ready { };
   steamvr-session-watch = pkgs.callPackage ./steamvr-session-watch { };
   nix-daemon-cap = pkgs.callPackage ./nix-daemon-cap { };
@@ -17,7 +18,6 @@
   audio-context-volume = pkgs.callPackage ./audio-context-volume { inherit pkgs; };
   audio-mode = pkgs.callPackage ./audio-mode { inherit pkgs; };
   bluetooth-connect = pkgs.callPackage ./bluetooth-connect { inherit pkgs; };
-  btfs-bridge = pkgs.callPackage ./btfs-bridge { inherit pkgs; };
   tiny4linux = pkgs.callPackage ./tiny4linux { inherit pkgs; };
   tiny4linux-gui = pkgs.callPackage ./tiny4linux { inherit pkgs; withCli = false; };
   tiny4linux-cli = pkgs.callPackage ./tiny4linux { inherit pkgs; withGui = false; };
@@ -44,12 +44,10 @@
   cavemem = pkgs.callPackage ./cavemem {};
   rea = pkgs.callPackage ./rea {};
   spec-kit = pkgs.callPackage ./spec-kit {};
-  ffmpeg-git = pkgs.callPackage ./ffmpeg-git { base = pkgs.ffmpeg_8; };
   ffmpeg-git-unstable = pkgs.callPackage ./ffmpeg-git { base = pkgs.unstable.ffmpeg_9; };
-  citron = pkgs.callPackage ./citron { ffmpeg = ffmpeg-git; };
-  eden = pkgs.callPackage ./eden {};
   sift = pkgs.callPackage ./sift {};
   update-policy = pkgs.callPackage ./update-policy {};
+  camera-fanout = pkgs.callPackage ./camera-fanout {};
   vr-foveation-bench = pkgs.callPackage ./vr-foveation-bench {};
   obscura = pkgs.callPackage ./obscura {};
   camoufox-browser = pkgs.callPackage ./camoufox-browser {};
@@ -73,6 +71,7 @@
   savvy-progress = pkgs.callPackage ./savvy-progress {};
   llama-models = pkgs.callPackage ./llama-models {};
   llama-cpp-upstream = pkgs.callPackage ./llama-cpp-upstream { llama-cpp = pkgs.master.llama-cpp; };
+  llama-cpp-vulkan = pkgs.callPackage ./llama-cpp-vulkan { llama-cpp = pkgs.master.llama-cpp; };
   memory-recall = pkgs.callPackage ./memory-recall {};
   token-tools = pkgs.callPackage ./token-tools {};
   superpowers = pkgs.callPackage ./superpowers {};

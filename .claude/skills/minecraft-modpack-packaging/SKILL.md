@@ -68,7 +68,7 @@ Optimizations baked in: bisect.sh keeps `/data/libraries` between rounds (`FRESH
 
 ## Mod-version bumping (after the pack boots clean)
 
-`pkgs/minecraft-modpack-tools/find-mod-bumps.py` walks the dep graph leaf-first, queries cfwidget + Modrinth for each mod's newest 1.21.1/NeoForge build, downloads candidates, and verifies forward + reverse `versionRange` compat. Emits ready-to-paste `replacements` blocks for `arkana-mods-extras.nix` with `$(nix hash file ...)` placeholders.
+`find-mod-bumps` (Rust, `pkgs/minecraft-modpack-tools/find-mod-bumps/`) walks the dep graph leaf-first, queries cfwidget + Modrinth for each mod's newest 1.21.1/NeoForge build, downloads candidates, and verifies forward + reverse `versionRange` compat. Emits ready-to-paste `replacements` blocks for `arkana-mods-extras.nix` with `$(nix hash file ...)` placeholders.
 
 Run against the **built** server tree's `mods/`:
 
@@ -78,7 +78,7 @@ docker run --rm -v /tmp/mods:/out --entrypoint /bin/sh \
   ghcr.io/<user>/create-arkana-aeronautics-server:<tag> \
   -c 'mkdir -p /out/mods && cp -L /opt/server/mods/*.jar /out/mods/'
 
-python3 pkgs/minecraft-modpack-tools/find-mod-bumps.py /tmp
+nix run .#find-mod-bumps -- /tmp/mods   # the tool scans <arg>/mods
 ```
 
 **Caveats: the tool's check is permissive.**

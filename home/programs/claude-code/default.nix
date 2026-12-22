@@ -119,6 +119,20 @@ let
   };
   claudeStatusbarPkg = pkgs.claude-statusbar;
 
+  # Time hooks (pkgs/claude-time-hooks): a poll guard before each Bash call and
+  # a slow-step nudge after it. Silent unless they fire, so they cost no tokens
+  # on an ordinary call. Never block a call.
+  timeHook = mode: {
+    matcher = "Bash";
+    hooks = [
+      {
+        type = "command";
+        command = "${pkgs.claude-time-hooks}/bin/claude-time-hooks ${mode}";
+        timeout = 5;
+      }
+    ];
+  };
+
   # Merged statusLine: caveman mode badge + claude-statusbar usage bar on one line.
   # Only one statusLine command may exist in settings.json, so we compose the two.
   # caveman-statusline.sh ignores stdin and prints nothing when no mode is active;
@@ -826,8 +840,12 @@ in
           }
         ] ++ cavememHook "user-prompt-submit";
 
+        # Time hooks: record each Bash call's start and warn on polling.
+        PreToolUse = [ (timeHook "pre") ];
+
         # Cavemem: captures tool results for memory
-        PostToolUse = cavememHook "post-tool-use";
+        # Time hooks: nudge after a Bash call that blocked for minutes
+        PostToolUse = cavememHook "post-tool-use" ++ [ (timeHook "post") ];
 
         # Audible bell on task completion — Stop fires immediately at end of
         # turn, unlike Notification which only fires after ~60s idle.

@@ -19,8 +19,15 @@
 
 ## Validate the tests: `cargo-mutants`
 Green tests prove nothing until they can go red. Run `cargo mutants` on the
-code you changed (`--in-diff <patch>` or `-f <file>`) to validate them: it
-rewrites functions (return defaults, flip operators) and re-runs the suite.
+code you changed (`--in-diff <patch>`, `-f <file>`, or `-F <regex>` for
+the functions you touched), not the whole crate while iterating. After
+adding tests for missed mutants, re-check with `--iterate`, which skips the
+mutants an earlier run already caught. Scoping alone is not enough: scoped
+runs here still took 52 to 110 minutes with `-j 1` and a fixed
+`--timeout 180`. Leave the timeout to cargo-mutants (it derives one from
+the baseline test time; tune with `--timeout-multiplier`), and raise `-j`
+as far as RAM allows, since each job links its own build. Each run rewrites functions (return defaults,
+flip operators) and re-runs the suite.
 A *missed* mutant is a test gap: add an assertion that kills it, or justify
 the survivor (`#[mutants::skip]` with a reason; needs the `mutants` crate as a
 dependency). Only a clean run supports

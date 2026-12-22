@@ -26,6 +26,7 @@ history.
 | [0004](git/adr/0004-batch-merges-with-a-merge-train.md) | Batch merges with a local merge train | Accepted |
 | [0005](git/adr/0005-merge-train-requires-owner-authorisation.md) | The merge train lands only PRs the owner authorised | Accepted |
 | [0006](git/adr/0006-run-the-nix-config-train-on-the-home-cluster.md) | Run the nix-config merge train as a CronJob on the home cluster | Accepted |
+| [0007](git/adr/0007-start-trains-within-minutes-of-a-pr-being-ready.md) | Start trains within minutes of a PR being ready | Accepted |
 
 ## nix
 
