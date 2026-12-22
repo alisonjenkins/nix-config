@@ -174,3 +174,19 @@ pub fn device_opener(locator: Locator, serial: Option<String>) -> Opener {
             .map_err(|error| error.to_string())
     })
 }
+
+/// Live readings for development without a device: the sample status
+/// report, sent over and over by a fake device.
+#[cfg(feature = "fake")]
+pub fn sample_opener() -> Opener {
+    use crate::fake::{FakeDevice, ManualClock};
+    use crate::live::{encode, sample_readings};
+    use crate::snapshot::{ConfigBytes, CONFIG_LEN};
+
+    Box::new(|| {
+        let config = ConfigBytes::new(vec![0; CONFIG_LEN]).map_err(|error| error.to_string())?;
+        let device = FakeDevice::new(config, Arc::new(ManualClock::new()))
+            .with_input_reports(vec![encode(&sample_readings(true))], true);
+        Ok(Box::new(device) as Box<dyn ReportSource + Send>)
+    })
+}

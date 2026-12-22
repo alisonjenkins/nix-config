@@ -112,3 +112,11 @@ fn the_summary_before_any_reading_says_why() {
         "no live readings: no aquaero is connected"
     );
 }
+
+#[test]
+fn the_sample_opener_serves_the_sample_readings() {
+    let mut open = aquaero::live_feed::sample_opener();
+    let mut source = open().unwrap();
+    let readings = aquaero::live::next_readings(source.as_mut(), Duration::from_secs(1)).unwrap();
+    assert_eq!(readings, sample_readings(true));
+}
