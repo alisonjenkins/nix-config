@@ -40,9 +40,10 @@ stdenv.mkDerivation (finalAttrs: {
   makeFlags = kernelModuleMakeFlags ++ [ "KERNEL_BUILD=${kernelBuild}" ];
   buildFlags = [ "modules" ];
 
+  # Not extra/: ZenSMU ignores a driver there and asks for a DKMS install.
   installPhase = ''
     runHook preInstall
-    install -Dm644 ryzen_smu.ko -t $out/lib/modules/${kernel.modDirVersion}/extra
+    install -Dm644 ryzen_smu.ko -t $out/lib/modules/${kernel.modDirVersion}/kernel/drivers/ryzen_smu
     runHook postInstall
   '';
 
