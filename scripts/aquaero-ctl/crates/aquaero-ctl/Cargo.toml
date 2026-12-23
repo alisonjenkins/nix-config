@@ -1,0 +1,25 @@
+[package]
+name = "aquaero-ctl"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Read and set the stored configuration of an Aquacomputer aquaero fan controller from Linux"
+
+[[bin]]
+name = "aquaero-ctl"
+path = "src/main.rs"
+
+[dependencies]
+aquaero = { path = "../aquaero" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+aquaero = { path = "../aquaero", features = ["fake"] }
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -1,4 +1,9 @@
-{ lib, rustPlatform }:
+{
+  lib,
+  rustPlatform,
+  aws-lc,
+  pkg-config,
+}:
 
 # Builds scripts/retrieval-eval, which holds both the retrieval-eval harness and
 # the memory-recall hook binary. The fileset keeps a local `target/` and the
@@ -17,6 +22,10 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ../../scripts/retrieval-eval/Cargo.lock;
+
+  # nixpkgs' cargo hook makes aws-lc-sys find the system library through pkg-config.
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [ aws-lc ];
 
   # The tests drive a fake embeddings server over loopback, which the build
   # sandbox allows.

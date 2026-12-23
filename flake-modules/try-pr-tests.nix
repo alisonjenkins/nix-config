@@ -4,6 +4,9 @@
   # local bare repo standing in for GitHub.
   # Run with: nix build .#checks.<system>.try-pr-bats
   perSystem = { pkgs, ... }:
+    let
+      src = self.lib.repoSubset [ "scripts/try-pr" ];
+    in
     {
       checks.try-pr-bats = pkgs.runCommand "try-pr-bats"
         {
@@ -17,7 +20,7 @@
           ];
         } ''
         # The sandbox has no /usr/bin/env, so rewrite the shebangs on a writable copy.
-        cp -r ${self + "/scripts/try-pr"} work
+        cp -r ${src}/scripts/try-pr work
         chmod -R u+w work
         patchShebangs work
         export HOME="$TMPDIR"

@@ -16,7 +16,8 @@ pub struct CheckRun {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChecksState {
-    /// The commit has no check runs at all.
+    /// The commit has no check runs, or no list says which are required and
+    /// every run so far was skipped.
     None,
     /// A relevant check is missing or still running.
     Pending,
@@ -44,10 +45,7 @@ fn is_green(run: &CheckRun) -> bool {
     )
 }
 
-/// Only the newest run of each check name counts, because a rerun
-/// replaces the earlier result. An empty `required` list means every
-/// check is relevant.
-pub fn state(runs: &[CheckRun], required: &[String]) -> ChecksState {
+fn newest_by_name(runs: &[CheckRun]) -> BTreeMap<&str, &CheckRun> {
     let mut latest: BTreeMap<&str, &CheckRun> = BTreeMap::new();
     for run in runs {
         let slot = latest.entry(run.name.as_str()).or_insert(run);
@@ -55,7 +53,49 @@ pub fn state(runs: &[CheckRun], required: &[String]) -> ChecksState {
             *slot = run;
         }
     }
-    if latest.is_empty() {
+    latest
+}
+
+/// `state` for the train itself, where every name in `must_run` must also
+/// have run and succeeded. Checks register one by one, so without the names a
+/// quick check can be green before the slow one that matters exists. A name
+/// that is still missing gives `None`, which the caller waits on for a
+/// limited time; one that was skipped is a failure, since it tested nothing.
+pub fn train_state(runs: &[CheckRun], required: &[String], must_run: &[String]) -> ChecksState {
+    let state = state(runs, required);
+    if matches!(state, ChecksState::None | ChecksState::Failing) {
+        return state;
+    }
+    let latest = newest_by_name(runs);
+    let mut pending = state == ChecksState::Pending;
+    let mut missing = false;
+    for name in must_run {
+        match latest.get(name.as_str()) {
+            None => missing = true,
+            Some(run) if run.status != "completed" => pending = true,
+            Some(run) if run.conclusion.as_deref() == Some("success") => {}
+            Some(_) => return ChecksState::Failing,
+        }
+    }
+    if missing {
+        ChecksState::None
+    } else if pending {
+        ChecksState::Pending
+    } else {
+        ChecksState::Ok
+    }
+}
+
+/// Only the newest run of each check name counts, because a rerun
+/// replaces the earlier result. An empty `required` list means every
+/// check is relevant. GitHub reports a skipped job before the slower workflows
+/// register, so without a list skipped runs alone do not show that CI passed.
+pub fn state(runs: &[CheckRun], required: &[String]) -> ChecksState {
+    let latest = newest_by_name(runs);
+    let only_skipped = latest
+        .values()
+        .all(|run| run.conclusion.as_deref() == Some("skipped"));
+    if latest.is_empty() || (required.is_empty() && only_skipped) {
         return ChecksState::None;
     }
 
@@ -109,6 +149,63 @@ mod tests {
     }
 
     #[test]
+    fn a_train_waits_for_a_named_check_that_has_not_registered() {
+        let must = names(&["full ci"]);
+        let quick = done(1, "deny", "success");
+        assert_eq!(state(std::slice::from_ref(&quick), &[]), ChecksState::Ok);
+        assert_eq!(
+            train_state(std::slice::from_ref(&quick), &[], &must),
+            ChecksState::None
+        );
+        let slow = run(2, "full ci", "in_progress", None);
+        assert_eq!(
+            train_state(&[quick.clone(), slow], &[], &must),
+            ChecksState::Pending
+        );
+        let passed = done(2, "full ci", "success");
+        assert_eq!(train_state(&[quick, passed], &[], &must), ChecksState::Ok);
+    }
+
+    #[test]
+    fn a_named_check_on_the_train_must_succeed_not_be_skipped() {
+        let must = names(&["full ci"]);
+        for conclusion in ["skipped", "neutral", "failure"] {
+            assert_eq!(
+                train_state(
+                    &[done(1, "deny", "success"), done(2, "full ci", conclusion)],
+                    &[],
+                    &must
+                ),
+                ChecksState::Failing,
+                "{conclusion}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_red_check_fails_the_train_before_the_named_one_registers() {
+        assert_eq!(
+            train_state(&[done(1, "deny", "failure")], &[], &names(&["full ci"])),
+            ChecksState::Failing
+        );
+    }
+
+    #[test]
+    fn a_named_check_that_passed_still_waits_for_the_others() {
+        assert_eq!(
+            train_state(
+                &[
+                    done(1, "full ci", "success"),
+                    run(2, "deny", "queued", None)
+                ],
+                &[],
+                &names(&["full ci"])
+            ),
+            ChecksState::Pending
+        );
+    }
+
+    #[test]
     fn no_runs_is_none_even_with_required_checks() {
         assert_eq!(state(&[], &names(&["build"])), ChecksState::None);
     }
@@ -121,6 +218,23 @@ mod tests {
             done(3, "c", "neutral"),
         ];
         assert_eq!(state(&runs, &[]), ChecksState::Ok);
+    }
+
+    #[test]
+    fn only_skipped_runs_is_none() {
+        let runs = [done(1, "a", "skipped"), done(2, "b", "skipped")];
+        assert_eq!(state(&runs, &[]), ChecksState::None);
+    }
+
+    #[test]
+    fn only_neutral_runs_is_ok() {
+        assert_eq!(state(&[done(1, "a", "neutral")], &[]), ChecksState::Ok);
+    }
+
+    #[test]
+    fn a_required_check_may_be_the_only_run_and_skipped() {
+        let runs = [done(1, "build", "skipped")];
+        assert_eq!(state(&runs, &names(&["build"])), ChecksState::Ok);
     }
 
     #[test]

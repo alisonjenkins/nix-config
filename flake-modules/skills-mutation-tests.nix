@@ -5,14 +5,18 @@
   # no mutants; see docs/adr/0066-incremental-mutation-testing-for-skill-scripts.md.
   # Run with: nix build .#checks.<system>.skills-mutation
   perSystem = { pkgs, ... }:
+    let
+      src = self.lib.repoSubset [ "home/skills" ];
+    in
     {
       checks.skills-mutation = pkgs.runCommand "skills-mutation"
         {
-          nativeBuildInputs = [ pkgs.bats pkgs.jq pkgs.coreutils ];
+          nativeBuildInputs = [ pkgs.bats pkgs.parallel pkgs.jq pkgs.coreutils ];
         } ''
-        bash ${self + "/home/skills/skill-authoring/scripts/mutate-scripts.sh"} --check \
-          --root ${self + "/home/skills"}
-        bats ${self + "/home/skills/skill-authoring/scripts"}/tests/mutate-scripts.bats
+        export HOME="$TMPDIR" # for GNU parallel, behind bats --jobs
+        bash ${src}/home/skills/skill-authoring/scripts/mutate-scripts.sh --check \
+          --root ${src}/home/skills
+        bats --jobs "$NIX_BUILD_CORES" ${src}/home/skills/skill-authoring/scripts/tests/mutate-scripts.bats
         touch $out
       '';
     };

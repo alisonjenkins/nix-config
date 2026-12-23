@@ -74,6 +74,7 @@
   llama-cpp-vulkan = pkgs.callPackage ./llama-cpp-vulkan { llama-cpp = pkgs.master.llama-cpp; };
   memory-recall = pkgs.callPackage ./memory-recall {};
   token-tools = pkgs.callPackage ./token-tools {};
+  aquaero-ctl = pkgs.callPackage ./aquaero-ctl {};
   superpowers = pkgs.callPackage ./superpowers {};
   claude-statusbar = pkgs.callPackage ./claude-statusbar {
     python3Packages = pkgs.unstable.python3Packages;

@@ -20,6 +20,10 @@
 # Usage: [PR_CHECK_FULL=1] pr-check-x86_64-linux.sh
 set -uo pipefail
 
+# Nix shows a failed build's last 25 log lines by default, which hid the one
+# failing case of a 200-case bats suite. The drv's full log stays on the runner.
+export NIX_CONFIG="${NIX_CONFIG:-}"$'\nlog-lines = 400'
+
 TARGET_SYSTEM="x86_64-linux"
 FAILED=0
 # Too heavy to build inside the PR check's 30 minutes; build-and-cache.yaml

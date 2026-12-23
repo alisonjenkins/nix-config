@@ -3,11 +3,16 @@
   # poll-pr-review.sh, pr-status.sh, rebase-onto-default.sh, watch-pr.sh, etc).
   # Run with: nix build .#checks.<system>.git-skill-bats
   perSystem = { pkgs, self', ... }:
+    let
+      src = self.lib.repoSubset [ "home/skills/git/scripts" ];
+      paritySrc = self.lib.repoSubset [ "home/skills/git/scripts" "pkgs/merge-train/tests" ];
+    in
     {
       checks.git-skill-bats = pkgs.runCommand "git-skill-bats"
         {
           nativeBuildInputs = [
             pkgs.bats
+            pkgs.parallel
             pkgs.git
             pkgs.jq
             pkgs.openssh
@@ -19,7 +24,9 @@
             pkgs.util-linux
           ];
         } ''
-        bats ${self + "/home/skills/git/scripts"}/tests
+        export HOME="$TMPDIR" # for GNU parallel, behind bats --jobs
+        # One after another the cases took most of the PR check's 4.5 minutes.
+        bats --jobs "$NIX_BUILD_CORES" ${src}/home/skills/git/scripts/tests
         touch $out
       '';
 
@@ -35,6 +42,7 @@
         {
           nativeBuildInputs = [
             pkgs.bats
+            pkgs.parallel
             pkgs.git
             pkgs.jq
             pkgs.openssh
@@ -45,8 +53,10 @@
             pkgs.util-linux
           ];
         } ''
-        bash ${self + "/pkgs/merge-train/tests/parity.sh"} \
-          ${self'.packages.merge-train}/bin/.merge-train-wrapped ${self + "/home/skills/git/scripts"}
+        export HOME="$TMPDIR" # for GNU parallel, behind bats --jobs
+        bash ${paritySrc}/pkgs/merge-train/tests/parity.sh \
+          ${self'.packages.merge-train}/bin/.merge-train-wrapped ${paritySrc}/home/skills/git/scripts \
+          --jobs "$NIX_BUILD_CORES"
         touch $out
       '';
     };
