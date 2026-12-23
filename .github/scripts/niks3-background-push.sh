@@ -9,7 +9,7 @@
 #
 # Required environment variables:
 #   NIKS3_SERVER_URL  - niks3 server URL
-#   NIKS3_TOKEN       - niks3 auth token
+#   NIKS3_TOKEN       - niks3 auth token (exported)
 #
 # Optional environment variables:
 #   NIKS3_MAX_UPLOADS - max concurrent uploads (default: 10)
@@ -65,7 +65,30 @@ niks3_redact() {
   sed -u -E 's@(https?://[^?[:space:]"\\]+)\?[^[:space:]"\\]*@\1?<REDACTED>@g'
 }
 
+# Hand NIKS3_TOKEN to niks3 as a file: anything in argv is readable by every
+# process on the shared runner host (/proc/<pid>/cmdline). mktemp creates the
+# file 0600, and `printenv` takes only the variable's name, so `set -x` cannot
+# log the value either.
+#
+# niks3 re-reads the file during long pushes, so it has to outlive the drainer.
+# The EXIT trap covers a step that ends without niks3_stop_and_final_push; it
+# replaces any EXIT trap the calling step has set.
+_niks3_write_token_file() {
+  NIKS3_AUTH_TOKEN_FILE="$(mktemp "${RUNNER_TEMP:-/tmp}/niks3-token.XXXXXXXXXX")"
+  export NIKS3_AUTH_TOKEN_FILE
+  trap _niks3_remove_token_file EXIT
+  if ! printenv NIKS3_TOKEN >"$NIKS3_AUTH_TOKEN_FILE"; then
+    echo "::error::NIKS3_TOKEN is not set in the environment, so nothing can be pushed to the cache"
+    return 1
+  fi
+}
+
+_niks3_remove_token_file() {
+  rm -f "${NIKS3_AUTH_TOKEN_FILE:-}"
+}
+
 niks3_start_drainer() {
+  _niks3_write_token_file
   rm -f "$_NIKS3_QUEUE_STOP"
   touch "$NIKS3_QUEUE"
 
@@ -92,8 +115,7 @@ niks3_start_drainer() {
           for attempt in $(seq 1 "$NIKS3_MAX_RETRIES"); do
             if echo "$PUSH_PATHS" | xargs -r niks3 push \
               --server-url "$NIKS3_SERVER_URL" \
-              --max-concurrent-uploads "$NIKS3_MAX_UPLOADS" \
-              --auth-token "$NIKS3_TOKEN" 2>&1 | niks3_redact; then
+              --max-concurrent-uploads "$NIKS3_MAX_UPLOADS" 2>&1 | niks3_redact; then
               echo "[drainer] Batch $BATCH: done"
               break
             fi
@@ -126,6 +148,7 @@ niks3_stop_and_final_push() {
     echo "[drainer] Stopped"
   fi
   rm -f "$_NIKS3_QUEUE_STOP"
+  _niks3_remove_token_file
   # Everything is pushed, so the outputs no longer need pinning.
   niks3_gcroot_cleanup
 }
