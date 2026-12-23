@@ -33,15 +33,25 @@ Usage:
 USAGE
 }
 
+# Counts the arguments that exist, so an unmatched glob counts as 0. Not
+# compgen -G: the bash nixpkgs uses for packaged scripts is built without it.
+count_existing() {
+  local path count=0
+  for path in "$@"; do
+    [[ -e "$path" ]] && count=$((count + 1))
+  done
+  printf '%s\n' "$count"
+}
+
 # The 24-slot enclosure whose slots have the most disks attached. The host0
 # view of the same enclosure has 24 slots but no block devices behind them.
 find_enclosure() {
   local best="" best_count=-1 encl slots count
   for encl in "$SYS_ENCL"/*; do
     [[ -d "$encl" ]] || continue
-    slots=$(compgen -G "$encl/ArrayDevice*" | wc -l)
+    slots=$(count_existing "$encl"/ArrayDevice*)
     [[ "$slots" -eq "$BAYS" ]] || continue
-    count=$(compgen -G "$encl/ArrayDevice*/device/block/*" | wc -l)
+    count=$(count_existing "$encl"/ArrayDevice*/device/block/*)
     if ((count > best_count)); then
       best=$encl
       best_count=$count
