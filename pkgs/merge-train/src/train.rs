@@ -188,6 +188,59 @@ impl<H: Host> Run<'_, H> {
         Ok(())
     }
 
+    /// Read the queue again just before a train is built, so it merges each
+    /// member's head as it is now. A pass picks its candidates once, but a
+    /// halved train and the trains after it in the same pass can start long
+    /// after that, and an author may have pushed a fix meanwhile. A member
+    /// whose head moved is checked again and boards only if it still may; a
+    /// member that left the queue is dropped.
+    fn refresh_members(&mut self, members: &[u64]) -> Result<Vec<u64>, RunError> {
+        if members.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.host.git_fetch(false)?;
+        let raw = self.host.list_ready_prs(READY_LABEL)?;
+        let blocking = BlockingLabels {
+            hold: HOLD_LABEL.to_owned(),
+            conflict: CONFLICT_LABEL.to_owned(),
+            failed: FAILED_LABEL.to_owned(),
+        };
+        let fresh = candidates::select(&raw, &blocking);
+        let mut kept = Vec::new();
+        for &number in members {
+            let Some(pr) = fresh.iter().find(|pr| pr.number == number) else {
+                self.host.log(&format!(
+                    "PR #{number}: left the queue before its train was built; dropping it"
+                ));
+                self.remove_pending(number);
+                continue;
+            };
+            let old = self.info(number)?.head;
+            if pr.head_ref_oid == old {
+                kept.push(number);
+                continue;
+            }
+            self.host.log(&format!(
+                "PR #{number}: head moved from {old} to {} since the queue was read; checking it again",
+                pr.head_ref_oid
+            ));
+            self.prs.insert(
+                number,
+                PrInfo {
+                    branch: pr.head_ref_name.clone(),
+                    head: pr.head_ref_oid.clone(),
+                    title: flatten_whitespace(&pr.title),
+                },
+            );
+            if self.eligible(number)? {
+                kept.push(number);
+            } else {
+                self.remove_pending(number);
+            }
+        }
+        Ok(kept)
+    }
+
     fn log_first_train(&mut self) {
         let list = self
             .pending
@@ -620,6 +673,7 @@ impl<H: Host> Run<'_, H> {
             let mut members: Vec<u64> = self.pending.iter().copied().take(size).collect();
             let mut rebuilds: u32 = 0;
             loop {
+                members = self.refresh_members(&members)?;
                 if members.is_empty() {
                     break;
                 }
