@@ -22,6 +22,9 @@ it waited for 19:45 although the train was idle from 19:38.
   becomes ready during the last pass waits for the next run. A pass that
   lands nothing ends the run. `QUEUE_MAX_PASSES` (default 5) bounds one
   run; 1 restores the old single pass.
+  Since 2026-12-24 a pass of the Rust train is one train (plus its halves
+  when it is red) instead of every PR ready at its start. With about 30
+  photon PRs queued, a PR that became ready had to wait for all of them.
 - **Run every minute, and look at CI every 10 s** (2026-12-22; every 2
   minutes and 30 s before). Measured trains landed 18 to 33 s after their CI
   passed, and a newly ready PR waited up to 2 minutes for a run. An idle run
