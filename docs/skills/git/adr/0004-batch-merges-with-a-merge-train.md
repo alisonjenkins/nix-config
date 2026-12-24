@@ -47,8 +47,11 @@ One run:
 4. On green, fast-forwards the default branch to the tested train head.
    GitHub marks every member PR merged, because its head is now an
    ancestor of the default branch.
-5. On red, reruns failed jobs once, then halves the batch. A PR that fails
-   alone gets `queue:failed` and a comment with the run link.
+5. On red, halves the batch. A PR alone in its train gets its failed jobs
+   rerun once; if it fails again it gets `queue:failed` and a comment with
+   the run link. (Until 2026-12-24 every red train was rerun before it was
+   halved. On photon all 10 of those reruns in one night failed again and
+   cost about 110 minutes. The bash script still reruns first.)
 
 A PR that conflicts with the default branch gets `queue:conflict` and is
 dropped from the train, and the comment names the conflicting files. A PR
@@ -105,7 +108,7 @@ unless every guard passes:
   default branch join a train. After a layer lands, its children are
   retargeted and join a later train.
 - A red train costs extra runs while it bisects. A flaky job costs one
-  rerun before any split.
+  split, or one rerun when the PR was alone.
 - Rebasing other local branches after a train lands stays a skill rule
   (rebase at the start of work), not something the script does.
 - If branch protection rejects the direct push, the script stops and
