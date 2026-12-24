@@ -217,6 +217,8 @@ impl Host for Fake {
             return Ok(Err(why));
         }
         self.remote.insert(branch.to_owned(), sha.to_owned());
+        // `git push` moves the remote-tracking branch as well.
+        self.tracking.insert(branch.to_owned(), sha.to_owned());
         self.on_main.extend(self.train.iter().cloned());
         Ok(Ok(()))
     }
@@ -396,7 +398,7 @@ fn a_red_train_halves_until_the_bad_pr_fails_alone() {
 }
 
 #[test]
-fn a_red_train_reruns_failed_workflows_once_first() {
+fn a_pr_red_on_its_own_gets_one_rerun_before_the_blame() {
     let mut host = Fake::new(&[1]);
     host.bad.insert(head_of(1));
     run(&cfg(), false, &mut host, false).unwrap();
@@ -404,6 +406,21 @@ fn a_red_train_reruns_failed_workflows_once_first() {
         host.calls.iter().filter(|c| c.starts_with("rerun")).count(),
         1
     );
+}
+
+#[test]
+fn a_red_train_of_several_is_halved_without_a_rerun() {
+    let mut host = Fake::new(&[1, 2, 3, 4]);
+    host.bad.insert(head_of(3));
+    run(&cfg(), false, &mut host, false).unwrap();
+    // The only rerun is #3's, once it is alone.
+    assert_eq!(
+        host.calls.iter().filter(|c| c.starts_with("rerun")).count(),
+        1,
+        "{:?}",
+        host.calls
+    );
+    assert!(host.said("train red; halving to 2"));
 }
 
 #[test]
@@ -532,10 +549,45 @@ fn a_pr_that_becomes_ready_during_ci_boards_the_next_train_of_the_same_run() {
     add_late(&mut host, 2);
     run(&cfg(), false, &mut host, false).unwrap();
     assert_eq!(host.landed().len(), 2, "{:?}", host.calls);
-    assert!(host.said("landed; reading the queue again"));
+    assert!(host.said("reading the queue again"));
     assert!(host.said("PR #1: h1 is already on main; skipping"));
     assert_eq!(host.remote["main"], "train2:h2");
     assert!(host.said("nothing more to land"));
+}
+
+/// Trains of at most two PRs.
+fn pairs() -> Config {
+    let mut two = cfg();
+    two.batch_max = 2;
+    two
+}
+
+#[test]
+fn a_late_pr_does_not_wait_for_every_pr_queued_before_it() {
+    let mut host = Fake::new(&[3, 4, 5, 6]);
+    add_late(&mut host, 2);
+    run(&pairs(), false, &mut host, false).unwrap();
+    assert_eq!(host.trains, ["h3,h4", "h2,h5", "h6"]);
+}
+
+#[test]
+fn the_queue_is_read_again_once_the_bad_pr_is_found() {
+    let mut host = Fake::new(&[3, 4, 5]);
+    host.bad.insert(head_of(3));
+    add_late(&mut host, 2);
+    run(&pairs(), false, &mut host, false).unwrap();
+    assert_eq!(host.labels_added, vec![(3, FAILED_LABEL.to_owned())]);
+    assert_eq!(host.trains, ["h3,h4", "h3", "h2,h4", "h5"]);
+}
+
+#[test]
+fn trains_are_full_size_again_after_a_flake_was_halved() {
+    let mut host = Fake::new(&[1, 2, 3, 4]);
+    // Only the first train is red (its head counts the merges made so far).
+    host.bad.insert("train2:".into());
+    run(&pairs(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty());
+    assert_eq!(host.trains, ["h1,h2", "h1", "h2", "h3,h4"]);
 }
 
 #[test]
@@ -579,7 +631,7 @@ fn the_pass_limit_leaves_a_late_pr_for_the_next_run() {
     one.max_passes = 1;
     run(&one, false, &mut host, false).unwrap();
     assert_eq!(host.landed().len(), 1);
-    assert!(host.said("landed trains in 1 passes (QUEUE_MAX_PASSES)"));
+    assert!(host.said("stopping after 1 passes (QUEUE_MAX_PASSES)"));
     assert!(!host.said("reading the queue again"));
 }
 
