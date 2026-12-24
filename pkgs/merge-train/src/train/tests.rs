@@ -242,6 +242,7 @@ impl Host for Fake {
         Ok(false)
     }
     fn list_ready_prs(&mut self, _label: &str) -> HostResult<Vec<PullRequest>> {
+        self.calls.push("list_ready_prs".into());
         Ok(self.prs.clone())
     }
     fn check_runs(&mut self, sha: &str) -> HostResult<Vec<CheckRun>> {
@@ -362,7 +363,7 @@ fn a_dry_run_names_the_first_train_and_changes_nothing() {
     let mut host = Fake::new(&[1, 2, 3]);
     run(&cfg(), false, &mut host, true).unwrap();
     assert!(host.said("dry-run: first train would include PRs: 1 2 3"));
-    assert!(host.calls.is_empty());
+    assert_eq!(host.calls, ["list_ready_prs"]);
 }
 
 #[test]
@@ -614,6 +615,8 @@ fn a_pass_that_lands_nothing_does_not_read_the_queue_again() {
     run(&cfg(), false, &mut host, false).unwrap();
     assert!(!host.said("reading the queue again"));
     assert_eq!(host.labels_added.len(), 1);
+    let reads = host.calls.iter().filter(|c| *c == "list_ready_prs").count();
+    assert_eq!(reads, 1, "{:?}", host.calls);
 }
 
 #[test]

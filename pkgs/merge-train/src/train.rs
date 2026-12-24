@@ -87,6 +87,8 @@ struct Run<'a, H: Host> {
     built: Vec<u64>,
     train_pr: u64,
     train_pr_url: String,
+    /// The queue was read and nothing was built since, so `prs` is current.
+    queue_fresh: bool,
 }
 
 pub fn run<H: Host>(
@@ -108,6 +110,7 @@ pub fn run<H: Host>(
         built: Vec::new(),
         train_pr: 0,
         train_pr_url: String::new(),
+        queue_fresh: false,
     };
     run.go()
 }
@@ -185,6 +188,7 @@ impl<H: Host> Run<'_, H> {
                 self.pending.push(pr.number);
             }
         }
+        self.queue_fresh = true;
         Ok(())
     }
 
@@ -195,8 +199,8 @@ impl<H: Host> Run<'_, H> {
     /// whose head moved is checked again and boards only if it still may; a
     /// member that left the queue is dropped.
     fn refresh_members(&mut self, members: &[u64]) -> Result<Vec<u64>, RunError> {
-        if members.is_empty() {
-            return Ok(Vec::new());
+        if members.is_empty() || self.queue_fresh {
+            return Ok(members.to_vec());
         }
         self.host.git_fetch(false)?;
         let raw = self.host.list_ready_prs(READY_LABEL)?;
@@ -678,6 +682,7 @@ impl<H: Host> Run<'_, H> {
                     break;
                 }
                 self.built = self.build_train(&members)?;
+                self.queue_fresh = false;
                 members = self.built.clone();
                 if members.is_empty() {
                     break;
