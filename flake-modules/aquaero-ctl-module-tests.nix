@@ -44,6 +44,7 @@
         rejectsWith = needle: fans:
           builtins.any (a: lib.hasInfix needle a.message) (failed { inherit fans; });
         execStart = extra: (evalWith extra).config.systemd.services.aquaero-ctl-apply.serviceConfig.ExecStart;
+        execStartPre = extra: (evalWith ({ fans = good; } // extra)).config.systemd.services.aquaero-ctl-apply.serviceConfig.ExecStartPre;
         withFan = changes: { "4" = good."4" // changes; };
         boot = extra: (evalWith ({ fans = good; } // extra)).config.boot;
         quirk = "usbhid.quirks=0x0c70:0xf001:0x400000";
@@ -53,6 +54,10 @@
           "apply mode has no --check" = !(lib.hasInfix "--check" (execStart { fans = good; }));
           "check mode adds --check" = lib.hasInfix "--check" (execStart { fans = good; mode = "check"; });
           "the service runs the apply command" = lib.hasInfix " apply --desired " (execStart { fans = good; });
+          "udev is replayed for the hidraw node before the service runs" =
+            builtins.any (c: lib.hasInfix "--action=change --subsystem-match=hidraw" c) (execStartPre { });
+          "the USB node is replayed only for logged-in user access" =
+            builtins.length (execStartPre { }) == 1 && builtins.length (execStartPre { loggedInUserAccess = true; }) == 2;
           "no fan is rejected" = rejectsWith "at least one fan" { };
           "a minimum above 100 names the value" = rejectsWith "101 is outside 0 to 100" (withFan { minPercent = 101; });
           "a negative minimum is rejected" = rejectsWith "-1 is outside 0 to 100" (withFan { minPercent = -1; });

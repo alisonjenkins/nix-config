@@ -193,12 +193,18 @@ in {
       wantedBy = ["multi-user.target"];
       # Changing the desired state restarts the unit, so a switch applies it.
       restartTriggers = [desiredFile];
+      after = ["systemd-udevd.service"];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         User = "aquaero-ctl";
         Group = "aquaero-ctl";
         RuntimeDirectory = "aquaero-ctl";
+        # A switch that adds the udev rules does not replay events for a device
+        # already plugged in. "change", not "add": "add" would start -reapply.
+        ExecStartPre =
+          ["+${pkgs.systemd}/bin/udevadm trigger --settle --action=change --subsystem-match=hidraw --property-match=ID_VENDOR_ID=0c70"]
+          ++ optional cfg.loggedInUserAccess "+${pkgs.systemd}/bin/udevadm trigger --settle --action=change --subsystem-match=usb --attr-match=idVendor=0c70 --attr-match=idProduct=f001";
         ExecStart = escapeShellArgs ([
             "${cfg.package}/bin/aquaero-ctl"
             "apply"

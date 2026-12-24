@@ -19,11 +19,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797924286,
-        "narHash": "sha256-c4/YV0+c8OWwL8/yGa1oYKHqccuGTSTKhrozHnaSVPg=",
+        "lastModified": 1798009075,
+        "narHash": "sha256-56564WLBSyiBDvLv31srgiV24dDtaQHebx7WzKUJ8Bc=",
         "owner": "alisonjenkins",
         "repo": "neovim-nix-flake",
-        "rev": "e3b4cbcac6bc6874f07f49f95c762ba7384a10bf",
+        "rev": "1dfab8287e423cdc1601a8632b3ac5fe49e84c03",
         "type": "github"
       },
       "original": {
@@ -1340,11 +1340,11 @@
     },
     "nixpkgs_master": {
       "locked": {
-        "lastModified": 1797664989,
-        "narHash": "sha256-cRxhpkMqaJCDdlnHFwJOhHV0EdfTDTlUsd/ZOh0bQ9M=",
+        "lastModified": 1797767546,
+        "narHash": "sha256-I3Yb4J74gkcshty9mMztD8FRbk9uugdkRYMj8xl/D6Q=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "59d5197c21a660c73d4211a50cb34994bb527cc9",
+        "rev": "a72bd84d3541059cd909c5185cc8ae6069819ad8",
         "type": "github"
       },
       "original": {
@@ -1541,11 +1541,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1797927004,
-        "narHash": "sha256-iExweJ2iHHfmGcvAm9R0xpVbphaE1lMX9HFZAwWUcco=",
+        "lastModified": 1798004885,
+        "narHash": "sha256-8UunvihyYvw0NAThgwNK0cTHx+qKsZd1hkFpUtxdnqw=",
         "owner": "alisonjenkins",
         "repo": "photon",
-        "rev": "afe71b6f6bfa28a01015926e656d7edea20b4835",
+        "rev": "14eb98e6e9f9d5e52fbda7de92f1a23397134c04",
         "type": "github"
       },
       "original": {
