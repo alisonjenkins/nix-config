@@ -453,7 +453,11 @@ impl<H: Host> Run<'_, H> {
         if result == Wait::BaseMoved {
             return Ok(Tested::BaseMoved);
         }
-        if result == Wait::Failing {
+        // Only a PR alone in its train gets a second try: its failure is about to
+        // take it out of the queue. A longer train is halved instead, which
+        // costs no more than a rerun when the failure was a flake, and saves
+        // one whole CI run when it was not.
+        if result == Wait::Failing && self.built.len() == 1 {
             self.host.log(&format!(
                 "train #{} failed on first attempt ({head}); rerunning failed workflows once",
                 self.train_pr
