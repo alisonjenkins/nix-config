@@ -1,0 +1,24 @@
+{
+  "fire": [
+    "add VR support to this game",
+    "retrofit VR into this PS2 recomp",
+    "make this flat game show stereo 3D in my headset",
+    "show the game on a big virtual screen in VR",
+    "make the game camera follow my head",
+    "in the headset I see two of the character",
+    "the left and right eye look the same, there is no depth",
+    "the world rolls when I tilt my head",
+    "the reticle is above where the bullets hit in VR",
+    "the VR picture is blurry and shimmers",
+    "the VR mode makes me motion sick when I turn",
+    "test the VR mod without a headset",
+    "the SteamVR overlay flickers and the compositor dies",
+    "the OpenXR session does not start for our game"
+  ],
+  "not_fire": [
+    "add a unit test for this parser",
+    "print a stand for my VR headset",
+    "deploy the headset streaming config to the desktop",
+    "the web page layout looks blurry on mobile"
+  ]
+}
