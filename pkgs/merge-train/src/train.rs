@@ -133,9 +133,11 @@ fn flatten_whitespace(title: &str) -> String {
 }
 
 impl<H: Host> Run<'_, H> {
-    /// Run passes until one lands nothing. After a pass lands anything, the
-    /// queue is read again: a PR that became ready while the train's CI ran
-    /// boards the next train now, not at the next scheduled run.
+    /// Run passes until one leaves nothing to go on with. A pass is one train
+    /// and, when it is red, the halves that find the PR that breaks it. The
+    /// queue is read again after each: a PR that became ready while the CI
+    /// ran boards the next train in its turn, not after every PR that was
+    /// waiting when the run began.
     /// `QUEUE_MAX_PASSES` bounds how long one run keeps going.
     fn go(&mut self) -> Result<(), RunError> {
         for pass in 1..=self.cfg.max_passes {
@@ -157,11 +159,11 @@ impl<H: Host> Run<'_, H> {
             }
             if pass < self.cfg.max_passes {
                 self.host
-                    .log("landed; reading the queue again for PRs that became ready during CI");
+                    .log("reading the queue again for PRs that became ready during CI");
             }
         }
         self.host.log(&format!(
-            "landed trains in {} passes (QUEUE_MAX_PASSES); the next run picks up anything left",
+            "stopping after {} passes (QUEUE_MAX_PASSES); the next run picks up anything left",
             self.cfg.max_passes
         ));
         Ok(())
@@ -510,7 +512,11 @@ impl<H: Host> Run<'_, H> {
         if result == Wait::BaseMoved {
             return Ok(Tested::BaseMoved);
         }
-        if result == Wait::Failing {
+        // Only a PR alone in its train gets a second try: its failure is about to
+        // take it out of the queue. A longer train is halved instead, which
+        // costs no more than a rerun when the failure was a flake, and saves
+        // one whole CI run when it was not.
+        if result == Wait::Failing && self.built.len() == 1 {
             self.host.log(&format!(
                 "train #{} failed on first attempt ({head}); rerunning failed workflows once",
                 self.train_pr
@@ -667,11 +673,16 @@ impl<H: Host> Run<'_, H> {
             .collect())
     }
 
-    /// Land or label everything in `pending`. True when a train landed.
+    /// Land the first train of `pending`, halving it while it is red. Returns
+    /// once every PR of that train has landed or left the queue, or the one
+    /// that breaks it is labelled. True when the queue is worth reading again:
+    /// a train landed, or PRs are left.
     fn land_pending(&mut self) -> Result<bool, RunError> {
         let mut landed = false;
         let batch_max = self.cfg.batch_max;
         let mut cap = batch_max;
+        // The PRs of the red train that is being halved.
+        let mut suspects: Vec<u64> = Vec::new();
         while !self.pending.is_empty() {
             let size = cap.min(self.pending.len());
             let mut members: Vec<u64> = self.pending.iter().copied().take(size).collect();
@@ -714,9 +725,15 @@ impl<H: Host> Run<'_, H> {
                             }
                             continue;
                         }
-                        // Keep a halved cap after a green half lands: the culprit is still queued.
                         self.land_train()?;
                         landed = true;
+                        // Keep a halved cap after a green half lands: the
+                        // culprit is still queued. With no suspect left, the
+                        // red train was a flake or it was green all along.
+                        suspects.retain(|n| self.pending.contains(n));
+                        if suspects.is_empty() {
+                            return Ok(true);
+                        }
                         break;
                     }
                     Tested::BaseMoved => {
@@ -775,8 +792,11 @@ impl<H: Host> Run<'_, H> {
                                 ),
                             )?;
                             self.remove_pending(bad);
-                            cap = batch_max;
+                            return Ok(landed || !self.pending.is_empty());
                         } else {
+                            if suspects.is_empty() {
+                                suspects.clone_from(&members);
+                            }
                             cap = (members.len() / 2).max(1);
                             self.host.log(&format!("train red; halving to {cap}"));
                         }

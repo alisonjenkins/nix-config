@@ -1091,6 +1091,12 @@ in {
           IOSchedulingClass = "idle";
         };
 
+        # Paused: the Samsung data disk S2RXJ9AB908545 has failed, and a sync while
+        # it is missing would overwrite the parity needed to rebuild its files.
+        # Remove once the disk is replaced and `snapraid diff` is clean.
+        systemd.services.snapraid-sync.startAt = lib.mkForce [ ];
+        systemd.services.snapraid-scrub.startAt = lib.mkForce [ ];
+
         # Prioritise smbd's I/O + CPU over the idle-class parity scrubber so a
         # Jellyfin SMB readdir/read is dispatched ahead of background work (the
         # consumer-side symmetry to the idle class on snapraid above; takes full
