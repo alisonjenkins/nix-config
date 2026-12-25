@@ -779,6 +779,15 @@ impl<H: Host> Run<'_, H> {
                     Tested::Failing => {
                         if let [bad] = members.as_slice() {
                             let bad = *bad;
+                            // The author may have pushed while CI ran; then
+                            // the red result is for a head that is gone, so
+                            // test the new one instead of labelling it.
+                            let built_head = self.info(bad)?.head;
+                            members = self.refresh_members(&[bad])?;
+                            if members.is_empty() || self.info(bad)?.head != built_head {
+                                self.queue_fresh = true;
+                                continue;
+                            }
                             self.host.log(&format!(
                                 "PR #{bad}: failed CI alone in train #{}; labelling {FAILED_LABEL}",
                                 self.train_pr

@@ -649,6 +649,21 @@ fn a_halved_train_merges_the_head_pushed_during_ci() {
 }
 
 #[test]
+fn a_lone_pr_pushed_during_its_red_ci_is_tested_again_not_labelled() {
+    // PR #1's old head fails alone; its author pushes a fix while that CI
+    // runs. The red result is for a head that is gone, so the fix is built
+    // and lands instead of the PR being labelled queue:failed.
+    let mut host = Fake::new(&[1]);
+    host.bad.insert(head_of(1));
+    host.push_during_ci = Some((1, "fix1".into()));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+    assert!(host.said("PR #1: head moved from h1 to fix1"));
+    assert_eq!(host.trains, ["h1", "fix1"], "{:?}", host.trains);
+    assert_eq!(host.landed().len(), 1, "{:?}", host.calls);
+}
+
+#[test]
 fn the_pass_limit_leaves_a_late_pr_for_the_next_run() {
     let mut host = Fake::new(&[1]);
     add_late(&mut host, 2);
