@@ -14,3 +14,9 @@ retrofits, or is marked as our own advice.
 | Simulated runtime, validation layer | [Monado](https://monado.freedesktop.org/getting-started.html) |
 | Movement, turning, vignette | [Meta](https://developers.meta.com/horizon/design/locomotion-comfort-usability/) |
 | HUD distance, head-locked panels, camera motion | [Microsoft](https://learn.microsoft.com/windows/mixed-reality/design/comfort) |
+| Adapting a flat game: what was kept and rebuilt | [Resident Evil 4 port](https://developers.meta.com/horizon/blog/rebuilding-resident-evil-4-what-it-took-to-bring-capcoms-classic-to-oculus-quest-2/) |
+| Third-person cameras and scale | [Chronos](https://developers.meta.com/horizon/blog/third-person-adventuring-in-chronos/), [Lucky's Tale](https://gamedeveloper.com/design/how-happy-accidents-made-oculus-platformer-i-lucky-s-tale-i-possible) (2014), [Theseus](https://gamedeveloper.com/design/the-labors-of-theseus-how-we-designed-a-3rd-person-vr-experience) (2017) |
+| Head in walls, ghost hands, spatial sound | [Modern VR design patterns](https://developers.meta.com/horizon/blog/lessons-from-the-frontlines-modern-vr-design-patterns/) (2017) |
+| First minutes, height, grip options | [Seven design decisions](https://developers.meta.com/horizon/resources/seven-design-decisions/) |
+| Hands | [Meta hands](https://developers.meta.com/horizon/design/hands-best-practices/) |
+| Accessibility, targets, captions | [Meta checklist](https://developers.meta.com/horizon/design/accessibility-checklist/), [Meta guidance](https://developers.meta.com/horizon/design/accessibility/), [W3C XR needs](https://www.w3.org/TR/xaur/), [Owlchemy Labs](https://unity.com/blog/games/accessible-vr-game-design-tips-from-owlchemy-labs) |

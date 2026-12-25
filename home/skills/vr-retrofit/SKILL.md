@@ -1,7 +1,7 @@
 ---
 name: vr-retrofit
 description: >-
-  Use when adding VR to a game that never had it: a mod, static recomp, emulator or engine hook that needs stereo 3D, a virtual screen in the headset, head look or a full in-world view. Also when a retrofit looks wrong: double vision, flat or no depth, haze, shimmer, blurry picture, aim off, motion sickness, the world rolls with the head, OpenXR or SteamVR errors, or it must be tested without a headset. Not for VR streaming or headset setup alone.
+  Use when adding VR to a game that never had it: a mod, static recomp, emulator or engine hook that needs stereo 3D, a virtual screen in the headset, head look or a full in-world view. Also when a retrofit looks wrong: double vision, flat or no depth, haze, shimmer, blurry picture, aim off, motion sickness, the world rolls with the head, OpenXR or SteamVR errors, it must be tested without a headset, or you must choose what to redesign for VR. Not for VR streaming or headset setup alone.
 metadata:
   summary: "Use when adding VR to a flat game or recomp: stereo 3D, virtual screen, head look, SteamVR/OpenXR; headset: double, no depth, blurry, reticle off, motion sick."
 ---
@@ -10,7 +10,7 @@ metadata:
 
 Adding VR to a game that was built for a flat screen. The rules come from
 several retrofits with different routes in (decision vr-retrofit/0001), and
-from the runtime makers' own documents ([sources.md](sources.md), decision
+from runtime makers' documents and developer accounts ([sources.md](sources.md), decision
 vr-retrofit/0003). Where a cause was never proven, the text says so.
 
 ## Before writing code
@@ -83,6 +83,7 @@ cheapest check that splits the causes. Do not start by tuning strength.
 |---|---|
 | Choosing how to get two eyes; tap point, depth format, convergence, hole filling | [stereo.md](stereo.md) |
 | Head look, camera hooks, cutscenes and scopes, HUD, reticle and aim, motion sickness, turning | [camera-and-hud.md](camera-and-hud.md) |
+| What to keep or redesign: third-person camera, world scale, walls, cutscenes, hands, menus, subtitles, sound, accessibility | [game-design.md](game-design.md) |
 | Testing without a headset: fake head, simulated headset, eye dumps, replays; asking the user for a check | [testing.md](testing.md) |
 | Blurry, shimmering or slow; field of view, output size, latency, frame pacing | [picture-and-speed.md](picture-and-speed.md) |
 | OpenXR or SteamVR on Linux, the frame loop, colour format, recentre events, overlays, starting from Steam, controllers, installing builds | [runtime-linux.md](runtime-linux.md) |

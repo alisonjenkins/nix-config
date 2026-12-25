@@ -17,6 +17,10 @@ pages, with the date they were read. Causes nobody has met in a retrofit are
 marked "Also" in the symptom table, and advice with no source is marked as our
 own.
 
+Game design guidance follows the same rule, in its own page. It comes from
+developers' published accounts and design guides. The page says that it is
+mostly untried here, and that several accounts are from 2014 to 2017.
+
 ## Alternatives rejected
 
 - **Observed rules only.** The next retrofit would meet known faults again.

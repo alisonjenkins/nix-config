@@ -11,6 +11,7 @@
     "the reticle is above where the bullets hit in VR",
     "the VR picture is blurry and shimmers",
     "the VR mode makes me motion sick when I turn",
+    "what should we redesign so this flat game plays well in VR",
     "test the VR mod without a headset",
     "the SteamVR overlay flickers and the compositor dies",
     "the OpenXR session does not start for our game"
