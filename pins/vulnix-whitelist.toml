@@ -28,8 +28,8 @@ comment = "False positive. navigator-1.1-tex is the TeX Live 'navigator' package
 
 ["inetutils-2.7"]
 cve = ["CVE-2026-24061", "CVE-2026-32746", "CVE-2026-28372"]
-until = "2026-12-29"
-comment = "False positive. nixpkgs 26.11 applies CVE-2026-24061_1.patch, CVE-2026-24061_2.patch, CVE-2026-32746.patch and CVE-2026-28372.patch, but 26.11 derivations keep `patches` under __structuredAttrs, where vulnix does not look. All three are telnetd bugs, and no host enables telnetd or inetd. It reaches the desktops through xen's ifconfig (virt-manager -> libvirt -> xen) and solaar's test dependencies."
+until = "2027-02-25"
+comment = "False positive. nixpkgs 26.11 applies CVE-2026-24061_1.patch, CVE-2026-24061_2.patch, CVE-2026-32746.patch and CVE-2026-28372.patch, but 26.11 derivations keep `patches` under __structuredAttrs, where vulnix does not look. Read again on 2026-12-26: all four are in the derivation and contain the telnetd fixes. No host enables telnetd or inetd. It reaches the desktops through xen's ifconfig (virt-manager -> libvirt -> xen) and solaar's test dependencies."
 
 ["duckdb-1.5.5"]
 cve = ["CVE-2026-111497"]
