@@ -200,7 +200,7 @@ file is gone.
 `unlock-master.sh` unlocks the state volume and waits until the host answers SSH.
 
 ```sh
-unlock-master.sh --host HOST --via public|edge [--jump JUMPHOST] [--approve] [--wait-prompt SECS=600] [--wait-unlock SECS=120] [--max-attempts N=2]
+unlock-master.sh --host HOST --via public|edge [--jump JUMPHOST] [--approve] [--wait-prompt SECS=600] [--wait-unlock SECS=120] [--max-attempts N=2] [--old-boot-id ID]
 ```
 
 The passphrase comes from the environment variable `UNLOCK_PASSPHRASE_CMD`. Its default is
@@ -210,6 +210,9 @@ the passphrase or puts it on a command line.
 The script waits for the pending `systemd-ask-password` prompt. It reads the `Socket=` value from
 the matching `/run/systemd/ask-password/ask.*` file, then sends the passphrase on stdin to
 `systemd-reply-password 1 <socket path>`. This mechanism was proven on the throwaway twin on 2026-10-31.
+
+With `--old-boot-id`, a host that still reports that boot ID has not rebooted yet, so its open
+volume does not count as unlocked.
 
 | Code | Meaning |
 |---|---|

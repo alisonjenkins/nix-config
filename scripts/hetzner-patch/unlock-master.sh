@@ -14,16 +14,16 @@ readonly DEFAULT_PASS_CMD='op item get ifnbgrbsk6ltkwry3g7r4obtwi --fields label
 readonly POLL_PROMPT_SECS=5
 readonly POLL_UNLOCK_SECS=2
 
-# Remote probe: prints "unlocked" once the mapper and mount exist, then each
+# Remote probe: prints the boot ID, then "unlocked" once the mapper and mount exist, then each
 # pending ask file as an "ask-file NAME" marker followed by its contents.
-readonly PROBE_CMD="if [ -e /dev/mapper/k3s-state ] && mountpoint -q /var/lib/rancher/k3s; then echo unlocked; fi; for f in $ASK_DIR/ask.*; do [ -f \"\$f\" ] || continue; echo \"ask-file \${f##*/}\"; cat \"\$f\"; done 2>/dev/null; exit 0"
+readonly PROBE_CMD="echo \"boot-id \$(cat /proc/sys/kernel/random/boot_id)\"; if [ -e /dev/mapper/k3s-state ] && mountpoint -q /var/lib/rancher/k3s; then echo unlocked; fi; for f in $ASK_DIR/ask.*; do [ -f \"\$f\" ] || continue; echo \"ask-file \${f##*/}\"; cat \"\$f\"; done 2>/dev/null; exit 0"
 
 log() {
   printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2
 }
 
 usage() {
-  log "usage: unlock-master.sh --host HOST --via public|edge [--jump JUMPHOST] [--approve] [--wait-prompt SECS] [--wait-unlock SECS] [--max-attempts N]"
+  log "usage: unlock-master.sh --host HOST --via public|edge [--jump JUMPHOST] [--approve] [--wait-prompt SECS] [--wait-unlock SECS] [--max-attempts N] [--old-boot-id ID]"
 }
 
 fail_usage() {
@@ -43,10 +43,11 @@ approve=0
 wait_prompt=600
 wait_unlock=120
 max_attempts=2
+old_boot_id=""
 
 while (( $# > 0 )); do
   case "$1" in
-    --host|--via|--jump|--wait-prompt|--wait-unlock|--max-attempts)
+    --host|--via|--jump|--wait-prompt|--wait-unlock|--max-attempts|--old-boot-id)
       (( $# >= 2 )) || fail_usage "missing value for $1"
       case "$1" in
         --host) host="$2" ;;
@@ -55,6 +56,7 @@ while (( $# > 0 )); do
         --wait-prompt) wait_prompt="$2" ;;
         --wait-unlock) wait_unlock="$2" ;;
         --max-attempts) max_attempts="$2" ;;
+        --old-boot-id) old_boot_id="$2" ;;
       esac
       shift 2
       ;;
@@ -88,6 +90,10 @@ if ! [[ "$max_attempts" =~ ^[0-9]+$ ]] || (( max_attempts < 1 )); then
   fail_usage "--max-attempts must be at least 1, got: $max_attempts"
 fi
 
+if [[ -n "$old_boot_id" ]] && ! [[ "$old_boot_id" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]; then
+  fail_usage "--old-boot-id must be a kernel boot ID, got: $old_boot_id"
+fi
+
 ssh_cmd=(ssh -T -o BatchMode=yes -o ConnectTimeout=15)
 if [[ "$via" == edge ]]; then
   ssh_cmd+=(-J "$jump")
@@ -115,7 +121,8 @@ PROBE_UNLOCKED=0
 PROBE_SOCKET=""
 
 # Runs one probe. Sets PROBE_UNLOCKED and PROBE_SOCKET (the socket of the ask
-# file whose Message= matches). Returns 1 when the host cannot be reached.
+# file whose Message= matches). Returns 1 when the host cannot be reached or
+# still runs the boot named by --old-boot-id.
 probe() {
   local out="" rc=0 sock=""
   PROBE_UNLOCKED=0
@@ -123,6 +130,10 @@ probe() {
   out="$("${ssh_cmd[@]}" "$host" "$PROBE_CMD" </dev/null 2>/dev/null)" || rc=$?
   if (( rc != 0 )); then
     log "event=probe status=unreachable host=$host ssh_exit=$rc"
+    return 1
+  fi
+  if [[ -n "$old_boot_id" ]] && grep -qxF "boot-id $old_boot_id" <<<"$out"; then
+    log "event=probe status=old-boot host=$host"
     return 1
   fi
   if grep -qx unlocked <<<"$out"; then
