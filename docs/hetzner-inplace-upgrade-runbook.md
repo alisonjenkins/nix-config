@@ -90,7 +90,8 @@ servers covers the master only.
    ssh ali@TWIN_HOST "sudo nix-env -p /nix/var/nix/profiles/system --set <toplevel> && sudo <toplevel>/bin/switch-to-configuration boot"
    ```
 
-6. Confirm the new entry exists. Note its ID, for example `nixos-generation-2.conf`:
+6. Confirm the new entry exists. Note its ID and use it as `NEW_ENTRY` below. It is
+   `nixos-<sha256>.conf` on NixOS 26.11, `nixos-generation-2.conf` before that:
 
    ```sh
    ssh ali@TWIN_HOST 'sudo bootctl list'
@@ -99,7 +100,7 @@ servers covers the master only.
 7. Set the new entry as a one-shot, then reboot:
 
    ```sh
-   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot nixos-generation-2.conf && sudo systemctl reboot'
+   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot NEW_ENTRY && sudo systemctl reboot'
    ```
 
 8. After the server answers, check that the one-shot booted and that the default did not
@@ -114,14 +115,14 @@ servers covers the master only.
    Rehearsal measured about 20 seconds:
 
    ```sh
-   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot nixos-generation-2.conf'
+   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot NEW_ENTRY'
    hcloud server reset TWIN_ID
    ```
 
 10. Confirm the default boots, and set it explicitly:
 
     ```sh
-    ssh ali@TWIN_HOST 'sudo bootctl set-default nixos-generation-2.conf'
+    ssh ali@TWIN_HOST 'sudo bootctl set-default NEW_ENTRY'
     ```
 
 11. Delete the throwaway server when the owner agrees. Record the result in the run notes.

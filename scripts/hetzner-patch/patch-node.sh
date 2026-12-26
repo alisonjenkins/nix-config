@@ -187,7 +187,7 @@ if [ "$dry_run" -eq 1 ]; then
   exit 0
 fi
 
-prior_entry="" new_entry="" done_so_far="nothing on $host has changed yet"
+prior_entry="" prior_system="" new_entry="" done_so_far="nothing on $host has changed yet"
 reg_file=$(mktemp)
 trap 'rm -f "$reg_file"' EXIT
 
@@ -196,9 +196,29 @@ refuse() {
   finish refused 2
 }
 
+# Entry names are up to NixOS (nixos-generation-N.conf before 26.11, nixos-<sha256>.conf since),
+# so entries are matched by the system they boot. Prints "ENTRY SYSTEM" lines.
+list_entries() {
+  rssh "grep -H '^options ' /boot/loader/entries/*.conf" 2>/dev/null \
+    | sed -nE 's|^[^:]*/([^/:]+\.conf):options (.* )?init=(/nix/store/[^/ ]+)/init( .*)?$|\1 \3|p' || true
+}
+
+# entry_of_system LISTING SYSTEM / system_of_entry LISTING ENTRY: empty when there is no match.
+entry_of_system() { awk -v want="$2" '$2 == want { print $1; exit }' <<<"$1"; }
+system_of_entry() { awk -v want="$2" '$1 == want { print $2; exit }' <<<"$1"; }
+
+# Activation can rename every entry, so look the prior system up again before naming its entry.
+refresh_prior_entry() {
+  local found
+  [ -n "$prior_system" ] || return 0
+  found=$(entry_of_system "$(list_entries)" "$prior_system")
+  [ -z "$found" ] || prior_entry=$found
+}
+
 # Setting the default explicitly matters: a stale EFI default variable overrides loader.conf.
 # Never point it at an entry whose file is gone (configurationLimit prunes old ones).
 restore_default() {
+  refresh_prior_entry
   if [ -z "$prior_entry" ] || ! rssh test -e "$(entry_path "$prior_entry")" 2>/dev/null; then
     log restore fail "prior entry ${prior_entry:-unknown} is missing from the ESP, leaving the default alone; check the boot default by hand on $host"
   elif rssh sudo bootctl set-default "$prior_entry" >/dev/null 2>&1; then
@@ -366,23 +386,31 @@ ensure_profile
 status_out=$(rssh sudo bootctl status 2>/dev/null || true)
 prior_entry=$(sed -n 's/^ *Current Entry: *//p' <<<"$status_out" | head -n1)
 [ -n "$prior_entry" ] || refuse entries "no 'Current Entry:' line in sudo bootctl status on $host"
-# Live patches leave the booted entry behind the default, and configurationLimit may have pruned it.
-default_entry=$(sed -n 's/^ *Default Entry: *//p' <<<"$status_out" | head -n1)
-if ! rssh test -e "$(entry_path "$prior_entry")" 2>/dev/null \
-  && [ -n "$default_entry" ] && [ "$default_entry" != "$prior_entry" ] \
-  && rssh test -e "$(entry_path "$default_entry")" 2>/dev/null; then
-  log entries warn "booted entry $prior_entry is no longer in the ESP; using default entry $default_entry as the rollback target"
-  prior_entry=$default_entry
-fi
 # shellcheck disable=SC2016  # the remote shell must expand the substitutions, not this one
 live_patched() { rssh 'test "$(readlink /run/booted-system)" != "$(readlink /run/current-system)"' 2>/dev/null; }
-# A healthy live patch moves the default past the booted entry; a hard reset then boots the default.
-if [ -n "$default_entry" ] && [ "$default_entry" != "$prior_entry" ] \
-  && live_patched \
-  && rssh test -e "$(entry_path "$default_entry")" 2>/dev/null; then
-  log entries warn "$host runs a live-patched generation; using default entry $default_entry as the rollback target, not booted entry $prior_entry"
-  prior_entry=$default_entry
+entries=$(list_entries)
+# A hard reset boots the default, and rollback.sh expects the running system to come back.
+running_entry=$(entry_of_system "$entries" "$prior_gen")
+if [ -n "$running_entry" ]; then
+  prior_entry=$running_entry
+else
+  # Live patches leave the booted entry behind the default, and configurationLimit may have pruned it.
+  default_entry=$(sed -n 's/^ *Default Entry: *//p' <<<"$status_out" | head -n1)
+  if ! rssh test -e "$(entry_path "$prior_entry")" 2>/dev/null \
+    && [ -n "$default_entry" ] && [ "$default_entry" != "$prior_entry" ] \
+    && rssh test -e "$(entry_path "$default_entry")" 2>/dev/null; then
+    log entries warn "booted entry $prior_entry is no longer in the ESP; using default entry $default_entry as the rollback target"
+    prior_entry=$default_entry
+  fi
+  # A healthy live patch moves the default past the booted entry; a hard reset then boots the default.
+  if [ -n "$default_entry" ] && [ "$default_entry" != "$prior_entry" ] \
+    && live_patched \
+    && rssh test -e "$(entry_path "$default_entry")" 2>/dev/null; then
+    log entries warn "$host runs a live-patched generation; using default entry $default_entry as the rollback target, not booted entry $prior_entry"
+    prior_entry=$default_entry
+  fi
 fi
+prior_system=$(system_of_entry "$entries" "$prior_entry")
 log entries ok "prior generation $prior_gen, prior entry $prior_entry"
 
 # A leftover live switch holds the switch-to-configuration lock, so activation would fail halfway.
@@ -400,7 +428,7 @@ if [ "$force_reboot" -eq 0 ] && kernel_unchanged; then live=1; fi
 
 # Each failure handler exits: refuse_restoring before a reboot, boot_entry_unwritten after a live switch.
 write_boot_entry() {
-  local fail=$1 entries
+  local fail=$1
   rssh sudo nix-env -p /nix/var/nix/profiles/system --set "$toplevel" \
     || "$fail" activate "nix-env --set $toplevel failed on $host"
   done_so_far="$done_so_far; system profile points at the new generation"
@@ -409,11 +437,11 @@ write_boot_entry() {
   done_so_far="$done_so_far; boot entry written"
   log activate ok "boot entry written"
 
-  entries=$(rssh ls /boot/loader/entries 2>/dev/null || true)
-  new_entry=$(grep -E '^nixos-generation-[0-9]+\.conf$' <<<"$entries" | sort -V | tail -n1 || true)
-  [ -n "$new_entry" ] || "$fail" entries "no nixos-generation-N.conf in /boot/loader/entries on $host"
+  refresh_prior_entry
+  new_entry=$(entry_of_system "$(list_entries)" "$toplevel")
+  [ -n "$new_entry" ] || "$fail" entries "no entry in /boot/loader/entries on $host boots $toplevel"
   [ "$new_entry" != "$prior_entry" ] \
-    || "$fail" entries "newest entry $new_entry equals the prior entry; no new entry was written"
+    || "$fail" entries "the entry for the new system, $new_entry, equals the prior entry; no new entry was written"
   rssh test -e "$(entry_path "$prior_entry")" 2>/dev/null \
     || "$fail" entries "prior entry $prior_entry is not bootable: $(entry_path "$prior_entry") is missing"
   log entries ok "new entry $new_entry, prior entry $prior_entry still bootable"
