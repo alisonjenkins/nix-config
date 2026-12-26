@@ -193,6 +193,7 @@ VR_LINK_RATE_RE = re.compile(r"vrlink: SendUpdatedFramerateRequest: Best client 
 VR_DEFAULT_REFRESH = int(os.environ.get("STREAM_MODE_VR_DEFAULT_REFRESH", "90"))
 # Steam makes its sink the default just after the stream starts. Routing on
 # this line rather than the start marker means Steam cannot undo it after.
+CAPTURE_SIZE_RE = re.compile(r"PipeWire stream format changed \(size: (\d+)x(\d+),")
 STEAM_SINK_DEFAULT_RE = re.compile(
     r'Setting default\.configured\.audio\.sink to \{"name":"steam-streaming-playback"\}'
 )
@@ -554,6 +555,14 @@ def output_logical_size(name):
     if width is None or height is None:
         return None
     return (width, height)
+
+
+def output_mode_size(output):
+    """An enabled output's current mode in pixels, which is what a capture reports."""
+    modes, current = output.get("modes") or [], output.get("current_mode")
+    if not output.get("logical") or not isinstance(current, int) or not 0 <= current < len(modes):
+        return None
+    return (modes[current].get("width"), modes[current].get("height"))
 
 
 def output_refresh(name):
@@ -1311,6 +1320,8 @@ class Session:
 
     def __init__(self, stage_timeout=None):
         self.output = None
+        # The monitor SteamVR is shown instead of the virtual output, if any.
+        self.vr_desktop = None
         # An output kept on only because it was the last one, to be turned off
         # once another comes back.
         self.left_on_alone = None
@@ -1409,7 +1420,7 @@ class Session:
         so an output that only appears once a client connects is one Steam can
         fail to find.
         """
-        if self.output is not None:
+        if self.output is not None or self.vr_desktop is not None:
             return False
 
         if OUTPUT_NAME not in usable_output_names():
@@ -1446,9 +1457,9 @@ class Session:
         # stream has stopped and the output is only waiting out its grace
         # period, a new client may take it over.
         live = self.vr_stream or (self.streaming and not self.stopping)
-        if live and client_id != self.client_id:
+        if self.vr_desktop is not None or (live and client_id != self.client_id):
             log("stream-mode: {} connected during a stream; leaving {} as it is".format(
-                client_name or client_id, self.output
+                client_name or client_id, self.output or self.vr_desktop
             ))
             return False
         self.client_id = client_id
@@ -1539,6 +1550,7 @@ class Session:
         reports one.
         """
         if client_name is not None:
+            self.leave_vr_desktop()
             self.vr_stream = False
         self.stream_client = client_name
         streaming_id = self.known_clients.get(client_name)
@@ -1654,12 +1666,55 @@ class Session:
             set_screencast_cursor(self.output, True)
         return began
 
+    def note_capture_size(self, width, height):
+        """Give up the virtual output when SteamVR is shown a real monitor.
+
+        The portal's remembered choice decides what Steam captures. When it is
+        a monitor, the display filter and extest would still hold Steam's
+        desktop on the virtual output, and no click would reach what the
+        headset shows.
+        """
+        remote_play = self.streaming and not self.vr_stream
+        if self.vr_desktop is not None or remote_play or not vrserver_running():
+            return False
+        sizes = {name: output_mode_size(o) for name, o in niri_outputs().items()}
+        if sizes.get(OUTPUT_NAME) == (width, height):
+            return False
+        captured = next((n for n, size in sizes.items() if size == (width, height)), None)
+        if captured is None:
+            log("stream-mode: VR capture is {}x{}, which matches no output; keeping {}".format(
+                width, height, OUTPUT_NAME))
+            return False
+        log("stream-mode: VR capture is {}x{}, which is {}, not {}; turning {} off so "
+            "clicks and games stay on {}".format(
+                width, height, captured, OUTPUT_NAME, OUTPUT_NAME, captured))
+        self.vr_desktop = captured
+        if self.output is None:
+            set_screencast_cursor(captured, True)
+            return True
+        set_screencast_cursor(OUTPUT_NAME, False)
+        set_screencast_cursor(captured, True)
+        self.return_game_workspace()
+        self.output = None
+        set_output_enabled(OUTPUT_NAME, False)
+        withdraw_target()
+        return True
+
+    def leave_vr_desktop(self):
+        if self.vr_desktop is None:
+            return
+        set_screencast_cursor(self.vr_desktop, False)
+        self.vr_desktop = None
+
     def check_vr_alive(self):
         """End a VR stream once SteamVR has exited; nothing else marks its end.
 
         The client is forgotten too: the headset's next streaming request
         names the same device id, and one still recorded is not reconnected.
         """
+        if self.vr_desktop is not None and not self.streaming and not vrserver_running():
+            self.leave_vr_desktop()
+            return True
         if not self.vr_stream or not self.streaming or vrserver_running():
             return False
         log("stream-mode: SteamVR has exited; ending the VR stream")
@@ -1916,6 +1971,9 @@ class Session:
         config.kdl turned the output off under a running session, and with
         the monitor off that left niri with no outputs at all.
         """
+        if self.vr_desktop is not None:
+            set_screencast_cursor(self.vr_desktop, True)
+            return True
         if self.streaming or self.client_id is not None:
             self.output = OUTPUT_NAME
             if self.client_id is not None:
@@ -1964,7 +2022,9 @@ class Session:
         which is what emptied the desktop onto it during a KVM switch.
         """
         self.streaming = False
-        if self.vr_stream:
+        if self.vr_desktop is not None:
+            self.leave_vr_desktop()
+        elif self.vr_stream:
             set_screencast_cursor(self.output or OUTPUT_NAME, False)
         self.vr_stream = False
         self.vr_refresh = None
@@ -2160,7 +2220,8 @@ class Session:
 
     def is_live(self):
         """A client connected, a stream running, or a game staged."""
-        return self.client_id is not None or self.streaming or self.game_pid is not None
+        return any((self.client_id is not None, self.streaming,
+                    self.game_pid is not None, self.vr_desktop is not None))
 
     def check_steam_alive(self):
         """Clean up a game that Steam left behind when it died.
@@ -2808,6 +2869,13 @@ def vr_desktop_stream_in_progress(path=None):
     return desktop and remote_play_open is False
 
 
+def last_capture_size(path=None):
+    """The size of Steam's newest capture, or None."""
+    tail, _ = _log_tail(path or LOG)
+    sizes = CAPTURE_SIZE_RE.findall(tail or "")
+    return tuple(int(v) for v in sizes[-1]) if sizes else None
+
+
 def last_streaming_request(path=None):
     """The device id of the newest streaming request, or None."""
     tail, _ = _log_tail(path or CONNECTIONS_LOG)
@@ -2827,13 +2895,19 @@ def resume_vr_stream(session, log_path=None, connections_path=None):
     if not vrserver_running() or not vr_desktop_stream_in_progress(log_path):
         return False
     device = last_streaming_request(connections_path)
+    size = last_capture_size(log_path)
     if device is None:
+        if size is not None:
+            session.note_capture_size(*size)
         log("stream-mode: SteamVR is streaming the desktop but there is no streaming "
             "request to say which headset; not resuming")
         return False
     log("stream-mode: resuming the VR stream to headset {}".format(device))
     session.connect(device, "device")
-    return session.desktop_stream_started()
+    began = session.desktop_stream_started()
+    if size is not None:
+        session.note_capture_size(*size)
+    return began
 
 
 def connected_client(path=None):
@@ -3057,6 +3131,11 @@ def handle_steam_line(session, line, remove_at):
 
     if CLIENT_NETWORK_TROUBLE_RE.search(line):
         session.client_network_trouble()
+        return remove_at
+
+    match = CAPTURE_SIZE_RE.search(line)
+    if match:
+        session.note_capture_size(int(match.group(1)), int(match.group(2)))
         return remove_at
 
     if GAME_CAPTURE_RE.search(line):
