@@ -131,6 +131,31 @@
       }
     },
     {
+      "id": "devenv-nix-libgit2",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "overlays/default.nix",
+        "match": "nixComponents_git = old.nixVersions.nixComponents_git.overrideScope"
+      },
+      "pinned": "devenv's bundled Nix 2.35 built with libgit2 1.9 instead of 2.0",
+      "since": "2026-12-26",
+      "reviewed": "2026-12-26",
+      "review_by": "2027-02-09",
+      "reason": "On nixpkgs_unstable cdaea047 (2026-12-24) devenv 2.4.0 does not build, so ali-desktop does not build: nix-fetchers 2.35 fails with \"'git_status_list' was not declared in this scope\". NixOS/nixpkgs#605333 moved nixVersions.nixComponents_git to libgit2 2.0, and devenv builds its older Nix 2.35 fork from that scope. Reported as NixOS/nixpkgs#606560; the fix, NixOS/nixpkgs#606791, was still open on 2026-12-26.",
+      "removal": "Delete the devenv override in overlays/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.unstable.devenv.",
+      "upstream": "https://github.com/NixOS/nixpkgs/pull/606791",
+      "probe": {
+        "type": "command",
+        "cmd": [
+          "sh",
+          "-c",
+          "nix eval --raw --inputs-from . nixpkgs_unstable#devenv --apply 'd: let dep = name: list: builtins.head (builtins.filter (x: (x.pname or \"\") == name) list); in (dep \"libgit2\" (dep \"nix-fetchers\" (dep \"nix-fetchers-c\" d.buildInputs).propagatedBuildInputs).buildInputs).version' | grep -q '^1[.]'"
+        ],
+        "timeout": 600
+      }
+    },
+    {
       "id": "claude-code-manifest",
       "class": "workaround",
       "kind": "overlay-override",

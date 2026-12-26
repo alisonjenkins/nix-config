@@ -376,6 +376,15 @@ in
               old.postPatch;
           });
 
+          # devenv builds its own Nix 2.35 from nixpkgs' nixComponents_git, which
+          # now uses libgit2 2.0; 2.35 needs 1.9. See pins/registry.json.
+          devenv = mprev.devenv.override (old: {
+            nixVersions = old.nixVersions // {
+              nixComponents_git = old.nixVersions.nixComponents_git.overrideScope
+                (_: _: { inherit (mprev) libgit2; });
+            };
+          });
+
           # QIDI Studio's AppImage reaches libsoup-3 through webkitgtk_4_1, but
           # its FHS env lists webkitgtk itself and nothing else: buildFHSEnv
           # links only the lib dirs of the packages it is handed, not those of
