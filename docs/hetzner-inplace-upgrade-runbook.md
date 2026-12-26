@@ -132,8 +132,11 @@ servers covers the master only.
 Run this from a machine with the `scripts/hetzner-patch/` scripts and the Hetzner API token.
 The owner must be on hand for the unlock prompt.
 
+`MASTER_IP` is the public address, printed by `hcloud server ip 165673643`. The Tailscale name does not
+work here: Tailscale keeps its state on the locked volume, so it is down until the unlock.
+
 ```sh
-scripts/hetzner-patch/patch-node.sh --host hetzner-k8s-master-1 --server-id 165673643 --toplevel <path> --approve --unlock-via public --health-cmd 'sudo -n k3s kubectl get --raw=/readyz'
+scripts/hetzner-patch/patch-node.sh --host ali@MASTER_IP --server-id 165673643 --toplevel <path> --approve --unlock-via public --health-cmd 'sudo -n k3s kubectl get --raw=/readyz'
 ```
 
 | Flag | Meaning |
@@ -250,7 +253,7 @@ drops them for several minutes, a rebootless one should not.
    been seen passing end to end here.
 5. Record before-values: `sudo k3s kubectl get pods -A` restart counts, `uname -r`, `cat /proc/sys/kernel/random/boot_id`.
 6. Dry run, which changes nothing:
-   `scripts/hetzner-patch/patch-node.sh --host hetzner-k8s-master-1 --server-id 165673643 --toplevel <path> --dry-run`
+   `scripts/hetzner-patch/patch-node.sh --host ali@MASTER_IP --server-id 165673643 --toplevel <path> --dry-run`
    Read the plan: it says whether the live or the reboot path applies.
 7. Refusal check: run the same command without `--approve` and without `--dry-run`. It must exit 2 at G1.
 8. Real run: the command in "Patching the master", with `--approve`.
