@@ -15,6 +15,7 @@
             pkgs.coreutils
             pkgs.gnugrep
             pkgs.jq
+            pkgs.openssl
           ];
         } ''
         cp -r ${src}/.github/scripts work
