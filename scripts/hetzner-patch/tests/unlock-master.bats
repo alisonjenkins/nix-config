@@ -207,3 +207,38 @@ setup() {
   last="$(grep -l systemd-reply-password "$FX"/calls/argv.* | sort | tail -n 1)"
   grep -qF -- "$CANARY" "$(unlock_call_stdin "$last")"
 }
+
+# -----------------------------------------------------------------------------
+# --old-boot-id: the system that is still shutting down does not count
+# -----------------------------------------------------------------------------
+
+@test "--old-boot-id: the old system reporting unlocked is waited out, then the new prompt is answered" {
+  unlock_set_passphrase "$CANARY" "$CANARY"
+  unlock_add_prompt a "/run/systemd/ask-password//sck.one"
+  echo 2 >"$FX/remote/old-probes"
+  unlock_run --host m1 --via public --approve --old-boot-id "$(cat "$FX/remote/old-boot-id")"
+  [ "$status" -eq 0 ]
+  [ "$(unlock_reply_calls)" -eq 1 ]
+  [[ "$output" == *"status=old-boot"* ]]
+  [[ "$output" == *"status=unlocked host=m1 sent=1"* ]]
+}
+
+@test "--old-boot-id: a host that never reboots exits 3, not 0" {
+  : >"$FX/remote/mapper"
+  unlock_run --host m1 --via public --approve --wait-prompt 30 --old-boot-id "$(cat "$FX/remote/boot-id")"
+  [ "$status" -eq 3 ]
+  [ "$(unlock_reply_calls)" -eq 0 ]
+}
+
+@test "--old-boot-id: a new boot that is already unlocked exits 0" {
+  : >"$FX/remote/mapper"
+  unlock_run --host m1 --via public --approve --old-boot-id "$(cat "$FX/remote/old-boot-id")"
+  [ "$status" -eq 0 ]
+  [ "$(unlock_reply_calls)" -eq 0 ]
+}
+
+@test "--old-boot-id: a value that is not a boot ID exits 2 before any ssh call" {
+  unlock_run --host m1 --via public --approve --old-boot-id 'x; reboot'
+  [ "$status" -eq 2 ]
+  [ "$(unlock_ssh_calls)" -eq 0 ]
+}

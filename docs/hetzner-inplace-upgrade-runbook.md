@@ -90,7 +90,8 @@ servers covers the master only.
    ssh ali@TWIN_HOST "sudo nix-env -p /nix/var/nix/profiles/system --set <toplevel> && sudo <toplevel>/bin/switch-to-configuration boot"
    ```
 
-6. Confirm the new entry exists. Note its ID, for example `nixos-generation-2.conf`:
+6. Confirm the new entry exists. Note its ID and use it as `NEW_ENTRY` below. It is
+   `nixos-<sha256>.conf` on NixOS 26.11, `nixos-generation-2.conf` before that:
 
    ```sh
    ssh ali@TWIN_HOST 'sudo bootctl list'
@@ -99,7 +100,7 @@ servers covers the master only.
 7. Set the new entry as a one-shot, then reboot:
 
    ```sh
-   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot nixos-generation-2.conf && sudo systemctl reboot'
+   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot NEW_ENTRY && sudo systemctl reboot'
    ```
 
 8. After the server answers, check that the one-shot booted and that the default did not
@@ -114,14 +115,14 @@ servers covers the master only.
    Rehearsal measured about 20 seconds:
 
    ```sh
-   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot nixos-generation-2.conf'
+   ssh ali@TWIN_HOST 'sudo bootctl set-oneshot NEW_ENTRY'
    hcloud server reset TWIN_ID
    ```
 
 10. Confirm the default boots, and set it explicitly:
 
     ```sh
-    ssh ali@TWIN_HOST 'sudo bootctl set-default nixos-generation-2.conf'
+    ssh ali@TWIN_HOST 'sudo bootctl set-default NEW_ENTRY'
     ```
 
 11. Delete the throwaway server when the owner agrees. Record the result in the run notes.
@@ -131,8 +132,11 @@ servers covers the master only.
 Run this from a machine with the `scripts/hetzner-patch/` scripts and the Hetzner API token.
 The owner must be on hand for the unlock prompt.
 
+`MASTER_IP` is the public address, printed by `hcloud server ip 165673643`. The Tailscale name does not
+work here: Tailscale keeps its state on the locked volume, so it is down until the unlock.
+
 ```sh
-scripts/hetzner-patch/patch-node.sh --host hetzner-k8s-master-1 --server-id 165673643 --toplevel <path> --approve --unlock-via public --health-cmd 'sudo -n k3s kubectl get --raw=/readyz'
+scripts/hetzner-patch/patch-node.sh --host ali@MASTER_IP --server-id 165673643 --toplevel <path> --approve --unlock-via public --health-cmd 'sudo -n k3s kubectl get --raw=/readyz'
 ```
 
 | Flag | Meaning |
@@ -199,7 +203,7 @@ file is gone.
 `unlock-master.sh` unlocks the state volume and waits until the host answers SSH.
 
 ```sh
-unlock-master.sh --host HOST --via public|edge [--jump JUMPHOST] [--approve] [--wait-prompt SECS=600] [--wait-unlock SECS=120] [--max-attempts N=2]
+unlock-master.sh --host HOST --via public|edge [--jump JUMPHOST] [--approve] [--wait-prompt SECS=600] [--wait-unlock SECS=120] [--max-attempts N=2] [--old-boot-id ID]
 ```
 
 The passphrase comes from the environment variable `UNLOCK_PASSPHRASE_CMD`. Its default is
@@ -209,6 +213,9 @@ the passphrase or puts it on a command line.
 The script waits for the pending `systemd-ask-password` prompt. It reads the `Socket=` value from
 the matching `/run/systemd/ask-password/ask.*` file, then sends the passphrase on stdin to
 `systemd-reply-password 1 <socket path>`. This mechanism was proven on the throwaway twin on 2026-10-31.
+
+`patch-node.sh` passes `--old-boot-id`, the boot ID it read before the reboot. A host that still
+reports that ID has not rebooted yet, so its open volume does not count as unlocked.
 
 | Code | Meaning |
 |---|---|
@@ -246,7 +253,7 @@ drops them for several minutes, a rebootless one should not.
    been seen passing end to end here.
 5. Record before-values: `sudo k3s kubectl get pods -A` restart counts, `uname -r`, `cat /proc/sys/kernel/random/boot_id`.
 6. Dry run, which changes nothing:
-   `scripts/hetzner-patch/patch-node.sh --host hetzner-k8s-master-1 --server-id 165673643 --toplevel <path> --dry-run`
+   `scripts/hetzner-patch/patch-node.sh --host ali@MASTER_IP --server-id 165673643 --toplevel <path> --dry-run`
    Read the plan: it says whether the live or the reboot path applies.
 7. Refusal check: run the same command without `--approve` and without `--dry-run`. It must exit 2 at G1.
 8. Real run: the command in "Patching the master", with `--approve`.

@@ -12,6 +12,8 @@ unlock_setup() {
   BIN="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$FX/remote/ask" "$FX/calls" "$BIN"
   printf '%s\n' 1800000000 >"$FX/clock"
+  printf '%s\n' 22222222-2222-4222-8222-222222222222 >"$FX/remote/boot-id"
+  printf '%s\n' 11111111-1111-4111-8111-111111111111 >"$FX/remote/old-boot-id"
   bash_path="$(command -v bash)"
   real_date="$(command -v date)"
 
@@ -60,6 +62,11 @@ case "$cmd" in
   *mountpoint*)
     probes=$(( $(cat "$fx/remote/probes" 2>/dev/null || echo 0) + 1 ))
     printf '%s\n' "$probes" >"$fx/remote/probes"
+    if [[ -f "$fx/remote/old-probes" ]] && (( probes <= $(cat "$fx/remote/old-probes") )); then
+      printf 'boot-id %s\nunlocked\n' "$(cat "$fx/remote/old-boot-id")"
+      exit 0
+    fi
+    echo "boot-id $(cat "$fx/remote/boot-id")"
     if [[ -e "$fx/remote/mapper" ]]; then echo unlocked; fi
     hide=0
     if [[ -f "$fx/remote/appear-after" ]] && (( probes <= $(cat "$fx/remote/appear-after") )); then

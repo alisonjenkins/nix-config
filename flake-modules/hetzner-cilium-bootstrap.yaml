@@ -10,9 +10,10 @@ metadata:
 spec:
   repo: https://helm.cilium.io/
   chart: cilium
-  version: "1.19.5"
+  version: "1.20.6"
   targetNamespace: kube-system
   bootstrap: true
+  failurePolicy: abort
   valuesContent: |-
     # kube-proxy replacement [V4]. Shared API address reachable by ALL nodes:
     # the CP's stable Hetzner private IP (tofu-pinned, survives replace) [T10].
