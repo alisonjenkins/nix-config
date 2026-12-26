@@ -25,6 +25,7 @@ stream_mode.other_active_outputs = lambda name: None
 # Holds a real inhibitor on the session bus; never let a test reach it.
 real_hold_idle_inhibit = stream_mode.hold_idle_inhibit
 stream_mode.hold_idle_inhibit = lambda reason: None
+real_set_output_mode = stream_mode.set_output_mode
 
 _state_dir = None
 
@@ -40,6 +41,11 @@ def setUpModule():
     global _state_dir
     _state_dir = tempfile.TemporaryDirectory()
     stream_mode.STATE = os.path.join(_state_dir.name, "clients.json")
+    stream_mode.TARGET_FILE = os.path.join(_state_dir.name, "target")
+    stream_mode.TARGET_JSON_FILE = stream_mode.TARGET_FILE + ".json"
+    # One unstubbed call turned the real `steam` output on from a commit hook.
+    stream_mode.set_output_mode = lambda name, width, height, refresh: True
+    stream_mode.set_output_enabled = lambda name, enabled: True
 
 
 def tearDownModule():
@@ -772,7 +778,7 @@ class TestSetOutputMode(unittest.TestCase):
         stream_mode.subprocess.run, stream_mode.niri_env = self._real
 
     def test_the_mode_is_set_once(self):
-        self.assertTrue(stream_mode.set_output_mode("steam", 1728, 1080, 60))
+        self.assertTrue(real_set_output_mode("steam", 1728, 1080, 60))
         self.assertEqual([c[-1] for c in self.calls], ["1728x1080@60"])
 
 
