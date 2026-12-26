@@ -851,6 +851,9 @@ in {
             # Plymouth starts on simpledrm, then amdgpu replaces it mid-boot (visible flicker).
             # Without simpledrm, Plymouth waits for amdgpu, which is already in the initrd.
             "initcall_blacklist=simpledrm_platform_driver_init"
+
+            # Off by default in this kernel, which loses the log of a panic.
+            "efi_pstore.pstore_disable=0"
           ];
 
           loader = {
@@ -879,6 +882,8 @@ in {
               group = "clamav";
               mode = "0755";
             }
+            # Panic logs that systemd-pstore moves out of EFI variables.
+            "/var/lib/systemd/pstore"
           ];
 
           etc = {

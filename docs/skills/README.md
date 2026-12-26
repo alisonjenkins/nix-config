@@ -45,3 +45,11 @@ history.
 | # | Decision | Status |
 |---|---|---|
 | [0001](testing/adr/0001-mutants-cap-lints-keep-linker-out-of-rustflags.md) | Choose the linker with `linker`, not rustflags, when cargo-mutants caps lints | Accepted |
+
+## vr-retrofit
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](vr-retrofit/adr/0001-climb-from-a-virtual-screen-to-in-world.md) | Climb from a virtual screen to in-world VR, one mode at a time | Accepted |
+| [0002](vr-retrofit/adr/0002-measure-without-a-headset-then-ask-for-a-verdict.md) | Measure without a headset, then ask for the user's verdict | Accepted |
+| [0003](vr-retrofit/adr/0003-add-documented-rules-beside-observed-ones.md) | Add documented rules beside the ones retrofits taught | Accepted |
