@@ -85,6 +85,9 @@ struct Fake {
     train_skipped_polls: u32,
     /// Push this new head to a PR's branch when a train's CI is first read.
     push_during_ci: Option<(u64, String)>,
+    /// While train N (1-based) runs CI: drop a PR from the queue, and push a
+    /// new head to another.
+    during_train: Option<(usize, u64, (u64, String))>,
 }
 
 impl Fake {
@@ -123,6 +126,7 @@ impl Fake {
             empty_queue_on_move: false,
             train_skipped_polls: 0,
             push_during_ci: None,
+            during_train: None,
         }
     }
 
@@ -250,6 +254,16 @@ impl Host for Fake {
     fn check_runs(&mut self, sha: &str) -> HostResult<Vec<CheckRun>> {
         if sha.starts_with("train") {
             self.prs.append(&mut self.late);
+            if let Some((at, _, _)) = &self.during_train {
+                if *at == self.trains.len() {
+                    let (_, dropped, (number, head)) = self.during_train.take().unwrap();
+                    self.prs.retain(|pr| pr.number != dropped);
+                    self.tracking.insert(format!("feat-{number}"), head.clone());
+                    for pr in self.prs.iter_mut().filter(|pr| pr.number == number) {
+                        pr.head_ref_oid.clone_from(&head);
+                    }
+                }
+            }
             if let Some((number, head)) = self.push_during_ci.take() {
                 self.tracking.insert(format!("feat-{number}"), head.clone());
                 for pr in self.prs.iter_mut().filter(|pr| pr.number == number) {
@@ -661,6 +675,34 @@ fn a_lone_pr_pushed_during_its_red_ci_is_tested_again_not_labelled() {
     assert!(host.said("PR #1: head moved from h1 to fix1"));
     assert_eq!(host.trains, ["h1", "fix1"], "{:?}", host.trains);
     assert_eq!(host.landed().len(), 1, "{:?}", host.calls);
+}
+
+#[test]
+fn a_lone_pr_that_leaves_the_queue_lets_the_next_pr_be_read_again() {
+    // Train h1,h2 fails because of PR #1, so #1 runs alone. During that CI
+    // #1 leaves the queue and #2's author pushes. #1 gets no label, and #2
+    // must board on its new head, not the one read at the start of the pass.
+    let mut host = Fake::new(&[1, 2]);
+    host.bad.insert(head_of(1));
+    host.during_train = Some((2, 1, (2, "fix2".into())));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+    assert!(host.said("PR #1: left the queue before its train was built"));
+    assert_eq!(host.trains, ["h1,h2", "h1", "fix2"], "{:?}", host.trains);
+    assert_eq!(host.landed().len(), 1, "{:?}", host.calls);
+}
+
+#[test]
+fn a_lone_pr_pushed_during_every_red_ci_stops_at_the_rebuild_limit() {
+    let mut host = Fake::new(&[1]);
+    host.bad.insert(head_of(1));
+    host.bad.insert("fix1".into());
+    host.push_during_ci = Some((1, "fix1".into()));
+    let mut one = cfg();
+    one.max_rebuilds = 0;
+    let err = run(&one, false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("pushed during its train's CI"), "{err}");
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
 }
 
 #[test]

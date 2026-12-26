@@ -784,7 +784,23 @@ impl<H: Host> Run<'_, H> {
                             // test the new one instead of labelling it.
                             let built_head = self.info(bad)?.head;
                             members = self.refresh_members(&[bad])?;
-                            if members.is_empty() || self.info(bad)?.head != built_head {
+                            if members.is_empty() {
+                                // It left the queue. The queue read covered
+                                // only this PR, so the next one still needs
+                                // its own refresh: leave queue_fresh false.
+                                break;
+                            }
+                            if self.info(bad)?.head != built_head {
+                                rebuilds = rebuilds.saturating_add(1);
+                                self.rebuild_limit(
+                                    rebuilds,
+                                    &format!(
+                                        "PR #{bad} was pushed during its train's CI more than QUEUE_MAX_REBUILDS ({}) times",
+                                        self.cfg.max_rebuilds
+                                    ),
+                                )?;
+                                // Only this PR boards the rebuild, and its
+                                // head was just read.
                                 self.queue_fresh = true;
                                 continue;
                             }
