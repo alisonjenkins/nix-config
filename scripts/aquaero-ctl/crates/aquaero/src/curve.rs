@@ -5,10 +5,6 @@ use serde::Deserialize;
 
 use crate::error::CurveError;
 
-/// v1 drives the radiator fans (fan 4) from the coolant sensor (Sensor 1).
-pub const SUPPORTED_FAN: usize = 4;
-pub const SUPPORTED_SENSOR: usize = 1;
-
 /// Highest temperature a curve may use. The device's own limit is not known;
 /// this keeps values in a range that makes sense for coolant.
 const MAX_TEMP: f64 = 100.0;
@@ -22,28 +18,39 @@ pub struct Point {
     pub percent: f64,
 }
 
+/// How the aquaero drives a fan output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FanMode {
+    /// The fans are powered from elsewhere; the aquaero sends only the signal.
+    Pwm,
+    /// The aquaero powers the fans from its own output.
+    Power,
+}
+
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FanCurve {
     pub fan: usize,
     pub sensor: usize,
+    /// The curve controller (1-based) that holds the curve. Unset: the one
+    /// the fan follows now, else the first one no fan follows.
+    #[serde(default)]
+    pub controller: Option<usize>,
+    /// Unset: PWM on a fan that can send it, else the fan's power mode.
+    #[serde(default)]
+    pub mode: Option<FanMode>,
     /// The floor: the fans never run slower than this.
     pub min_percent: f64,
     pub points: Vec<Point>,
 }
 
 impl FanCurve {
-    /// Checks the curve against the rules in the data model. `max_points` is
-    /// how many points the device holds. Every failure names the value.
+    /// Checks the curve's shape against the rules in the data model.
+    /// `max_points` is how many points the device holds. Whether the fan,
+    /// sensor and controller exist is the plan's check, against the profile.
+    /// Every failure names the value.
     pub fn validate(&self, max_points: usize) -> Result<(), CurveError> {
-        if self.fan != SUPPORTED_FAN {
-            return Err(CurveError::FanNotSupported { fan: self.fan });
-        }
-        if self.sensor != SUPPORTED_SENSOR {
-            return Err(CurveError::SensorNotSupported {
-                sensor: self.sensor,
-            });
-        }
         finite("the minimum percent", self.min_percent)?;
         if !(0.0..=100.0).contains(&self.min_percent) {
             return Err(CurveError::MinPercentOutOfRange {

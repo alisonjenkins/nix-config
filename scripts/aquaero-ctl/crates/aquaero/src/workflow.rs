@@ -1,4 +1,4 @@
-//! The whole sequence for one desired curve: read the device, check a profile
+//! The whole sequence for a set of desired curves: read the device, check a profile
 //! exists for its configuration, validate and plan, then either report the
 //! drift (check mode) or back up, write, save and read back.
 
@@ -9,7 +9,7 @@ use crate::curve::FanCurve;
 use crate::error::{ApplyError, HidError, PlanError, ProfileError};
 use crate::hid::{read_config, HidDevice};
 use crate::identity;
-use crate::plan::{build_plan, Plan};
+use crate::plan::{plan_fans, Plan, Sharing};
 use crate::profile::Profile;
 use crate::snapshot::SnapshotPaths;
 use crate::timestamp::UtcTimestamp;
@@ -65,13 +65,14 @@ pub enum WorkflowError {
 /// Reads the device and plans the change. Writes nothing.
 pub fn plan_for_device(
     device: &mut dyn HidDevice,
-    curve: &FanCurve,
+    curves: &[FanCurve],
+    sharing: Sharing,
 ) -> Result<(Profile, Plan), WorkflowError> {
     let config = read_config(device).map_err(|source| WorkflowError::Read { source })?;
     let profile = Profile::for_data_version(identity::data_version(&config))
         .map_err(|source| WorkflowError::NoProfile { source })?;
-    let plan =
-        build_plan(&config, curve, &profile).map_err(|source| WorkflowError::Plan { source })?;
+    let plan = plan_fans(&config, curves, &profile, sharing)
+        .map_err(|source| WorkflowError::Plan { source })?;
     Ok((profile, plan))
 }
 
@@ -79,12 +80,13 @@ pub fn plan_for_device(
 /// nothing is written and no backup is made.
 pub fn apply_desired(
     device: &mut dyn HidDevice,
-    curve: &FanCurve,
+    curves: &[FanCurve],
+    sharing: Sharing,
     check: bool,
     backup_dir: &Path,
     now: UtcTimestamp,
 ) -> Result<Outcome, WorkflowError> {
-    let (profile, plan) = plan_for_device(device, curve)?;
+    let (profile, plan) = plan_for_device(device, curves, sharing)?;
     let info = ProfileInfo {
         data_version: profile.data_version(),
         firmware: profile.firmware(),

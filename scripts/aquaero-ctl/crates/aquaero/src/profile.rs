@@ -32,6 +32,7 @@ struct FanLayout {
     mode_power: u8,
     mode_speed: u8,
     mode_pwm: u8,
+    pwm_fans: Vec<usize>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -215,6 +216,17 @@ impl Profile {
         self.fan.mode_pwm
     }
 
+    /// The control mode byte that means "power controlled": the aquaero
+    /// powers the fan from its own output.
+    pub fn power_mode(&self) -> u8 {
+        self.fan.mode_power
+    }
+
+    /// Whether fan `fan` (1-based) can send a PWM signal.
+    pub fn supports_pwm(&self, fan: usize) -> bool {
+        self.fan.pwm_fans.contains(&fan)
+    }
+
     /// A control mode byte in words.
     pub fn describe_mode(&self, mode: u8) -> String {
         if mode == self.fan.mode_power {
@@ -279,6 +291,15 @@ impl Profile {
         (1..=sensors).find(|n| self.sensor_source(*n).ok() == Some(source))
     }
 
+    /// The curve controller (1-based) that `source` names, if it names one.
+    pub fn curve_of_source(&self, source: u16) -> Option<usize> {
+        if source == NO_SOURCE {
+            return None;
+        }
+        let curves = usize::from(self.sources.curve_count);
+        (1..=curves).find(|n| self.curve_source(*n).ok() == Some(source))
+    }
+
     /// A source number in words, for showing to the owner.
     pub fn describe_source(&self, source: u16) -> String {
         if source == NO_SOURCE {
@@ -287,8 +308,7 @@ impl Profile {
         if let Some(n) = self.sensor_of_source(source) {
             return format!("sensor {n} (source {source:#06x})");
         }
-        let curves = usize::from(self.sources.curve_count);
-        if let Some(n) = (1..=curves).find(|n| self.curve_source(*n).ok() == Some(source)) {
+        if let Some(n) = self.curve_of_source(source) {
             return format!("curve controller {n} (source {source:#06x})");
         }
         format!("source {source:#06x}")

@@ -214,8 +214,34 @@ pub enum PlanError {
         source: ProfileError,
     },
 
-    #[error("curve controller {slot} already drives fan {fan}; v1 will not take it over")]
+    #[error(
+        "curve controller {slot} also drives fan {fan}, which this change does not include; include fan {fan} with the same curve, or pick another controller"
+    )]
     CurveInUse { slot: usize, fan: usize },
+
+    #[error("fan {fan} is listed more than once")]
+    FanTwice { fan: usize },
+
+    #[error("no curve controller is free for fan {fan}; name one with its controller setting")]
+    NoFreeController { fan: usize },
+
+    #[error(
+        "fans {first} and {second} share curve controller {slot} but need different curves; give them the same sensor, points and range, or separate controllers"
+    )]
+    ControllerConflict {
+        slot: usize,
+        first: usize,
+        second: usize,
+    },
+
+    #[error("fan {fan} cannot send a PWM signal on this device; use the power mode")]
+    PwmNotSupported { fan: usize },
+
+    #[error("fan {fan} is {mode}; set its mode to pwm or power to drive it from a curve")]
+    ModeNotEditable { fan: usize, mode: String },
+
+    #[error("curve controller {slot} follows {source_name}, not a temperature sensor; this tool edits sensor curves only")]
+    CurveSourceNotSensor { slot: usize, source_name: String },
 
     #[error("point {index}: {value} % is above this fan's maximum of {max} %")]
     PercentAboveFanMaximum { index: usize, value: f64, max: f64 },
@@ -227,12 +253,6 @@ pub enum PlanError {
 /// A fan curve that must not be written. Each variant names the offending value.
 #[derive(Debug, Error)]
 pub enum CurveError {
-    #[error("fan {fan} is not supported; v1 drives fan 4 only")]
-    FanNotSupported { fan: usize },
-
-    #[error("temperature sensor {sensor} is not supported; v1 uses sensor 1 only")]
-    SensorNotSupported { sensor: usize },
-
     #[error("{what} is {value}, which is not a number")]
     NotFinite { what: &'static str, value: f64 },
 

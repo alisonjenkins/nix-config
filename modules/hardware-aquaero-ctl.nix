@@ -7,18 +7,21 @@
 with lib; let
   cfg = config.hardware.aquaeroCtl;
 
-  # What v1 can drive: the radiator fans (fan 4) from the coolant sensor
-  # (Sensor 1). The device holds exactly 16 curve points.
-  supportedFan = "4";
-  supportedSensor = 1;
+  # The aquaero 5 layout the tool knows (profile 1200): four fan outputs,
+  # four curve controllers of 16 points each, 64 sensors. Only fan 4 can
+  # send a PWM signal; fans 1 to 3 are power controlled.
+  fanCount = 4;
+  controllerCount = 4;
+  sensorCount = 64;
   maxPoints = 16;
+  pwmFans = ["4"];
 
   desired = {
     device_serial = cfg.serial;
     inherit (cfg) mode;
     fans =
       mapAttrs (_: fan: {
-        inherit (fan) sensor;
+        inherit (fan) sensor controller mode;
         min_percent = fan.minPercent;
         points = map (point: {inherit (point) temp percent;}) fan.points;
       })
@@ -35,8 +38,10 @@ with lib; let
     percents = map (point: point.percent) fan.points;
     pairs = list: zipLists (take (length list - 1) list) (drop 1 list);
   in
-    optional (n != supportedFan) "${where}: fan ${n} is not supported; v1 drives fan ${supportedFan} only"
-    ++ optional (fan.sensor != supportedSensor) "${where}.sensor: sensor ${toString fan.sensor} is not supported; v1 uses sensor ${toString supportedSensor} only"
+    optional (!(elem n (map toString (range 1 fanCount)))) "${where}: there is no fan ${n}; the aquaero has fans 1 to ${toString fanCount}"
+    ++ optional (fan.sensor < 1 || fan.sensor > sensorCount) "${where}.sensor: there is no sensor ${toString fan.sensor}; the aquaero has sensors 1 to ${toString sensorCount}"
+    ++ optional (fan.controller != null && (fan.controller < 1 || fan.controller > controllerCount)) "${where}.controller: there is no curve controller ${toString fan.controller}; the aquaero has 1 to ${toString controllerCount}"
+    ++ optional (fan.mode == "pwm" && !(elem n pwmFans)) "${where}.mode: fan ${n} cannot send a PWM signal; only fan ${concatStringsSep ", " pwmFans} can, so use power"
     ++ optional (fan.minPercent < 0 || fan.minPercent > 100) "${where}.minPercent: ${toString fan.minPercent} is outside 0 to 100"
     ++ optional (length fan.points < 2) "${where}.points: a curve needs at least 2 points, got ${toString (length fan.points)}"
     ++ optional (length fan.points > maxPoints) "${where}.points: the device holds at most ${toString maxPoints} points, got ${toString (length fan.points)}"
@@ -56,7 +61,21 @@ with lib; let
         optional (pair.snd < pair.fst) "${where}.points: percent ${toString pair.snd} is below the previous point's ${toString pair.fst}"
     ) (pairs percents);
 
-  allProblems = concatLists (mapAttrsToList problemsFor cfg.fans);
+  # Fans that name one curve controller all follow it, so they must ask for
+  # the same curve.
+  sharingProblems = let
+    named = filterAttrs (_: fan: fan.controller != null) cfg.fans;
+    byController = groupBy (n: toString named.${n}.controller) (attrNames named);
+    curveOf = n: {inherit (named.${n}) sensor points;};
+  in
+    concatLists (mapAttrsToList (
+        slot: fans:
+          optional (length (unique (map curveOf fans)) > 1)
+          "hardware.aquaeroCtl.fans: fans ${concatStringsSep ", " fans} share curve controller ${slot} but ask for different sensors or points; give them the same curve or different controllers"
+      )
+      byController);
+
+  allProblems = concatLists (mapAttrsToList problemsFor cfg.fans) ++ sharingProblems;
 in {
   options.hardware.aquaeroCtl = {
     enable = mkEnableOption "writing a fan curve to an Aquacomputer aquaero fan controller (stored on the device)";
@@ -125,12 +144,32 @@ in {
 
     fans = mkOption {
       default = {};
-      description = "Fan curves, by fan number. v1 supports fan 4 only.";
+      description = ''
+        Fan curves, by fan number (1 to 4). Writes to fans 1 to 3 and to curve
+        controllers 2 to 4 have not been tried on the hardware yet.
+      '';
       type = types.attrsOf (types.submodule {
         options = {
           sensor = mkOption {
             type = types.int;
-            description = "The temperature sensor that drives the fan (v1: sensor 1, the coolant).";
+            description = "The temperature sensor that drives the fan, 1 to 64.";
+          };
+          controller = mkOption {
+            type = types.nullOr types.int;
+            default = null;
+            description = ''
+              The curve controller (1 to 4) the fan follows. null keeps the one
+              it follows now, or takes one no fan uses. Fans that name the same
+              controller must ask for the same curve.
+            '';
+          };
+          mode = mkOption {
+            type = types.nullOr (types.enum ["pwm" "power"]);
+            default = null;
+            description = ''
+              How the fan output is driven. null means PWM on a fan that can
+              send it (fan 4) and power control on the others.
+            '';
           };
           minPercent = mkOption {
             type = types.int;
@@ -161,7 +200,7 @@ in {
       [
         {
           assertion = cfg.fans != {};
-          message = "hardware.aquaeroCtl.fans: configure at least one fan (v1 supports fan ${supportedFan})";
+          message = "hardware.aquaeroCtl.fans: configure at least one fan";
         }
       ]
       ++ map (message: {

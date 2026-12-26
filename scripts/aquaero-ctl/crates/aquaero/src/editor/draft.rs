@@ -1,7 +1,7 @@
 //! The curve being edited. Values are kept in hundredths, as the device
 //! stores them, so repeated steps add up exactly.
 
-use crate::curve::{FanCurve, Point};
+use crate::curve::{FanCurve, FanMode, Point};
 
 /// Highest temperature (100 °C) and percentage (100 %), in hundredths.
 pub const MAX_HUNDREDTHS: i64 = 10_000;
@@ -29,6 +29,9 @@ pub enum Row {
 pub struct Draft {
     pub fan: usize,
     pub sensor: usize,
+    /// The curve controller the fan follows, and how it is driven.
+    pub controller: Option<usize>,
+    pub mode: Option<FanMode>,
     pub min: i64,
     /// (temperature, fan power), both in hundredths.
     pub points: Vec<(i64, i64)>,
@@ -39,6 +42,8 @@ impl Draft {
         Self {
             fan: curve.fan,
             sensor: curve.sensor,
+            controller: curve.controller,
+            mode: curve.mode,
             min: hundredths(curve.min_percent),
             points: curve
                 .points
@@ -52,6 +57,8 @@ impl Draft {
         FanCurve {
             fan: self.fan,
             sensor: self.sensor,
+            controller: self.controller,
+            mode: self.mode,
             min_percent: units(self.min),
             points: self
                 .points
@@ -125,4 +132,13 @@ fn hundredths(value: f64) -> i64 {
 
 fn units(hundredths: i64) -> f64 {
     hundredths as f64 / 100.0
+}
+
+/// How a draft's mode reads on screen.
+pub fn mode_name(mode: Option<FanMode>) -> &'static str {
+    match mode {
+        Some(FanMode::Pwm) => "PWM signal",
+        Some(FanMode::Power) => "fan power",
+        None => "unchanged",
+    }
 }

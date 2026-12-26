@@ -2,9 +2,8 @@
 //! steps. Each frame first collects what was asked, then runs it, so no
 //! widget holds the session while it changes.
 
-use aquaero::curve::SUPPORTED_FAN;
-use aquaero::editor::draft::Draft;
-use aquaero::editor::session::{Screen, Session, Status, UNLISTED_BYTES};
+use aquaero::editor::draft::{mode_name, Draft};
+use aquaero::editor::session::{sharing_text, Screen, Session, Status, UNLISTED_BYTES};
 use aquaero::live_feed::{self, LiveFeed, LiveState};
 use aquaero::plan::Plan;
 use aquaero::show::ShownCurve;
@@ -43,6 +42,8 @@ enum Step {
     Reload,
     SetPoint(usize, f64, f64),
     SetMin(f64),
+    NextController,
+    ToggleMode,
 }
 
 pub struct GuiApp {
@@ -136,6 +137,8 @@ impl GuiApp {
                     draft.set_min(percent);
                 }
             }),
+            Step::NextController => self.model.act(|session, _| session.next_controller()),
+            Step::ToggleMode => self.model.act(|session, _| session.toggle_mode()),
         }
     }
 
@@ -265,17 +268,18 @@ fn draw_overview(
                 ));
             }
         }
-        if fan.fan == SUPPORTED_FAN {
-            if ui
-                .button(format!("Edit the fan {SUPPORTED_FAN} curve"))
-                .clicked()
-            {
-                steps.push(Step::Edit);
+        match session.draft() {
+            Ok(_) => {
+                if ui
+                    .button(format!("Edit the fan {} curve", fan.fan))
+                    .clicked()
+                {
+                    steps.push(Step::Edit);
+                }
             }
-        } else {
-            ui.label(format!(
-                "only fan {SUPPORTED_FAN} can be edited in this version"
-            ));
+            Err(why) => {
+                ui.label(format!("fan {}'s curve cannot be edited: {why}", fan.fan));
+            }
         }
     }
     ui.separator();
@@ -364,10 +368,32 @@ fn draw_editor(
             return;
         }
     };
-    ui.heading(format!("Fan {} power curve", draft.fan));
+    ui.heading(format!("Fan {} curve", draft.fan));
+    ui.horizontal(|ui| {
+        let slot = draft
+            .controller
+            .map_or_else(|| "next free".to_owned(), |slot| slot.to_string());
+        ui.label(format!("curve controller {slot}"));
+        if ui.button("Next controller").clicked() {
+            steps.push(Step::NextController);
+        }
+        ui.label(format!("mode: {}", mode_name(draft.mode)));
+        if ui
+            .add_enabled(
+                session.can_pwm(draft.fan),
+                egui::Button::new("Switch PWM / power"),
+            )
+            .clicked()
+        {
+            steps.push(Step::ToggleMode);
+        }
+    });
     ui.label("drag a point, or type a value below");
     draw_draft_plot(ui, draft, dragging, steps);
     draw_draft_values(ui, draft, steps);
+    if let Some(sharing) = session.draft_sharing() {
+        ui.colored_label(STALE, sharing);
+    }
     let problem = session.draft_problem();
     if let Some(problem) = &problem {
         ui.colored_label(ERROR, problem.as_str());
@@ -490,6 +516,9 @@ fn draw_review(ui: &mut egui::Ui, plan: &Plan, steps: &mut Vec<Step>) {
     ui.heading("This will be written to the device");
     draw_changes(ui, plan);
     ui.separator();
+    if let Some(sharing) = sharing_text(&plan.shared) {
+        ui.colored_label(STALE, sharing);
+    }
     if !plan.untouched_equal {
         ui.colored_label(ERROR, UNLISTED_BYTES);
     }

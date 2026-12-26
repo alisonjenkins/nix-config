@@ -9,10 +9,10 @@
 
 //! Plans computed against dumps of the real device.
 
-use aquaero::curve::{FanCurve, Point};
+use aquaero::curve::{FanCurve, FanMode, Point};
 use aquaero::diff::{diff, VolatileSet};
 use aquaero::error::{CurveError, PlanError};
-use aquaero::plan::{build_plan, managed_curve};
+use aquaero::plan::{build_plan, fans_on_controller, managed_curve, plan_fans, Shared, Sharing};
 use aquaero::profile::Profile;
 use aquaero::snapshot::ConfigBytes;
 
@@ -33,6 +33,8 @@ fn desired() -> FanCurve {
     FanCurve {
         fan: 4,
         sensor: 1,
+        controller: None,
+        mode: None,
         min_percent: 30.0,
         points: vec![p(30.0, 30.0), p(40.0, 60.0), p(45.0, 100.0)],
     }
@@ -225,7 +227,9 @@ fn a_curve_controller_another_fan_uses_is_not_taken_over() {
         &fixture("after-reflash.bin"),
         &[(0x244, 0x00), (0x245, 0x58)],
     );
-    let err = build_plan(&config, &desired(), &profile()).unwrap_err();
+    let mut curve = desired();
+    curve.controller = Some(1);
+    let err = build_plan(&config, &curve, &profile()).unwrap_err();
     assert!(
         matches!(err, PlanError::CurveInUse { slot: 1, fan: 3 }),
         "{err:?}"
@@ -273,6 +277,8 @@ fn the_managed_curve_read_back_from_a_written_plan_plans_nothing() {
     let uneven = FanCurve {
         fan: 4,
         sensor: 1,
+        controller: None,
+        mode: None,
         min_percent: 35.0,
         points: vec![p(25.0, 35.0), p(33.3, 41.27), p(50.0, 66.6), p(60.0, 80.0)],
     };
@@ -306,4 +312,250 @@ fn the_managed_curve_keeps_a_foreign_curves_points_as_they_are() {
         .map(|t| f64::from(*t) / 100.0)
         .collect();
     assert_eq!(temps, want);
+}
+
+const FIXTURES: [&str; 5] = [
+    "after-reflash.bin",
+    "before-reflash.bin",
+    "curve-controller-1.bin",
+    "hold-minimum-power-on.bin",
+    "pwm-controlled.bin",
+];
+
+fn curve_for(fan: usize) -> FanCurve {
+    FanCurve { fan, ..desired() }
+}
+
+#[test]
+fn an_unused_curve_controller_is_picked_when_the_fans_own_is_taken() {
+    // Fan 3's source (0x0244) set to curve controller 1.
+    let profile = profile();
+    let config = with_bytes(
+        &fixture("after-reflash.bin"),
+        &[(0x244, 0x00), (0x245, 0x58)],
+    );
+    let plan = build_plan(&config, &desired(), &profile).unwrap();
+    let fan = profile.fan_settings(&plan.intended, 4).unwrap();
+    assert_eq!(fan.source, profile.curve_source(2).unwrap());
+    assert_eq!(
+        fans_on_controller(&plan.intended, &profile, 1).unwrap(),
+        [3]
+    );
+}
+
+#[test]
+fn every_fan_reads_back_and_plans_to_no_change() {
+    let profile = profile();
+    for name in FIXTURES {
+        for fan in 1..=4 {
+            let curve = curve_for(fan);
+            let written = build_plan(&fixture(name), &curve, &profile)
+                .unwrap_or_else(|err| panic!("{name} fan {fan}: {err}"))
+                .intended;
+            let read = managed_curve(&written, &profile, fan).unwrap();
+            assert_eq!(read.fan, fan);
+            let again = build_plan(&written, &read, &profile).unwrap();
+            assert!(
+                again.already_applied,
+                "{name} fan {fan}: {:?}",
+                again.changes
+            );
+        }
+    }
+}
+
+#[test]
+fn fans_1_to_3_stay_power_controlled() {
+    let profile = profile();
+    for name in FIXTURES {
+        for fan in 1..=3 {
+            let plan = build_plan(&fixture(name), &curve_for(fan), &profile).unwrap();
+            let settings = profile.fan_settings(&plan.intended, fan).unwrap();
+            assert_eq!(settings.mode, profile.power_mode(), "{name} fan {fan}");
+        }
+    }
+}
+
+#[test]
+fn pwm_is_refused_on_a_fan_that_cannot_send_it() {
+    let mut curve = curve_for(2);
+    curve.mode = Some(FanMode::Pwm);
+    let err = build_plan(&fixture("after-reflash.bin"), &curve, &profile()).unwrap_err();
+    assert!(
+        matches!(err, PlanError::PwmNotSupported { fan: 2 }),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn fan_4_can_be_set_to_power_mode() {
+    let profile = profile();
+    let mut curve = desired();
+    curve.mode = Some(FanMode::Power);
+    let plan = build_plan(&fixture("pwm-controlled.bin"), &curve, &profile).unwrap();
+    let settings = profile.fan_settings(&plan.intended, 4).unwrap();
+    assert_eq!(settings.mode, profile.power_mode());
+}
+
+#[test]
+fn a_fan_in_speed_mode_needs_its_mode_named() {
+    let profile = profile();
+    // Fan 1's mode byte (0x21b) set to speed controlled.
+    let config = with_bytes(&fixture("after-reflash.bin"), &[(0x21b, 1)]);
+    let err = build_plan(&config, &curve_for(1), &profile).unwrap_err();
+    assert!(
+        matches!(err, PlanError::ModeNotEditable { fan: 1, .. }),
+        "{err:?}"
+    );
+    let mut curve = curve_for(1);
+    curve.mode = Some(FanMode::Power);
+    build_plan(&config, &curve, &profile).unwrap();
+}
+
+#[test]
+fn two_fans_get_their_own_controllers_in_one_write() {
+    let profile = profile();
+    let config = fixture("after-reflash.bin");
+    let plan = plan_fans(
+        &config,
+        &[curve_for(4), curve_for(1)],
+        &profile,
+        Sharing::Refuse,
+    )
+    .unwrap();
+    assert!(plan.untouched_equal);
+    let one = profile.fan_settings(&plan.intended, 1).unwrap().source;
+    let four = profile.fan_settings(&plan.intended, 4).unwrap().source;
+    assert_eq!(one, profile.curve_source(1).unwrap());
+    assert_eq!(four, profile.curve_source(2).unwrap());
+    for fan in [1, 4] {
+        let read = managed_curve(&plan.intended, &profile, fan).unwrap();
+        assert!(
+            build_plan(&plan.intended, &read, &profile)
+                .unwrap()
+                .already_applied
+        );
+    }
+}
+
+#[test]
+fn adding_a_fan_leaves_fan_4_on_its_controller() {
+    let profile = profile();
+    let config = fixture("pwm-controlled.bin");
+    let four = managed_curve(&config, &profile, 4).unwrap();
+    let plan = plan_fans(&config, &[four, curve_for(1)], &profile, Sharing::Refuse).unwrap();
+    assert!(
+        plan.changes.iter().all(|c| !c.name.starts_with("fan 4")),
+        "{:?}",
+        plan.changes
+    );
+    assert!(plan
+        .changes
+        .iter()
+        .all(|c| !c.name.starts_with("curve controller 1")));
+    assert_eq!(
+        fans_on_controller(&plan.intended, &profile, 1).unwrap(),
+        [4]
+    );
+}
+
+#[test]
+fn a_fan_listed_twice_is_refused() {
+    let err = plan_fans(
+        &fixture("after-reflash.bin"),
+        &[curve_for(2), curve_for(2)],
+        &profile(),
+        Sharing::Refuse,
+    )
+    .unwrap_err();
+    assert!(matches!(err, PlanError::FanTwice { fan: 2 }), "{err:?}");
+}
+
+#[test]
+fn fans_sharing_a_controller_must_agree_on_the_curve() {
+    let profile = profile();
+    let config = fixture("after-reflash.bin");
+    let mut one = curve_for(1);
+    one.controller = Some(3);
+    let mut two = curve_for(2);
+    two.controller = Some(3);
+    let plan = plan_fans(
+        &config,
+        &[one.clone(), two.clone()],
+        &profile,
+        Sharing::Refuse,
+    )
+    .unwrap();
+    assert_eq!(
+        fans_on_controller(&plan.intended, &profile, 3).unwrap(),
+        [1, 2]
+    );
+    two.points[0].percent = 40.0;
+    let err = plan_fans(&config, &[one, two], &profile, Sharing::Refuse).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            PlanError::ControllerConflict {
+                slot: 3,
+                first: 1,
+                second: 2
+            }
+        ),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn the_editor_may_share_a_controller_and_is_told_who_else_moves() {
+    let profile = profile();
+    // Fan 4 already on curve controller 1.
+    let config = fixture("pwm-controlled.bin");
+    let mut curve = curve_for(1);
+    curve.controller = Some(1);
+    let err = plan_fans(
+        &config,
+        std::slice::from_ref(&curve),
+        &profile,
+        Sharing::Refuse,
+    )
+    .unwrap_err();
+    assert!(
+        matches!(err, PlanError::CurveInUse { slot: 1, fan: 4 }),
+        "{err:?}"
+    );
+    let plan = plan_fans(&config, &[curve], &profile, Sharing::Allow).unwrap();
+    assert_eq!(
+        plan.shared,
+        [Shared {
+            slot: 1,
+            fans: vec![4]
+        }]
+    );
+}
+
+#[test]
+fn no_free_controller_is_named() {
+    let profile = profile();
+    // Fans 1 to 3 on curve controllers 2 to 4; fan 4 on controller 1.
+    let config = with_bytes(
+        &fixture("pwm-controlled.bin"),
+        &[
+            (0x21c, 0x00),
+            (0x21d, 0x59),
+            (0x230, 0x00),
+            (0x231, 0x5a),
+            (0x244, 0x00),
+            (0x245, 0x5b),
+        ],
+    );
+    // Fan 4 (0x0258) moved to preset 1.
+    let config = with_bytes(&config, &[(0x258, 0x00), (0x259, 0x5c)]);
+    // Fan 1 takes controller 1 by name: no controller is left for fan 4.
+    let mut one = curve_for(1);
+    one.controller = Some(1);
+    let err = plan_fans(&config, &[desired(), one], &profile, Sharing::Allow).unwrap_err();
+    assert!(
+        matches!(err, PlanError::NoFreeController { fan: 4 }),
+        "{err:?}"
+    );
 }

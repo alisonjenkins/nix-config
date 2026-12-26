@@ -25,7 +25,7 @@ use aquaero::error::{
 use aquaero::hid::{read_config, HidDevice, ReportSource};
 use aquaero::identity::data_version;
 use aquaero::live::next_readings;
-use aquaero::plan::{build_plan, Change, Plan};
+use aquaero::plan::{plan_fans, Change, Plan, Sharing};
 use aquaero::profile::Profile;
 use aquaero::show;
 use aquaero::snapshot::{ConfigBytes, ConfigSnapshot, SnapshotMeta};
@@ -555,7 +555,7 @@ fn workflow_attempt(error: WorkflowError) -> Attempt {
     }
 }
 
-fn load_desired(path: &Path) -> Result<(DesiredState, FanCurve), CliError> {
+fn load_desired(path: &Path) -> Result<(DesiredState, Vec<FanCurve>), CliError> {
     let text = fs::read_to_string(path).map_err(|source| CliError::DesiredRead {
         path: path.to_path_buf(),
         source,
@@ -565,15 +565,15 @@ fn load_desired(path: &Path) -> Result<(DesiredState, FanCurve), CliError> {
         source,
     };
     let desired = DesiredState::from_json(&text).map_err(on_desired)?;
-    let curve = desired.curve().map_err(on_desired)?;
-    Ok((desired, curve))
+    let curves = desired.curves().map_err(on_desired)?;
+    Ok((desired, curves))
 }
 
-fn plan_offline(config: &ConfigBytes, curve: &FanCurve) -> Result<(Profile, Plan), CliError> {
+fn plan_offline(config: &ConfigBytes, curves: &[FanCurve]) -> Result<(Profile, Plan), CliError> {
     let on_workflow = |source| CliError::Workflow { source };
     let profile = Profile::for_data_version(data_version(config))
         .map_err(|source| on_workflow(WorkflowError::NoProfile { source }))?;
-    let plan = build_plan(config, curve, &profile)
+    let plan = plan_fans(config, curves, &profile, Sharing::Refuse)
         .map_err(|source| on_workflow(WorkflowError::Plan { source }))?;
     Ok((profile, plan))
 }
@@ -650,13 +650,13 @@ fn plan_to_json(plan: &Plan) -> serde_json::Value {
 }
 
 fn run_plan(cli: &Cli, desired_path: &Path, snapshot: Option<&Path>) -> Result<(), CliError> {
-    let (desired, curve) = load_desired(desired_path)?;
+    let (desired, curves) = load_desired(desired_path)?;
     let plan = match snapshot {
-        Some(path) => plan_offline(read_snapshot(path)?.bytes(), &curve)?.1,
+        Some(path) => plan_offline(read_snapshot(path)?.bytes(), &curves)?.1,
         None => {
             let serial = cli.serial.as_deref().or(desired.device_serial.as_deref());
             let (_, (_, plan)) = with_device(cli, serial, |_, device| {
-                plan_for_device(device, &curve).map_err(workflow_attempt)
+                plan_for_device(device, &curves, Sharing::Refuse).map_err(workflow_attempt)
             })?;
             plan
         }
@@ -687,7 +687,7 @@ fn run_apply(
     fail_on_drift: bool,
     backup_dir: Option<&Path>,
 ) -> Result<u8, CliError> {
-    let (desired, curve) = load_desired(desired_path)?;
+    let (desired, curves) = load_desired(desired_path)?;
     let check = check_flag || desired.mode == Mode::Check;
     let backup_dir = match backup_dir {
         Some(dir) => dir.to_path_buf(),
@@ -705,8 +705,15 @@ fn run_apply(
     };
 
     let (_, outcome) = with_nodes(cli, nodes, |_, device| {
-        apply_desired(device, &curve, check, &backup_dir, UtcTimestamp::now())
-            .map_err(workflow_attempt)
+        apply_desired(
+            device,
+            &curves,
+            Sharing::Refuse,
+            check,
+            &backup_dir,
+            UtcTimestamp::now(),
+        )
+        .map_err(workflow_attempt)
     })?;
 
     match outcome {

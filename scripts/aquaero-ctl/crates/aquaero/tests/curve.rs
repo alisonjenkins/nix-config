@@ -7,7 +7,7 @@
     clippy::panic
 )]
 
-use aquaero::curve::{FanCurve, Point};
+use aquaero::curve::{FanCurve, FanMode, Point};
 use aquaero::error::CurveError;
 use proptest::prelude::*;
 
@@ -21,6 +21,8 @@ fn curve(min_percent: f64, points: Vec<Point>) -> FanCurve {
     FanCurve {
         fan: 4,
         sensor: 1,
+        controller: None,
+        mode: None,
         min_percent,
         points,
     }
@@ -36,19 +38,28 @@ fn a_valid_curve_is_accepted() {
 }
 
 #[test]
-fn only_fan_four_and_sensor_one_are_supported() {
+fn the_shape_check_accepts_any_fan_sensor_and_controller() {
+    // Whether they exist is the plan's check, against the profile.
     let mut c = valid();
     c.fan = 2;
-    assert!(matches!(
-        c.validate(DEVICE_POINTS),
-        Err(CurveError::FanNotSupported { fan: 2 })
-    ));
-    let mut c = valid();
     c.sensor = 3;
-    assert!(matches!(
-        c.validate(DEVICE_POINTS),
-        Err(CurveError::SensorNotSupported { sensor: 3 })
-    ));
+    c.controller = Some(4);
+    c.mode = Some(FanMode::Power);
+    c.validate(DEVICE_POINTS).unwrap();
+}
+
+#[test]
+fn mode_and_controller_are_optional_in_json() {
+    let c: FanCurve = serde_json::from_str(
+        r#"{"fan":1,"sensor":2,"min_percent":20,"points":[{"temp":30,"percent":40}]}"#,
+    )
+    .unwrap();
+    assert_eq!((c.controller, c.mode), (None, None));
+    let c: FanCurve = serde_json::from_str(
+        r#"{"fan":1,"sensor":2,"controller":3,"mode":"power","min_percent":20,"points":[]}"#,
+    )
+    .unwrap();
+    assert_eq!((c.controller, c.mode), (Some(3), Some(FanMode::Power)));
 }
 
 #[test]
