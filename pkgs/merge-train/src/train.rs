@@ -87,6 +87,8 @@ struct Run<'a, H: Host> {
     built: Vec<u64>,
     train_pr: u64,
     train_pr_url: String,
+    /// The queue was read and nothing was built since, so `prs` is current.
+    queue_fresh: bool,
 }
 
 pub fn run<H: Host>(
@@ -108,6 +110,7 @@ pub fn run<H: Host>(
         built: Vec::new(),
         train_pr: 0,
         train_pr_url: String::new(),
+        queue_fresh: false,
     };
     run.go()
 }
@@ -187,7 +190,61 @@ impl<H: Host> Run<'_, H> {
                 self.pending.push(pr.number);
             }
         }
+        self.queue_fresh = true;
         Ok(())
+    }
+
+    /// Read the queue again just before a train is built, so it merges each
+    /// member's head as it is now. A pass picks its candidates once, but a
+    /// halved train and the trains after it in the same pass can start long
+    /// after that, and an author may have pushed a fix meanwhile. A member
+    /// whose head moved is checked again and boards only if it still may; a
+    /// member that left the queue is dropped.
+    fn refresh_members(&mut self, members: &[u64]) -> Result<Vec<u64>, RunError> {
+        if members.is_empty() || self.queue_fresh {
+            return Ok(members.to_vec());
+        }
+        self.host.git_fetch(false)?;
+        let raw = self.host.list_ready_prs(READY_LABEL)?;
+        let blocking = BlockingLabels {
+            hold: HOLD_LABEL.to_owned(),
+            conflict: CONFLICT_LABEL.to_owned(),
+            failed: FAILED_LABEL.to_owned(),
+        };
+        let fresh = candidates::select(&raw, &blocking);
+        let mut kept = Vec::new();
+        for &number in members {
+            let Some(pr) = fresh.iter().find(|pr| pr.number == number) else {
+                self.host.log(&format!(
+                    "PR #{number}: left the queue before its train was built; dropping it"
+                ));
+                self.remove_pending(number);
+                continue;
+            };
+            let old = self.info(number)?.head;
+            if pr.head_ref_oid == old {
+                kept.push(number);
+                continue;
+            }
+            self.host.log(&format!(
+                "PR #{number}: head moved from {old} to {} since the queue was read; checking it again",
+                pr.head_ref_oid
+            ));
+            self.prs.insert(
+                number,
+                PrInfo {
+                    branch: pr.head_ref_name.clone(),
+                    head: pr.head_ref_oid.clone(),
+                    title: flatten_whitespace(&pr.title),
+                },
+            );
+            if self.eligible(number)? {
+                kept.push(number);
+            } else {
+                self.remove_pending(number);
+            }
+        }
+        Ok(kept)
     }
 
     fn log_first_train(&mut self) {
@@ -631,10 +688,12 @@ impl<H: Host> Run<'_, H> {
             let mut members: Vec<u64> = self.pending.iter().copied().take(size).collect();
             let mut rebuilds: u32 = 0;
             loop {
+                members = self.refresh_members(&members)?;
                 if members.is_empty() {
                     break;
                 }
                 self.built = self.build_train(&members)?;
+                self.queue_fresh = false;
                 members = self.built.clone();
                 if members.is_empty() {
                     break;
@@ -720,6 +779,31 @@ impl<H: Host> Run<'_, H> {
                     Tested::Failing => {
                         if let [bad] = members.as_slice() {
                             let bad = *bad;
+                            // The author may have pushed while CI ran; then
+                            // the red result is for a head that is gone, so
+                            // test the new one instead of labelling it.
+                            let built_head = self.info(bad)?.head;
+                            members = self.refresh_members(&[bad])?;
+                            if members.is_empty() {
+                                // It left the queue. The queue read covered
+                                // only this PR, so the next one still needs
+                                // its own refresh: leave queue_fresh false.
+                                break;
+                            }
+                            if self.info(bad)?.head != built_head {
+                                rebuilds = rebuilds.saturating_add(1);
+                                self.rebuild_limit(
+                                    rebuilds,
+                                    &format!(
+                                        "PR #{bad} was pushed during its train's CI more than QUEUE_MAX_REBUILDS ({}) times",
+                                        self.cfg.max_rebuilds
+                                    ),
+                                )?;
+                                // Only this PR boards the rebuild, and its
+                                // head was just read.
+                                self.queue_fresh = true;
+                                continue;
+                            }
                             self.host.log(&format!(
                                 "PR #{bad}: failed CI alone in train #{}; labelling {FAILED_LABEL}",
                                 self.train_pr

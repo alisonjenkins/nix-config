@@ -83,6 +83,11 @@ struct Fake {
     empty_queue_on_move: bool,
     /// How many polls of a train see only a skipped check.
     train_skipped_polls: u32,
+    /// Push this new head to a PR's branch when a train's CI is first read.
+    push_during_ci: Option<(u64, String)>,
+    /// While train N (1-based) runs CI: drop a PR from the queue, and push a
+    /// new head to another.
+    during_train: Option<(usize, u64, (u64, String))>,
 }
 
 impl Fake {
@@ -120,6 +125,8 @@ impl Fake {
             move_main_on_train: None,
             empty_queue_on_move: false,
             train_skipped_polls: 0,
+            push_during_ci: None,
+            during_train: None,
         }
     }
 
@@ -241,11 +248,28 @@ impl Host for Fake {
         Ok(false)
     }
     fn list_ready_prs(&mut self, _label: &str) -> HostResult<Vec<PullRequest>> {
+        self.calls.push("list_ready_prs".into());
         Ok(self.prs.clone())
     }
     fn check_runs(&mut self, sha: &str) -> HostResult<Vec<CheckRun>> {
         if sha.starts_with("train") {
             self.prs.append(&mut self.late);
+            if let Some((at, _, _)) = &self.during_train {
+                if *at == self.trains.len() {
+                    let (_, dropped, (number, head)) = self.during_train.take().unwrap();
+                    self.prs.retain(|pr| pr.number != dropped);
+                    self.tracking.insert(format!("feat-{number}"), head.clone());
+                    for pr in self.prs.iter_mut().filter(|pr| pr.number == number) {
+                        pr.head_ref_oid.clone_from(&head);
+                    }
+                }
+            }
+            if let Some((number, head)) = self.push_during_ci.take() {
+                self.tracking.insert(format!("feat-{number}"), head.clone());
+                for pr in self.prs.iter_mut().filter(|pr| pr.number == number) {
+                    pr.head_ref_oid.clone_from(&head);
+                }
+            }
             if self.move_main_on_train == Some(self.trains.len()) {
                 self.move_main_on_train = None;
                 if self.empty_queue_on_move {
@@ -355,7 +379,7 @@ fn a_dry_run_names_the_first_train_and_changes_nothing() {
     let mut host = Fake::new(&[1, 2, 3]);
     run(&cfg(), false, &mut host, true).unwrap();
     assert!(host.said("dry-run: first train would include PRs: 1 2 3"));
-    assert!(host.calls.is_empty());
+    assert_eq!(host.calls, ["list_ready_prs"]);
 }
 
 #[test]
@@ -624,6 +648,64 @@ fn a_halved_train_keeps_its_members_when_main_moves() {
 }
 
 #[test]
+fn a_halved_train_merges_the_head_pushed_during_ci() {
+    // PR #2's old head breaks the train; its author pushes a fix while the
+    // first train's CI runs. The halves must merge the new head, not the one
+    // read at the start of the pass, or the fix is blamed for the old bug.
+    let mut host = Fake::new(&[1, 2]);
+    host.bad.insert(head_of(2));
+    host.push_during_ci = Some((2, "fix2".into()));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+    assert!(host.said("PR #2: head moved from h2 to fix2"));
+    assert_eq!(host.trains, ["h1,h2", "h1", "fix2"], "{:?}", host.trains);
+    assert_eq!(host.landed().len(), 2, "{:?}", host.calls);
+}
+
+#[test]
+fn a_lone_pr_pushed_during_its_red_ci_is_tested_again_not_labelled() {
+    // PR #1's old head fails alone; its author pushes a fix while that CI
+    // runs. The red result is for a head that is gone, so the fix is built
+    // and lands instead of the PR being labelled queue:failed.
+    let mut host = Fake::new(&[1]);
+    host.bad.insert(head_of(1));
+    host.push_during_ci = Some((1, "fix1".into()));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+    assert!(host.said("PR #1: head moved from h1 to fix1"));
+    assert_eq!(host.trains, ["h1", "fix1"], "{:?}", host.trains);
+    assert_eq!(host.landed().len(), 1, "{:?}", host.calls);
+}
+
+#[test]
+fn a_lone_pr_that_leaves_the_queue_lets_the_next_pr_be_read_again() {
+    // Train h1,h2 fails because of PR #1, so #1 runs alone. During that CI
+    // #1 leaves the queue and #2's author pushes. #1 gets no label, and #2
+    // must board on its new head, not the one read at the start of the pass.
+    let mut host = Fake::new(&[1, 2]);
+    host.bad.insert(head_of(1));
+    host.during_train = Some((2, 1, (2, "fix2".into())));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+    assert!(host.said("PR #1: left the queue before its train was built"));
+    assert_eq!(host.trains, ["h1,h2", "h1", "fix2"], "{:?}", host.trains);
+    assert_eq!(host.landed().len(), 1, "{:?}", host.calls);
+}
+
+#[test]
+fn a_lone_pr_pushed_during_every_red_ci_stops_at_the_rebuild_limit() {
+    let mut host = Fake::new(&[1]);
+    host.bad.insert(head_of(1));
+    host.bad.insert("fix1".into());
+    host.push_during_ci = Some((1, "fix1".into()));
+    let mut one = cfg();
+    one.max_rebuilds = 0;
+    let err = run(&one, false, &mut host, false).unwrap_err();
+    assert!(err.0.contains("pushed during its train's CI"), "{err}");
+    assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+}
+
+#[test]
 fn the_pass_limit_leaves_a_late_pr_for_the_next_run() {
     let mut host = Fake::new(&[1]);
     add_late(&mut host, 2);
@@ -642,6 +724,8 @@ fn a_pass_that_lands_nothing_does_not_read_the_queue_again() {
     run(&cfg(), false, &mut host, false).unwrap();
     assert!(!host.said("reading the queue again"));
     assert_eq!(host.labels_added.len(), 1);
+    let reads = host.calls.iter().filter(|c| *c == "list_ready_prs").count();
+    assert_eq!(reads, 1, "{:?}", host.calls);
 }
 
 #[test]
