@@ -84,3 +84,7 @@ makes a head with nothing but `skipped` checks wait.
   fixup commits or unsigned commits. Other reasons are in the train's
   latest log (table above) alone (`checks state is 'pending'`, branch
   moved, not authorised).
+- Work that waits on a queued PR landing (a stacked rebase, a follow-up
+  PR) needs a wake: run `gh event listen --resource <pr-url> --event
+  com.github.pull_request.state.changed.v1` in the background, or say
+  plainly that nothing is watching (decision 0077). A train can take hours.
