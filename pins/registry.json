@@ -106,6 +106,31 @@
       "probe": { "type": "version-at-least", "input": "nixpkgs_unstable", "attr": "ffmpeg", "version": "9.1" }
     },
     {
+      "id": "mission-center-nvtop-path",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "overlays/default.nix",
+        "match": "debug/build/magpie-platform-linux/native/nvtop-src"
+      },
+      "pinned": "mission-center postPatch: nvtop source placed in magpie's new build directory",
+      "since": "2026-12-26",
+      "reviewed": "2026-12-26",
+      "review_by": "2027-02-09",
+      "reason": "On nixpkgs_unstable cdaea047 (2026-12-24) mission-center 1.2.0 does not build, so ali-desktop does not build: magpie-platform-linux's build script fails with \"failed to lookup address information: Temporary failure in name resolution\". nixpkgs places the nvtop source at debug/build/native/nvtop-src, the script does not find it there and tries to download it inside the sandbox. nixpkgs fixed the path in NixOS/nixpkgs#607267 (merged 2026-12-25), which nixos-unstable does not have yet.",
+      "removal": "Delete the mission-center override in overlays/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.unstable.mission-center.",
+      "upstream": "https://github.com/NixOS/nixpkgs/pull/607267",
+      "probe": {
+        "type": "command",
+        "cmd": [
+          "sh",
+          "-c",
+          "nix eval --raw --inputs-from . nixpkgs_unstable#mission-center.postPatch | grep -q magpie-platform-linux/native/nvtop-src"
+        ],
+        "timeout": 600
+      }
+    },
+    {
       "id": "claude-code-manifest",
       "class": "workaround",
       "kind": "overlay-override",

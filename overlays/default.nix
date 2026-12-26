@@ -367,6 +367,15 @@ in
             ];
           });
 
+          # nixpkgs puts the nvtop source where magpie's build script no longer
+          # looks, so it tries to download it in the sandbox. See pins/registry.json.
+          mission-center = mprev.mission-center.overrideAttrs (old: {
+            postPatch = builtins.replaceStrings
+              [ "debug/build/native/nvtop-src" ]
+              [ "debug/build/magpie-platform-linux/native/nvtop-src" ]
+              old.postPatch;
+          });
+
           # QIDI Studio's AppImage reaches libsoup-3 through webkitgtk_4_1, but
           # its FHS env lists webkitgtk itself and nothing else: buildFHSEnv
           # links only the lib dirs of the packages it is handed, not those of
