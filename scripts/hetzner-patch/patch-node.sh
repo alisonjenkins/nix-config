@@ -461,6 +461,10 @@ if [ "$live" -eq 1 ]; then
   done_so_far="$done_so_far; live switch started, default still $prior_entry"
   log live ok "switch-to-configuration test started as $switch_unit.service; no reboot: kernel, initrd and modules match the booted system"
 else
+  if [ -n "$unlock_via" ]; then
+    old_boot_id=$(rssh cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+    [ -n "$old_boot_id" ] || refuse reboot "could not read the boot ID of $host, so a finished reboot could not be told from a pending one"
+  fi
   write_boot_entry refuse_restoring
   rssh sudo bootctl set-default "$prior_entry" \
     || refuse entries "bootctl set-default $prior_entry failed; loader.conf may already name $new_entry, fix by hand before any reboot"
@@ -478,7 +482,7 @@ else
 
   if [ -n "$unlock_via" ]; then
     # G1 already holds --approve, and no one can type at unlock's tty mid-reboot
-    unlock_args=(--host "$host" --via "$unlock_via" --approve)
+    unlock_args=(--host "$host" --via "$unlock_via" --approve --old-boot-id "$old_boot_id")
     [ -z "$unlock_jump" ] || unlock_args+=(--jump "$unlock_jump")
     if ! "$DIR/unlock-master.sh" "${unlock_args[@]}"; then
       probe_state="unlock-master.sh --via $unlock_via failed"

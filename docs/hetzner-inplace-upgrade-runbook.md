@@ -211,8 +211,8 @@ The script waits for the pending `systemd-ask-password` prompt. It reads the `So
 the matching `/run/systemd/ask-password/ask.*` file, then sends the passphrase on stdin to
 `systemd-reply-password 1 <socket path>`. This mechanism was proven on the throwaway twin on 2026-10-31.
 
-With `--old-boot-id`, a host that still reports that boot ID has not rebooted yet, so its open
-volume does not count as unlocked.
+`patch-node.sh` passes `--old-boot-id`, the boot ID it read before the reboot. A host that still
+reports that ID has not rebooted yet, so its open volume does not count as unlocked.
 
 | Code | Meaning |
 |---|---|

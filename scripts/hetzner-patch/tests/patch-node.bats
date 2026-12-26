@@ -499,13 +499,21 @@ assert_hashed_boot_once() {
 @test "unlock-master.sh runs after the reboot, before the health probe, only with --unlock-via" {
   patch --unlock-via edge --unlock-jump jump.example
   [ "$status" -eq 0 ]
-  assert_order "$REBOOT" "^unlock-master.sh --host $HOST --via edge --approve --jump jump.example\$" "$READLINK_PROBE" "$SET_DEFAULT_NEW"
+  assert_order "$REBOOT" "^unlock-master.sh --host $HOST --via edge --approve --old-boot-id $OLD_BOOT_ID --jump jump.example\$" "$READLINK_PROBE" "$SET_DEFAULT_NEW"
 }
 
 @test "unlock-master.sh gets --approve: nobody can type at its tty mid-reboot, and --approve was already given" {
   patch --unlock-via public
   [ "$status" -eq 0 ]
-  called "^unlock-master.sh --host $HOST --via public --approve\$"
+  called "^unlock-master.sh --host $HOST --via public --approve --old-boot-id $OLD_BOOT_ID\$"
+}
+
+@test "an unreadable boot ID refuses before any boot entry changes" {
+  rule ssh any '* cat /proc/sys/kernel/random/boot_id' 0 ''
+  patch --unlock-via public
+  [ "$status" -eq 2 ]
+  never_called 'switch-to-configuration boot|bootctl set-|systemctl reboot'
+  never_called '^unlock-master.sh'
 }
 
 @test "--unlock-via edge without --unlock-jump is a usage error before anything runs" {
@@ -552,7 +560,7 @@ assert_hashed_boot_once() {
   echo 1 > "$FAKE_DIR/unlock.rc"
   patch --unlock-via public --health-timeout 30
   [ "$status" -eq 3 ]
-  called "^unlock-master.sh --host $HOST --via public --approve\$"
+  called "^unlock-master.sh --host $HOST --via public --approve --old-boot-id $OLD_BOOT_ID\$"
   never_called "$SET_DEFAULT_NEW"
   called "^hcloud server reset $SID\$"
 }

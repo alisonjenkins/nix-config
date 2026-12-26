@@ -11,6 +11,7 @@ SID=4242
 TOP=/nix/store/aaaa-nixos-system-new
 PRIOR_GEN=/nix/store/bbbb-nixos-system-old
 PRIOR_ID=nixos-generation-2.conf
+OLD_BOOT_ID=11111111-1111-4111-8111-111111111111
 NEW_ID=nixos-generation-10.conf
 TOKEN=tok-SECRET-0123456789
 CLOCK0=1793000000
@@ -114,6 +115,7 @@ happy_rules() {
   rule ssh any '* sudo bootctl set-default*' 0 ''
   rule ssh any '* sudo bootctl set-oneshot*' 0 ''
   rule ssh any '* sudo systemctl reboot' 255 ''
+  rule ssh any '* cat /proc/sys/kernel/random/boot_id' 0 "$OLD_BOOT_ID"
   rule ssh any '*/run/booted-system/*' 1 ''
   rule ssh any '*systemd-run*/bin/switch-to-configuration test' 0 ''
   rule ssh any '*systemctl stop hetzner-patch-switch*' 0 ''
