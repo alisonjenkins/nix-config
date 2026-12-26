@@ -51,6 +51,20 @@ let
     '';
   };
 
+  # One jobserver for every cargo build of this user: concurrent builds share
+  # the CPUs instead of each starting nproc jobs (two at once ran load ~200
+  # on ali-desktop's 32 threads).
+  jobserverDaemon = pkgs.writers.writePython3Bin "cargo-jobserver" { } (builtins.readFile ./cargo-jobserver.py);
+  jobserverFifo = "\${XDG_RUNTIME_DIR}/cargo-jobserver.fifo";
+  jobserverStart = pkgs.writeShellScript "cargo-jobserver-start" ''
+    tokens=${if cfg.jobserver.tokens == null then "$(( $(${pkgs.coreutils}/bin/nproc) - 1 ))" else toString cfg.jobserver.tokens}
+    exec ${lib.getExe jobserverDaemon} "$XDG_RUNTIME_DIR/cargo-jobserver.fifo" "$tokens" 60
+  '';
+  # CARGO_MAKEFLAGS, not MAKEFLAGS: make would read MAKEFLAGS as a parent
+  # jobserver and run serial makefiles in parallel.
+  jobserverFlags = "-j --jobserver-auth=fifo:${jobserverFifo}";
+  jobserverOn = cfg.jobserver.enable && pkgs.stdenv.hostPlatform.isLinux;
+
   sweepSchedule = {
     OnCalendar = cfg.sweep.frequency;
     Persistent = true;
@@ -80,6 +94,28 @@ in {
       type = lib.types.str;
       default = "20G";
       description = "Hard cap on the sccache local disk cache (SCCACHE_CACHE_SIZE).";
+    };
+
+    jobserver = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Share one GNU make jobserver (a FIFO held by a systemd user service)
+          between every cargo build, through CARGO_MAKEFLAGS, so builds that
+          run at once split the CPUs instead of each taking all of them. A
+          lone build still gets every slot. Linux only.
+        '';
+      };
+
+      tokens = lib.mkOption {
+        type = lib.types.nullOr lib.types.ints.positive;
+        default = null;
+        description = ''
+          Spare job slots in the jobserver; each build also holds one of its
+          own. null means nproc - 1, read when the service starts.
+        '';
+      };
     };
 
     sweep = {
@@ -139,6 +175,24 @@ in {
         debug = "line-tables-only";
         split-debuginfo = "unpacked";
       };
+    };
+
+    home.sessionVariables = lib.mkIf jobserverOn { CARGO_MAKEFLAGS = jobserverFlags; };
+    # environment.d expands ${XDG_RUNTIME_DIR}, so apps started outside a
+    # login shell (IDEs, agents) share the jobserver too.
+    systemd.user.sessionVariables = lib.mkIf jobserverOn { CARGO_MAKEFLAGS = jobserverFlags; };
+
+    systemd.user.services.cargo-jobserver = lib.mkIf jobserverOn {
+      Unit.Description = "Shared jobserver for cargo builds";
+      Service = {
+        ExecStart = "${jobserverStart}";
+        # Without the daemon a FIFO left behind would hold no tokens and
+        # serialise every build; cargo warns and runs alone when it is gone.
+        ExecStopPost = "${pkgs.coreutils}/bin/rm -f %t/cargo-jobserver.fifo";
+        Restart = "always";
+        RestartSec = 5;
+      };
+      Install.WantedBy = [ "default.target" ];
     };
 
     systemd.user.services.cargo-sweep = lib.mkIf (cfg.sweep.enable && pkgs.stdenv.hostPlatform.isLinux) {
