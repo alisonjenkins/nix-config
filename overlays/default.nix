@@ -595,6 +595,24 @@ in
         final.${fix.from}.${name})
       (builtins.fromJSON (builtins.readFile ./cve-fixes.json)).fixes;
 
+  # duckdb 1.5.5 vendors brotli 1.1.0, which has CVE-2026-111497. This is
+  # duckdb/duckdb#27791, released in 2.0.1. It patches src, not `patches`,
+  # because python3Packages.duckdb builds from duckdb.src.
+  duckdb-brotli-cve = final: prev: {
+    duckdb = prev.duckdb.overrideAttrs (old: {
+      src = final.applyPatches {
+        inherit (old) src;
+        patches = [
+          (final.fetchpatch2 {
+            name = "CVE-2026-111497.patch";
+            url = "https://github.com/duckdb/duckdb/commit/94be654e38ffe0b937620987daab515f14f2815a.patch?full_index=1";
+            hash = "sha256-FVakCsIufCqMVzp7SwYk2zCfgTrYjPntMxsX30KeVIc=";
+          })
+        ];
+      };
+    });
+  };
+
   # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
   # producing 0-byte files. This overlay used to pin a kernel.org snapshot
   # (20260514) for the AMD GC 12.0.1 (gfx1201, RX 9070 XT) firmware before a

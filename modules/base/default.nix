@@ -284,6 +284,7 @@ in
           outputs.overlays.unstable-packages
           outputs.overlays.virt-stack
           outputs.overlays.cve-fixes
+          outputs.overlays.duckdb-brotli-cve
           outputs.overlays.freeplane-hardened
         ] ++ lib.optionals cfg.enableCachyOSKernel [
           inputs.nix-cachyos-kernel.overlays.pinned

@@ -260,6 +260,31 @@
         "meaning": "update-available"
       },
       "review_note": "The probe starts to pass on 2026-12-23, 67 days before end of life: 60 days' notice plus up to 7 days until the next weekly run. review_by is the backstop, 30 days before end of life."
+    },
+    {
+      "id": "duckdb-brotli-cve",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "overlays/default.nix",
+        "match": "94be654e38ffe0b937620987daab515f14f2815a"
+      },
+      "pinned": "duckdb 1.5.5 with the brotli fix from duckdb/duckdb#27791",
+      "since": "2026-12-26",
+      "reviewed": "2026-12-26",
+      "review_by": "2027-02-09",
+      "reason": "duckdb 1.5.5 vendors brotli 1.1.0, which has CVE-2026-111497 (out-of-bounds write in the decoder, in CISA's known exploited list). Fixed upstream in 2.0.1; the 1.5 backport, duckdb/duckdb#29389, and the nixpkgs update to 2.0.1, NixOS/nixpkgs#579495, were both open on 2026-12-26. duckdb is build-only here, a test dependency of python narwhals. The override makes ali-desktop build ceph and qemu itself instead of fetching them.",
+      "removal": "Delete the duckdb-brotli-cve overlay, its line in modules/base/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.python3Packages.duckdb. Delete the duckdb-1.5.5 entry in pins/vulnix-whitelist.toml only once nixpkgs has moved past 1.5.5: vulnix matches on the version, so it still flags a 1.5.5 with the fix backported.",
+      "upstream": "https://github.com/NixOS/nixpkgs/pull/579495",
+      "probe": {
+        "type": "command",
+        "cmd": [
+          "sh",
+          "-c",
+          "src=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#duckdb.src) && grep -q FORMAT_BLOCK_SWITCH \"$src/third_party/brotli/dec/decode.cpp\""
+        ],
+        "timeout": 600
+      }
     }
   ]
 }

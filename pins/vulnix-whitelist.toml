@@ -33,8 +33,8 @@ comment = "False positive. nixpkgs 26.11 applies CVE-2026-24061_1.patch, CVE-202
 
 ["duckdb-1.5.5"]
 cve = ["CVE-2026-111497"]
-until = "2026-12-29"
-comment = "Build-only. duckdb is a test dependency (nativeBuildInputs) of python narwhals, reached through qemu -> ceph -> python3-env. Its vendored brotli 1.1.0 is never in a runtime closure."
+until = "2027-02-25"
+comment = "Fixed here, but vulnix matches on the version. The duckdb-brotli-cve overlay patches the vendored brotli 1.1.0 with upstream's fix (duckdb/duckdb#27791), for python3Packages.duckdb too. duckdb is also build-only: a test dependency of python narwhals, reached through qemu -> ceph -> python3-env. Drop this once nixpkgs has duckdb 2.0.1; a 1.5.5 with the fix backported still needs it."
 
 ["snappy-1.2.1"]
 cve = ["CVE-2023-28115", "CVE-2023-41330"]
