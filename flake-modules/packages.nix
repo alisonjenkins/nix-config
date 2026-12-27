@@ -53,6 +53,9 @@ in
         # Runs blood new/test/run at build time.
         blood-lang = (pkgsFor system).blood-lang;
 
+        # Written in Blood, so it has the platforms blood-lang has.
+        worktree-tidy = (pkgsFor system).worktree-tidy;
+
         # Pinned upstream llama.cpp (compiles from source); exposed so a bump
         # that breaks the override's patch/npm-deps assumptions shows up in CI.
         llama-cpp-upstream = (pkgsFor system).llama-cpp-upstream;
@@ -66,6 +69,9 @@ in
       # The package builds with doCheck, so building it runs the workspace's
       # cargo tests; this makes `nix flake check` run them too.
       token-tools = (pkgsFor system).token-tools;
+
+      # Building it runs its Blood test suite against real git repositories.
+      worktree-tidy = (pkgsFor system).worktree-tidy;
 
       rea-ghidra =
         let

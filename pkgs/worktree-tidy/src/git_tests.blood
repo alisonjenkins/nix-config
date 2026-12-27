@@ -1,0 +1,11 @@
+namespace worktree_tidy
+
+test "a failing git command says why" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = Repo { dir: t.path(), env: git_env() }
+        let why = read(repo, ["rev-parse", "HEAD"]) catch { GitFailed.GitFailed { why, .. } => why }
+        assert why.contains("not a git repository")
+    }
+}

@@ -1,0 +1,266 @@
+namespace worktree_tidy
+
+/// A repository on `main` with one commit, made long ago so nothing in it counts as new.
+priv fn fixture(dir: str) -> Repo needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { GitFailed, std.sys.IoError } {
+    let env = git_env()
+    env.push("GIT_CONFIG_GLOBAL=/dev/null")
+    env.push("GIT_CONFIG_SYSTEM=/dev/null")
+    env.push("GIT_AUTHOR_NAME=t")
+    env.push("GIT_AUTHOR_EMAIL=t@example.com")
+    env.push("GIT_COMMITTER_NAME=t")
+    env.push("GIT_COMMITTER_EMAIL=t@example.com")
+    env.push("GIT_COMMITTER_DATE=2020-01-01T00:00:00Z")
+    let repo = Repo { dir: "$dir/main repo", env: move env }
+    std.sys.Fs.make_dir_all(repo.dir)?
+    read(repo, ["init", "-q", "-b", "main"])?
+    std.sys.write_text("${repo.dir}/.gitignore", "target\n.env\n")?
+    read(repo, ["add", "."])?
+    read(repo, ["commit", "-qm", "start"])?
+    repo.clone()
+}
+
+/// Commits `file` in the checkout at `dir`.
+priv fn commit(repo: Repo, dir: str, file: str, subject: str) needs { std.sys.Process, std.sys.Fs } fails { GitFailed, std.sys.IoError } {
+    std.sys.write_text("$dir/$file", "$subject\n")?
+    read_in(repo, dir, ["add", "--", file.clone()])?
+    let _ = read_in(repo, dir, ["commit", "-qm", subject.clone()])?
+}
+
+/// Adds a worktree on a new branch with one commit, and merges that into main.
+priv fn landed_worktree(repo: Repo, path: str, branch: str) needs { std.sys.Process, std.sys.Fs } fails { GitFailed, std.sys.IoError } {
+    read(repo, ["worktree", "add", "-q", "-b", branch.clone(), path.clone(), "main"])?
+    commit(repo, path, "$branch.txt", "add $branch")?
+    let _ = read(repo, ["merge", "-q", "--no-ff", "-m", "merge $branch", branch.clone()])?
+}
+
+priv fn tip_of(repo: Repo, branch: str) -> str needs { std.sys.Process } fails { GitFailed } {
+    read(repo, ["rev-parse", branch.clone()])?.trim().clone()
+}
+
+priv fn always_idle() -> Options { Options { base: "main", idle_ns: 0 } }
+
+priv fn verdict_of(repo: Repo, o: Options, name: str) -> Verdict needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.tasks.Tasks } fails { GitFailed } {
+    for f in gather(repo, find_base(repo, o.base)?, o)? {
+        if f.branch == name || (f.branch.is_empty() && path_of(f).ends_with(name)) { return decide(f) }
+    }
+    .Keep { why: "$name is not listed" }
+}
+
+test "a merged branch and its worktree are ready, main is not" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        landed_worktree(repo, t.join("work tree")?, "done")?
+        assert verdict_of(repo, always_idle(), "done")? is .Remove { .. }
+        assert verdict_of(repo, always_idle(), "main")? is .Keep { .. }
+    }
+}
+
+test "how a branch landed is told apart" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let main = repo.dir.clone()
+        read(repo, ["checkout", "-qb", "picked"])?
+        commit(repo, main, "picked.txt", "pick me")?
+        read(repo, ["checkout", "-qb", "partly"])?
+        commit(repo, main, "extra.txt", "not landed")?
+        read(repo, ["checkout", "-qb", "reworded", "main"])?
+        commit(repo, main, "one.txt", "same subject")?
+        read(repo, ["checkout", "-qb", "with-merge", "main"])?
+        commit(repo, main, "left.txt", "left")?
+        read(repo, ["checkout", "-qb", "side", "main"])?
+        commit(repo, main, "right.txt", "right")?
+        read(repo, ["checkout", "-q", "with-merge"])?
+        read(repo, ["merge", "-q", "-m", "join", "side"])?
+        read(repo, ["checkout", "-q", "main"])?
+        commit(repo, main, "two.txt", "same subject")?
+        read(repo, ["cherry-pick", "picked", "with-merge^1", "side"])?
+        read(repo, ["branch", "empty-old"])?
+        read(repo, ["branch", "-q", "-f", "empty-new", "main"])?
+        let base = find_base(repo, "main")?
+        assert prove(repo, base, tip_of(repo, "picked")?, "picked") == .SamePatches
+        assert prove(repo, base, tip_of(repo, "partly")?, "partly") == (Proof.Unmerged { commits: 2 })
+        assert prove(repo, base, tip_of(repo, "reworded")?, "reworded") == .SameSubjects
+        assert prove(repo, base, tip_of(repo, "with-merge")?, "with-merge") != .SamePatches
+        assert prove(repo, base, tip_of(repo, "empty-old")?, "empty-old") == .Contained
+    }
+}
+
+test "a new empty branch is not removed" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let today = Repo { dir: repo.dir.clone(), env: repo.env.filter { v => !v.starts_with("GIT_COMMITTER_DATE=") } }
+        read(today, ["branch", "fresh"])?
+        assert verdict_of(repo, always_idle(), "fresh")? is .Maybe { .. }
+        // Merged on the day it was made: the branch has moved, so it did get work.
+        landed_worktree(today, t.join("quick")?, "quick")?
+        assert verdict_of(repo, always_idle(), "quick")? is .Remove { .. }
+    }
+}
+
+test "a missing default branch is an error, not an answer" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let why = try { find_base(repo, "")?.name } catch { GitFailed.GitFailed { why, .. } => why }
+        assert why.contains("name one with --base")
+        read(repo, ["remote", "add", "origin", "/nowhere"])?
+        read(repo, ["update-ref", "refs/remotes/origin/main", "main"])?
+        let base = find_base(repo, "")?
+        assert (base.name.clone(), base.branch.clone()) == ("origin/main", "main")
+        read(repo, ["remote", "add", "team", "/nowhere"])?
+        read(repo, ["update-ref", "refs/remotes/team/trunk", "main"])?
+        assert find_base(repo, "team/trunk")?.branch == "trunk"
+        read(repo, ["update-ref", "refs/remotes/origin/master", "main"])?
+        read(repo, ["update-ref", "-d", "refs/remotes/origin/main"])?
+        assert find_base(repo, "")?.name == "origin/master"
+        let ghost = Base { name: "gone", branch: "gone", subjects: Set.new<str>() }
+        assert prove(repo, ghost, "main", "x") is .Unproven { .. }
+    }
+}
+
+test "each kind of unfinished worktree is held" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let names: Vec<str> = ["built", "linked", "untracked", "edited", "secret", "hidden", "assumed", "locked", "busy", "outer", "gone", "used", "kept-a"]
+        for n in names { landed_worktree(repo, t.join(n)?, n)? }
+        std.sys.Fs.make_dir_all(t.join("built/target")?)?
+        std.sys.write_text(t.join("built/target/out")?, "x")?
+        std.sys.Fs.create_dir(t.join("shared")?)?
+        std.sys.Fs.symlink(t.join("shared")?, t.join("linked/.env")?)?
+        std.sys.write_text(t.join("untracked/notes")?, "x")?
+        std.sys.write_text(t.join("edited/.gitignore")?, "x")?
+        std.sys.write_text(t.join("secret/.env")?, "x")?
+        read_in(repo, t.join("hidden")?, ["update-index", "--skip-worktree", ".gitignore"])?
+        read_in(repo, t.join("assumed")?, ["update-index", "--assume-unchanged", ".gitignore"])?
+        read(repo, ["worktree", "lock", t.join("locked")?])?
+        let git_dir = read_in(repo, t.join("busy")?, ["rev-parse", "--absolute-git-dir"])?
+        std.sys.write_text("${git_dir.trim()}/BISECT_LOG", "x")?
+        read(repo, ["worktree", "add", "-q", "--detach", t.join("outer/target/inner")?, "main"])?
+        std.sys.Fs.rename(t.join("gone")?, t.join("moved away")?)?
+        read(repo, ["config", "worktree-tidy.keep", "kept-*"])?
+        let open = std.sys.Fs.open(t.join("used/.git")?, std.sys.OpenHow.Append)?
+        defer std.sys.Fs.close(move open)?
+        let found = Vec.new<str>()
+        for n in names {
+            found.push(match verdict_of(repo, always_idle(), n)? {
+                .Remove { .. } => "$n: ready"
+                .Held { why } | .Maybe { why } | .Keep { why } => "$n: $why"
+            })
+        }
+        let expected: Vec<str> = [
+            "built: ready",
+            "linked: ready",
+            "untracked: it has changed or untracked files, or that could not be checked",
+            "edited: it has changed or untracked files, or that could not be checked",
+            "secret: removing it would delete the ignored file .env",
+            "hidden: some files are hidden from git status, or that could not be checked",
+            "assumed: some files are hidden from git status, or that could not be checked",
+            "locked: the worktree is locked",
+            "busy: a rebase, merge or bisect is in progress, or that could not be checked",
+            "outer: another worktree is inside it",
+            "gone: the worktree directory is gone; see git worktree prune",
+            "used: a program is using it, or that could not be checked",
+            "kept-a: protected by worktree-tidy.keep",
+        ]
+        assert found == expected
+    }
+}
+
+test "a worktree that was used recently is held" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        landed_worktree(repo, t.join("done")?, "done")?
+        let hour = Options { base: "main", idle_ns: 3_600_000_000_000 }
+        assert verdict_of(repo, hour, "done")? is .Held { .. }
+    }
+}
+
+test "a detached worktree needs its commit to have landed" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        read(repo, ["worktree", "add", "-q", "--detach", t.join("old")?, "main"])?
+        read(repo, ["worktree", "add", "-q", "--detach", t.join("unique")?, "main"])?
+        commit(repo, t.join("unique")?, "only.txt", "only here")?
+        assert verdict_of(repo, always_idle(), "old")? is .Remove { .. }
+        assert verdict_of(repo, always_idle(), "unique")? is .Keep { .. }
+        // Without a branch, a keep pattern can only match the path.
+        read(repo, ["config", "worktree-tidy.keep", "ol*"])?
+        assert verdict_of(repo, always_idle(), "old")? is .Held { .. }
+        read(repo, ["branch", "olive"])?
+        assert verdict_of(repo, always_idle(), "olive")? is .Held { .. }
+    }
+}
+
+test "removing takes the worktree and the branch, and writes the log first" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let tree = t.join("done")?
+        landed_worktree(repo, tree, "done")?
+        let base = find_base(repo, "main")?
+        let tip = tip_of(repo, "done")?
+        let f = gather(repo, base, always_idle())?.filter { x => x.branch == "done" }[0].clone()
+
+        // A log that cannot be written stops the removal.
+        assert remove(repo, base, always_idle(), f, "$tree/.git/log") is .Failed { .. }
+        assert std.sys.Fs.exists(tree)?
+
+        let log = t.join("state/removed.tsv")?
+        // Git itself would delete an ignored file that appeared after the listing.
+        std.sys.write_text("$tree/.env", "x")?
+        assert remove(repo, base, always_idle(), f, log) is .Skipped { .. }
+        std.sys.Fs.remove("$tree/.env")?
+        assert remove(repo, base, always_idle(), Facts { tip: "0000", ..f.clone() }, log) is .Skipped { .. }
+
+        assert remove(repo, base, always_idle(), f, log) == .Removed
+        assert !std.sys.Fs.exists(tree)?
+        assert read(repo, ["branch", "--list", "done"])? == ""
+        let written = std.sys.Fs.read_text(log)?
+        assert written.contains(tip) && written.contains(tree) && written.contains("\tdone\t")
+    }
+}
+
+test "a branch that moved after the listing is not removed" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let tree = t.join("done")?
+        landed_worktree(repo, tree, "done")?
+        let base = find_base(repo, "main")?
+        let f = gather(repo, base, always_idle())?.filter { x => x.branch == "done" }[0].clone()
+        let old = tip_of(repo, "done")?
+        commit(repo, tree, "late.txt", "late work")?
+        assert remove(repo, base, always_idle(), f, t.join("log")?) is .Skipped { .. }
+        assert std.sys.Fs.exists(tree)?
+        assert delete_branch(repo, "done", old)? is .Skipped { .. }
+        assert read(repo, ["branch", "--list", "done"])? != ""
+    }
+}
+
+test "every branch is judged once, however many there are" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
+        defer std.r#test.TempDir.close(move t)?
+        let repo = fixture(t.path())?
+        let names: Vec<str> = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "main"]
+        for n in names { if n != "main" { read(repo, ["branch", n.clone()])? } }
+        let found = Vec.new<str>()
+        for f in gather(repo, find_base(repo, "main")?, always_idle())? { found.push(f.branch.clone()) }
+        assert found == names
+    }
+}

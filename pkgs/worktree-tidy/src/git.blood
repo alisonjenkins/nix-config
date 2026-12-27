@@ -1,0 +1,60 @@
+namespace worktree_tidy
+
+/// A repository and how to run git in it.
+pub struct Repo {
+    dir: str,
+    /// `KEY=VALUE` entries; the whole environment git gets.
+    env: Vec<str>,
+}
+
+pub enum GitFailed { GitFailed { what: str, why: str } }
+
+priv const GIT_TIMEOUT_NS: u64 = 120_000_000_000
+
+/// Runs `git ARGS` in `dir` and returns its output whatever the exit code.
+pub fn git_in(repo: Repo, dir: str, args: Vec<str>) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("git")
+    std.sys.in_dir(mut cmd, dir)
+    std.sys.timeout(mut cmd, GIT_TIMEOUT_NS)
+    cmd.env = .Some(repo.env.clone())
+    std.sys.arg(mut cmd, "--no-optional-locks")
+    for a in args { std.sys.arg(mut cmd, a) }
+    std.sys.Process.run_status(cmd)?
+}
+
+/// The output of a git command that has to succeed.
+pub fn read_in(repo: Repo, dir: str, args: Vec<str>) -> str needs { std.sys.Process } fails { GitFailed } {
+    let what = "git ${std.text.join(args, " ")}"
+    let out = git_in(repo, dir, args) catch {
+        std.sys.IoError { kind, .. } => { fail GitFailed.GitFailed { what, why: std.sys.IoKind.message(kind) } },
+    }
+    if out.status != (std.sys.Exit.Code { code: 0 }) {
+        fail GitFailed.GitFailed { what, why: out.stderr.trim().clone() }
+    }
+    out.stdout.clone()
+}
+
+pub fn read(repo: Repo, args: Vec<str>) -> str needs { std.sys.Process } fails { GitFailed } {
+    read_in(repo, repo.dir, args)?
+}
+
+/// Runs a git command that answers with exit code 0 for yes and 1 for no.
+pub fn ask(repo: Repo, args: Vec<str>) -> Answer needs { std.sys.Process } {
+    let out = git_in(repo, repo.dir, args) catch { std.sys.IoError { .. } => { return .Unknown } }
+    match out.status {
+        .Code { code: 0 } => .Yes,
+        .Code { code: 1 } => .No,
+        _ => .Unknown,
+    }
+}
+
+/// The environment for git, without the variables that point it at another repository.
+pub fn git_env() -> Vec<str> needs { std.sys.Env } {
+    let dropped: Vec<str> = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_NAMESPACE"]
+    let out = Vec.new<str>()
+    for kv in std.sys.Env.vars() {
+        let (k, v) = kv
+        if !dropped.contains(k) { out.push("$k=$v") }
+    }
+    out
+}

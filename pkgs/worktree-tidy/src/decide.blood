@@ -1,0 +1,155 @@
+namespace worktree_tidy
+
+/// The answer to a question git or the system may fail to answer.
+@derive(Copy, Eq, Show)
+pub enum Answer { Yes, No, Unknown }
+
+/// What the commits say about whether a tip is in the default branch.
+@derive(Eq, Show)
+pub enum Proof {
+    /// The tip is reachable from the default branch.
+    Contained,
+    /// Reachable, but the branch is new and has no commit of its own yet.
+    Unstarted,
+    /// Every commit has a commit with the same patch in the default branch.
+    SamePatches,
+    /// Only the commit subjects match.
+    SameSubjects,
+    Unmerged { commits: u64 },
+    Unproven { why: str },
+}
+
+/// A worktree. The defaults block removal, so a fact nobody gathered does too.
+@derive(Eq, Show)
+pub struct Tree {
+    path: str,
+    is_main: bool = true,
+    locked: bool = true,
+    missing: bool = true,
+    holds_worktree: bool = true,
+    operation: Answer = .Unknown,
+    changed: Answer = .Unknown,
+    hidden_edits: Answer = .Unknown,
+    /// The first ignored entry that no build would bring back.
+    precious: Option<str> = .None,
+    idle: Answer = .Unknown,
+    in_use: Answer = .Unknown,
+}
+
+@derive(Eq, Show)
+pub struct Facts {
+    /// Empty for a detached worktree.
+    branch: str,
+    tip: str,
+    proof: Proof,
+    is_default: bool = false,
+    protected: bool = false,
+    tree: Option<Tree> = .None,
+}
+
+@derive(Eq, Show)
+pub enum Verdict {
+    Remove { why: str },
+    /// Integrated, but something stops the removal.
+    Held { why: str },
+    /// Probably finished; a person has to decide.
+    Maybe { why: str },
+    Keep { why: str },
+}
+
+pub fn decide(f: Facts) -> Verdict {
+    if f.is_default { return .Keep { why: "the default branch" } }
+    let why = match f.proof {
+        .Contained => "every commit is in the default branch",
+        .SamePatches => "every commit has the same change in the default branch",
+        .Unstarted => { return .Maybe { why: "new, with no commit of its own yet" } },
+        .SameSubjects => { return .Maybe { why: "commit subjects are in the default branch, but the changes differ" } },
+        .Unmerged { commits } => { return .Keep { why: "$commits commits not in the default branch" } },
+        .Unproven { why } => { return .Keep { why: "could not check: $why" } },
+    }
+    if blocker(f) is .Some(b) { return .Held { why: b } }
+    .Remove { why }
+}
+
+/// Why something integrated still must not be removed.
+priv fn blocker(f: Facts) -> Option<str> {
+    if f.protected { return .Some("protected by worktree-tidy.keep") }
+    let .Some(t) = f.tree else { return .None }
+    if t.is_main { return .Some("checked out in the main worktree") }
+    if t.locked { return .Some("the worktree is locked") }
+    if t.missing { return .Some("the worktree directory is gone; see git worktree prune") }
+    if t.holds_worktree { return .Some("another worktree is inside it") }
+    if !(t.operation is .No) { return .Some("a rebase, merge or bisect is in progress, or that could not be checked") }
+    if !(t.changed is .No) { return .Some("it has changed or untracked files, or that could not be checked") }
+    if !(t.hidden_edits is .No) { return .Some("some files are hidden from git status, or that could not be checked") }
+    if t.precious is .Some(p) { return .Some("removing it would delete the ignored file $p") }
+    if !(t.in_use is .No) { return .Some("a program is using it, or that could not be checked") }
+    if !(t.idle is .Yes) { return .Some("it was used recently, or that could not be checked") }
+    .None
+}
+
+/// One record of `git worktree list --porcelain -z`.
+@derive(Eq, Show)
+pub struct Entry {
+    path: str,
+    head: str = "",
+    branch: str = "",
+    is_main: bool = false,
+    locked: bool = false,
+    missing: bool = false,
+    bare: bool = false,
+}
+
+pub fn parse_worktrees(text: str) -> Vec<Entry> {
+    let out = Vec.new<Entry>()
+    for record in text.split("\0\0") {
+        if !record.starts_with("worktree ") { continue }
+        // Git lists the main worktree first.
+        let e = Entry { path: "", is_main: out.is_empty() }
+        for field in record.split("\0") {
+            if after(field, "worktree ") is .Some(v) { e.path = v }
+            if after(field, "HEAD ") is .Some(v) { e.head = v }
+            if after(field, "branch refs/heads/") is .Some(v) { e.branch = v }
+            if field == "locked" || field.starts_with("locked ") { e.locked = true }
+            if field == "prunable" || field.starts_with("prunable ") { e.missing = true }
+            if field == "bare" { e.bare = true }
+        }
+        out.push(move e)
+    }
+    out
+}
+
+pub fn after(s: str, prefix: str) -> Option<str> {
+    if s.starts_with(prefix) { .Some(s[prefix.len()..s.len()].clone()) } else { .None }
+}
+
+pub fn is_inside(path: str, dir: str) -> bool {
+    path == dir || path.starts_with("$dir/")
+}
+
+/// Whether an ignored path from `git status` lies in a directory a build recreates.
+pub fn is_rebuildable(path: str) -> bool {
+    let dirs: Vec<str> = ["target", "node_modules", ".direnv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"]
+    let parts = path.split("/")
+    // The last part is a file name, or empty for a directory.
+    parts.truncate(parts.len() - 1)
+    for p in parts { if dirs.contains(p) { return true } }
+    false
+}
+
+/// Matches `text` against `pattern`, where `*` stands for any text.
+pub fn glob(pattern: str, text: str) -> bool {
+    let parts = pattern.split("*")
+    if parts.len() == 1 { return pattern == text }
+    let first = parts[0].clone()
+    let last = parts[parts.len() - 1].clone()
+    if text.len() < first.len() + last.len() { return false }
+    if !text.starts_with(first) || !text.ends_with(last) { return false }
+    let rest = text[first.len()..text.len() - last.len()].clone()
+    for i in 1..parts.len() - 1 {
+        let part = parts[i].clone()
+        let at = rest.find(part) catch { NotFound => { return false } }
+        rest = rest[at + part.len()..rest.len()].clone()
+    }
+    true
+}

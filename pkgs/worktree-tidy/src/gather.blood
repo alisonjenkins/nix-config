@@ -1,0 +1,273 @@
+namespace worktree_tidy
+
+pub struct Base {
+    /// For example `origin/main`.
+    name: str,
+    /// The local branch of the same name, never removed.
+    branch: str,
+    subjects: Set<str>,
+}
+
+pub struct Options {
+    /// Empty to use the remote's default branch.
+    base: str = "",
+    idle_ns: i64 = 21_600_000_000_000,
+}
+
+// An empty branch older than this (14 days) was abandoned, not just created.
+priv const ABANDONED_SECONDS: i64 = 1_209_600
+
+/// Finds the ref to compare with; a guess that does not resolve is an error.
+pub fn find_base(repo: Repo, wanted: str) -> Base needs { std.sys.Process } fails { GitFailed } {
+    let name = if wanted.is_empty() { default_base(repo) } else { wanted.clone() }
+    if name.is_empty() || !is_commit(repo, name) {
+        let asked = if name.is_empty() { "origin has no main or master branch here" } else { "$name is not a commit here" }
+        fail GitFailed.GitFailed { what: "finding the default branch", why: "$asked; name one with --base" }
+    }
+    let subjects = Set.new<str>()
+    for s in read(repo, ["log", "--format=%s", name.clone(), "--"])?.lines() { subjects.insert(s.clone()) }
+    let branch = name.clone()
+    for remote in read(repo, ["remote"])?.lines() {
+        if after(name, "$remote/") is .Some(b) { branch = b }
+    }
+    Base { name, branch, subjects: move subjects }
+}
+
+/// The remote's default branch as last fetched, or "" when there is none.
+priv fn default_base(repo: Repo) -> str needs { std.sys.Process } {
+    let head = read(repo, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]) ?? ""
+    let guesses: Vec<str> = [head.trim().clone(), "origin/main", "origin/master"]
+    for g in guesses { if !g.is_empty() && is_commit(repo, g) { return g.clone() } }
+    ""
+}
+
+priv fn is_commit(repo: Repo, name: str) -> bool needs { std.sys.Process } {
+    (try read(repo, ["rev-parse", "--verify", "--quiet", "$name^{commit}"])) is .Ok(_)
+}
+
+pub fn prove(repo: Repo, base: Base, tip: str, branch: str) -> Proof needs { std.sys.Process, std.sys.Clock } {
+    match ask(repo, ["merge-base", "--is-ancestor", tip.clone(), base.name.clone()]) {
+        .Unknown => { return .Unproven { why: "git merge-base failed" } },
+        .Yes => {
+            if branch.is_empty() { return .Contained }
+            return if is_unstarted(repo, branch, tip) { .Unstarted } else { .Contained }
+        },
+        .No => {},
+    }
+    try { prove_unmerged(repo, base, tip)? } catch {
+        GitFailed.GitFailed { why, .. } => .Unproven { why },
+    }
+}
+
+/// Whether the branch has no commit of its own yet and may still be about to get one.
+priv fn is_unstarted(repo: Repo, branch: str, tip: str) -> bool needs { std.sys.Process, std.sys.Clock } {
+    let log = read(repo, ["log", "-g", "--date=unix", "--format=%H %gd", "refs/heads/$branch", "--"]) ?? ""
+    let entries = log.lines()
+    let seen = Set.new<str>()
+    for l in entries { seen.insert(l.split(" ")[0].clone()) }
+    if seen.len() > 1 { return false }
+    // The newest entry reads `SHA refs/heads/NAME@{SECONDS}`. Git drops old entries,
+    // and then the commit's own date is the best there is.
+    let seconds = if entries.is_empty() { read(repo, ["show", "-s", "--format=%ct", tip.clone()]) ?? "" } else {
+        let parts = entries[0].split("@{")
+        parts[parts.len() - 1].replace("}", "")
+    }
+    let made: Option<i64> = try std.num.parse_i64(seconds.trim())
+    let .Some(at) = made else { return true }
+    std.sys.Clock.wall().ns / 1_000_000_000 - at < ABANDONED_SECONDS
+}
+
+priv fn prove_unmerged(repo: Repo, base: Base, tip: str) -> Proof needs { std.sys.Process } fails { GitFailed } {
+    let range = "${base.name}..$tip"
+    let commits = read(repo, ["rev-list", "--count", range.clone()])?.trim().clone()
+    let count = std.num.parse_u64(commits) catch {
+        std.Overflow | std.Malformed => { fail GitFailed.GitFailed { what: "git rev-list", why: "it counted '$commits' commits" } },
+    }
+    let same: u64 = 0
+    for l in read(repo, ["cherry", base.name.clone(), tip.clone()])?.lines() { if l.starts_with("- ") { same += 1 } }
+    // git cherry leaves merge commits out, so a branch with one never adds up.
+    if same == count { return .SamePatches }
+    let all = true
+    let any = false
+    for s in read(repo, ["log", "--no-merges", "--format=%s", range])?.lines() {
+        any = true
+        if !base.subjects.contains(s) { all = false }
+    }
+    if any && all { .SameSubjects } else { .Unmerged { commits: count } }
+}
+
+/// Paths that running programs have open or run in; `.None` when that cannot be read.
+pub fn paths_in_use() -> Option<Vec<str>> needs { std.sys.Fs } {
+    let out = Vec.new<str>()
+    let procs = std.sys.Fs.list("/proc") catch { std.sys.IoError { .. } => { return .None } }
+    let cwds: u64 = 0
+    for p in procs {
+        let pid: Option<u64> = try std.num.parse_u64(p.name)
+        if pid is .None { continue }
+        // Other users' programs and ones that just ended cannot be read.
+        if (try std.sys.Fs.read_link("/proc/${p.name}/cwd")) is .Ok(l) {
+            cwds += 1
+            out.push(l)
+        }
+        if (try std.sys.Fs.read_link("/proc/${p.name}/exe")) is .Ok(l) { out.push(l) }
+        if (try std.sys.Fs.list("/proc/${p.name}/fd")) is .Ok(fds) {
+            for fd in fds {
+                if (try std.sys.Fs.read_link("/proc/${p.name}/fd/${fd.name}")) is .Ok(l) { out.push(l) }
+            }
+        }
+    }
+    if cwds == 0 { .None } else { .Some(out) }
+}
+
+/// Everything the guards need to know about the worktree at `e`.
+pub fn look_at(repo: Repo, e: Entry, all: Vec<Entry>, in_use: Option<Vec<str>>, idle_ns: i64) -> Tree needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    let t = Tree { path: e.path.clone(), is_main: e.is_main, locked: e.locked, missing: e.missing, holds_worktree: false }
+    for other in all {
+        if other.path != e.path && is_inside(other.path, e.path) { t.holds_worktree = true }
+    }
+    if e.missing { return t }
+    let git_dir = read_in(repo, e.path, ["rev-parse", "--absolute-git-dir"]) catch { GitFailed.GitFailed { .. } => { return t } }
+    git_dir = git_dir.trim().clone()
+    t.operation = operation(git_dir)
+    t.idle = idle(git_dir, idle_ns)
+    if (try read_in(repo, e.path, ["ls-files", "-v"])) is .Ok(files) { t.hidden_edits = hidden(files) }
+    if (try read_in(repo, e.path, ["status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching", "--ignore-submodules=none"])) is .Ok(status) {
+        t.changed = .No
+        for item in status.split("\0") {
+            if item.is_empty() { continue }
+            if after(item, "!! ") is .Some(p) {
+                if t.precious is .None && !is_rebuildable(p) && !is_link("${e.path}/$p") { t.precious = .Some(p) }
+            } else { t.changed = .Yes }
+        }
+    }
+    let real = std.sys.Fs.resolve(e.path) catch { std.sys.IoError { .. } => { return t } }
+    if in_use is .Some(paths) {
+        t.in_use = .No
+        for p in paths { if is_inside(p, real) { t.in_use = .Yes } }
+    }
+    t
+}
+
+/// Removing a symlink leaves what it points to.
+priv fn is_link(path: str) -> bool needs { std.sys.Fs } {
+    let s = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => { return false } }
+    s.kind == std.sys.FileKind.Symlink
+}
+
+priv fn operation(git_dir: str) -> Answer needs { std.sys.Fs } {
+    let busy: Vec<str> = ["rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "sequencer"]
+    let names = std.sys.Fs.list(git_dir) catch { std.sys.IoError { .. } => { return .Unknown } }
+    for n in names { if busy.contains(n.name) { return .Yes } }
+    .No
+}
+
+/// Whether HEAD last moved at least `idle_ns` ago.
+priv fn idle(git_dir: str, idle_ns: i64) -> Answer needs { std.sys.Fs, std.sys.Clock } {
+    let s = std.sys.Fs.stat("$git_dir/logs/HEAD") catch { std.sys.IoError { .. } => { return .Unknown } }
+    if std.sys.Clock.wall().ns - s.modified.ns >= idle_ns { .Yes } else { .No }
+}
+
+/// Whether `git ls-files -v` marks a file as skip-worktree or assume-unchanged.
+pub fn hidden(files: str) -> Answer {
+    for l in files.lines() {
+        if l.is_empty() { continue }
+        let c = l.byte(0)
+        let lower_case = c >= 97 && c <= 122
+        if lower_case || l.starts_with("S ") { return .Yes }
+    }
+    .No
+}
+
+pub fn keep_globs(repo: Repo) -> Vec<str> needs { std.sys.Process } fails { GitFailed } {
+    let out = git_in(repo, repo.dir, ["config", "--get-all", "worktree-tidy.keep"]) catch {
+        std.sys.IoError { kind, .. } => { fail GitFailed.GitFailed { what: "git config", why: std.sys.IoKind.message(kind) } },
+    }
+    match out.status {
+        .Code { code: 0 } => out.stdout.trim().split("\n"),
+        .Code { code: 1 } => [],
+        _ => { fail GitFailed.GitFailed { what: "reading worktree-tidy.keep", why: out.stderr.trim().clone() } },
+    }
+}
+
+priv fn is_kept(globs: Vec<str>, branch: str, path: str) -> bool {
+    for g in globs {
+        if !branch.is_empty() && glob(g, branch) { return true }
+        if !path.is_empty() && (glob(g, path) || glob("*/$g", path)) { return true }
+    }
+    false
+}
+
+/// A branch, a detached worktree, or a branch with its worktree.
+pub struct Candidate {
+    /// Empty for a detached worktree.
+    branch: str,
+    tip: str,
+    entry: Option<Entry>,
+}
+
+/// What a repository holds at one moment.
+pub struct Scan {
+    candidates: Vec<Candidate>,
+    entries: Vec<Entry>,
+    globs: Vec<str>,
+    in_use: Option<Vec<str>>,
+}
+
+pub fn scan(repo: Repo) -> Scan needs { std.sys.Process, std.sys.Fs } fails { GitFailed } {
+    let entries = parse_worktrees(read(repo, ["worktree", "list", "--porcelain", "-z"])?)
+    let candidates = Vec.new<Candidate>()
+    for l in read(repo, ["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads"])?.lines() {
+        let at = l.find(" ") catch { NotFound => { continue } }
+        let .Some(branch) = after(l[at + 1..l.len()].clone(), "refs/heads/") else { continue }
+        let entry: Option<Entry> = .None
+        for e in entries { if e.branch == branch { entry = .Some(e.clone()) } }
+        candidates.push(Candidate { branch, tip: l[0..at].clone(), entry })
+    }
+    for e in entries {
+        if e.branch.is_empty() && !e.bare {
+            candidates.push(Candidate { branch: "", tip: e.head.clone(), entry: .Some(e.clone()) })
+        }
+    }
+    Scan { candidates, entries, globs: keep_globs(repo)?, in_use: paths_in_use() }
+}
+
+pub fn facts(repo: Repo, base: Base, o: Options, s: Scan, c: Candidate) -> Facts needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    let path = if c.entry is .Some(e) { e.path.clone() } else { "" }
+    let f = Facts {
+        branch: c.branch.clone(),
+        tip: c.tip.clone(),
+        proof: prove(repo, base, c.tip, c.branch),
+        is_default: !c.branch.is_empty() && c.branch == base.branch,
+        protected: is_kept(s.globs, c.branch, path),
+    }
+    let .Some(e) = c.entry else { return f }
+    // The worktree only matters once the commits are safe.
+    f.tree = match f.proof {
+        .Contained | .SamePatches => .Some(look_at(repo, e, s.entries, s.in_use, o.idle_ns)),
+        _ => .Some(Tree { path }),
+    }
+    f
+}
+
+// Comparing patches keeps a core busy for each branch, so leave some cores free.
+priv const WORKERS: u64 = 8
+
+pub fn gather(repo: Repo, base: Base, o: Options) -> Vec<Facts> needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.tasks.Tasks } fails { GitFailed } {
+    let s = scan(repo)?
+    let count = s.candidates.len()
+    let first: Vec<u64> = Vec.new<u64>()
+    for i in 0..std.num.min(WORKERS, count) { first.push(i) }
+    // Each worker takes every eighth branch.
+    let parts = std.tasks.par_map(first, |i| {
+        let out = Vec.new<Facts>()
+        let at = i
+        while at < count {
+            out.push(facts(repo, base, o, s, s.candidates[at]))
+            at += WORKERS
+        }
+        out
+    })
+    let out = Vec.new<Facts>()
+    for i in 0..count { out.push(parts[i % WORKERS][i / WORKERS].clone()) }
+    out
+}

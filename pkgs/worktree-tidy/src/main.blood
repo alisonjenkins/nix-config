@@ -1,0 +1,118 @@
+namespace worktree_tidy
+
+/// Finds git worktrees and branches already integrated into the default branch.
+///
+/// Lists them unless `--clean` is given. Compares with the remote's default
+/// branch as last fetched, and never fetches.
+@derive(cli.Command)
+pub struct Tidy {
+    @cli.Command(help: "remove what is listed as ready, after checking each one again")
+    clean: bool,
+    @cli.Command(help: "also list what is kept because it is not integrated")
+    all: bool,
+    @cli.Command(help: "compare with this ref instead of the remote's default branch", default: "")
+    base: str,
+    @cli.Command(help: "hours since HEAD last moved before a worktree counts as idle", default: "6")
+    idle_hours: u64,
+    @cli.Command(positional: true, help: "repositories; the current directory when none is given")
+    repos: Vec<str>,
+}
+
+priv const HOUR_NS: i64 = 3_600_000_000_000
+// Keeps the hours from overflowing when converted to nanoseconds.
+priv const MAX_IDLE_HOURS: u64 = 100_000
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    // Only writing the listing can fail here, for example into a closed pipe.
+    cli.run<Tidy>(|t| provide { std.tasks.PoolTasks } { run(t) catch { std.sys.IoError { .. } => 1 } })
+}
+
+priv fn run(t: Tidy) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Clock, std.tasks.Tasks } fails { std.sys.IoError } {
+    let repos: Vec<str> = if t.repos.is_empty() { ["."] } else { t.repos.clone() }
+    let o = Options { base: t.base.clone(), idle_ns: std.num.min(t.idle_hours, MAX_IDLE_HOURS).to_i64() * HOUR_NS }
+    let code: u8 = 0
+    for dir in repos {
+        let ok = try { tidy(dir, t, o)? } catch {
+            GitFailed.GitFailed { what, why } => {
+                std.sys.Stdio.eprintln("worktree-tidy: $dir: $what: $why")
+                false
+            },
+            _ => ?,
+        }
+        if !ok { code = 1 }
+    }
+    code
+}
+
+priv fn log_path() -> str needs { std.sys.Env } fails { GitFailed } {
+    if std.sys.Env.var("XDG_STATE_HOME") is .Some(d) && !d.is_empty() { return "$d/worktree-tidy/removed.tsv" }
+    if std.sys.Env.var("HOME") is .Some(h) && !h.is_empty() { return "$h/.local/state/worktree-tidy/removed.tsv" }
+    fail GitFailed.GitFailed { what: "finding a place for the log", why: "HOME is not set" }
+}
+
+priv fn name_of(f: Facts) -> str {
+    let path = path_of(f)
+    if f.branch.is_empty() { return "(detached ${f.tip[0..std.num.min(f.tip.len(), 12)]})  $path" }
+    if path.is_empty() { f.branch.clone() } else { "${f.branch}  $path" }
+}
+
+priv fn section(title: str, lines: Vec<str>) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if lines.is_empty() { return }
+    std.sys.Stdio.write_out("\n$title: ${lines.len()}\n")?
+    for l in lines { std.sys.Stdio.write_out("  $l\n")? }
+}
+
+/// Lists or cleans one repository; false when a removal failed.
+priv fn tidy(dir: str, t: Tidy, o: Options) -> bool needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Clock, std.tasks.Tasks } fails { GitFailed, std.sys.IoError } {
+    let repo = open_repo(dir)?
+    let base = find_base(repo, o.base)?
+    let ready = Vec.new<Facts>()
+    let ready_lines = Vec.new<str>()
+    let held = Vec.new<str>()
+    let maybe = Vec.new<str>()
+    let kept = Vec.new<str>()
+    for f in gather(repo, base, o)? {
+        let name = name_of(f)
+        match decide(f) {
+            .Remove { why } => {
+                ready_lines.push("$name  ($why)")
+                ready.push(f.clone())
+            },
+            .Held { why } => held.push("$name  ($why)"),
+            .Maybe { why } => maybe.push("$name  ($why)"),
+            .Keep { why } => kept.push("$name  ($why)"),
+        }
+    }
+    std.sys.Stdio.write_out("${repo.dir}, compared with ${base.name}\n")?
+    section("Integrated, ready to remove", ready_lines)?
+    section("Integrated, but held back", held)?
+    section("Maybe finished, check by hand", maybe)?
+    if t.all { section("Kept", kept)? } else { std.sys.Stdio.write_out("\nKept: ${kept.len()} (--all lists them)\n")? }
+    if !t.clean {
+        if !ready.is_empty() { std.sys.Stdio.write_out("\nNothing was removed. --clean removes the ${ready.len()} that are ready.\n")? }
+        return true
+    }
+    let log = log_path()?
+    let ok = true
+    std.sys.Stdio.write_out("\nRemoving; commits are recorded in $log\n")?
+    for f in ready {
+        let result = match remove(repo, base, o, f, log) {
+            .Removed => "removed",
+            .Skipped { why } => "skipped, $why",
+            .Failed { why } => {
+                ok = false
+                "FAILED, $why"
+            },
+        }
+        std.sys.Stdio.write_out("  ${name_of(f)}: $result\n")?
+    }
+    ok
+}
+
+/// Opens the repository from its main worktree, which is never removed.
+priv fn open_repo(dir: str) -> Repo needs { std.sys.Env, std.sys.Process } fails { GitFailed } {
+    let here = Repo { dir: dir.clone(), env: git_env() }
+    let entries = parse_worktrees(read(here, ["worktree", "list", "--porcelain", "-z"])?)
+    if entries.is_empty() { fail GitFailed.GitFailed { what: "git worktree list", why: "no worktrees" } }
+    Repo { dir: entries[0].path.clone(), env: here.env.clone() }
+}
