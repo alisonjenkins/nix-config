@@ -82,6 +82,17 @@ assert doc['runtime'].get('VALVE_runtime_is_steamvr') is True, doc
 [ "$(readlink "$OPENXR_I686")" = "$(realpath "$VR_RUNTIME_STEAMVR_ROOT/steamxr_linux32.json")" ] \
   || fail "active_runtime.i686.json links to $(readlink "$OPENXR_I686"), not SteamVR's 32-bit manifest"
 
+# 3c. SteamVR is recorded by its real path. SteamVR quits at launch when this
+#     path is a symlink and any process named vrserver exists.
+ln -s "$TMP/fake-steam" "$TMP/linked-steam"
+VR_RUNTIME_STEAMVR_ROOT="$TMP/linked-steam/steamapps/common/SteamVR" \
+  "$VR_RUNTIME" steamvr >/dev/null || fail "steamvr switch exited non-zero"
+python3 -c "
+import json, os
+doc = json.load(open('$OPENVR'))
+assert doc['runtime'][0] == os.path.realpath('$VR_RUNTIME_STEAMVR_ROOT'), doc['runtime']
+" || fail "openvrpaths.vrpath records SteamVR through a symlink"
+
 # 4. on a virgin file the config and log paths come from the Steam root, not
 #    from the runtime path — deriving them from the runtime wrote
 #    /nix/store/config on the WiVRn branch, where the runtime is OpenComposite

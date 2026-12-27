@@ -78,7 +78,7 @@
       # kernel, so it comes from upstream's cache. Rev tracks
       # upstream's `release` branch, which upstream only advances once its
       # own Hydra CI has built and cached that revision.
-      url = "github:xddxdd/nix-cachyos-kernel/578f740f7a010b16e39d9d65ee238b027a17df41";
+      url = "github:xddxdd/nix-cachyos-kernel/73c09620860c58b860d58d54a8cf42c46c68ce89";
     };
     niks3 = {
       # Pinned to match the niks3 server image in home-cluster
@@ -185,6 +185,14 @@
     nixpkgs = {
       url = "github:nixos/nixpkgs/nixos-26.11";
       # url = "path:/home/ali/git/nixpkgs";
+    };
+
+    # SELinux module (prototype); flake.lock pins the commit.
+    nix-selinux = {
+      url = "github:alisonjenkins/nix-selinux";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # Only its own impermanence test uses this.
+      inputs.impermanence.follows = "impermanence";
     };
 
     # nix-gaming = {

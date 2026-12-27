@@ -6,6 +6,8 @@
     "why does this nix expression fail to evaluate",
     "rename this function and update its callers",
     "UnsatisfiedLinkError in the android service",
-    "build and sign the rust android apk"
+    "build and sign the rust android apk",
+    "write a small command line tool in blood",
+    "blood check fails with unhandled_failure in main.blood"
   ]
 }

@@ -1,7 +1,7 @@
 ---
 name: testing
 description: >-
-  Use when adding or changing a test, fixing a failing or flaky test, deciding whether something is testable, or verifying a change by running its tests before saying it works. Not for verifying a fix to already-running software (see debugging). Also before any slow run: a mutation pass, a full suite or a long check, to pick the incremental or scoped run instead. Covers cargo test, cargo mutants, pytest, vitest/jest, nix flake check, NixOS VM tests, bats, go test. Carries the TDD loop, mocking policy, property-based testing.
+  Use when adding or changing a test, fixing a failing or flaky test, deciding whether something is testable, or verifying a change by running its tests before saying it works. Not for verifying a fix to already-running software (see debugging). Also before any slow run: a mutation pass, a full suite or a long check, to pick the incremental or scoped run instead. Covers cargo test, cargo mutants, pytest, vitest/jest, nix flake check, NixOS VM tests, bats, go test, blood test. Carries the TDD loop, mocking policy, property-based testing.
 metadata:
   summary: "Use when adding or fixing tests, verifying a change works, choosing a fast (incremental) test or mutation run, flaky tests, TDD, mocking, property tests, cargo test, pytest, vitest, nix flake check, bats."
 ---
@@ -132,4 +132,5 @@ skill's `scoping.md`).
 | TypeScript / JavaScript | [languages/typescript.md](languages/typescript.md) |
 | Shell scripts (`bats`, fixture-driven fake CLIs) | [languages/shell.md](languages/shell.md) |
 | Go (`go test`, `go test -race`) | [languages/go.md](languages/go.md) |
+| Blood (`blood test`, seeds, fuzzing, `verify`) | [languages/blood.md](languages/blood.md) |
 | Running tests in CI: caching, path filters, affected tests, mutation testing per PR | the `ci` skill |

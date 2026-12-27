@@ -52,7 +52,9 @@ pub trait Host {
     fn push_train(&mut self, branch: &str) -> HostResult<()>;
     /// Fast-forward the base branch. `Ok(Err(text))` is a refused push.
     fn push_land(&mut self, sha: &str, branch: &str) -> HostResult<Result<(), String>>;
-    fn delete_remote_branch(&mut self, branch: &str) -> HostResult<()>;
+    /// Delete a remote branch. With `expected`, only while it still points
+    /// there, so a push made after the train read it is never lost.
+    fn delete_remote_branch(&mut self, branch: &str, expected: Option<&str>) -> HostResult<()>;
 
     // who may board, and what the commits look like
     fn gate(&mut self, number: u64, head: &str) -> HostResult<Gate>;
