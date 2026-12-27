@@ -566,7 +566,8 @@ impl<H: Host> Run<'_, H> {
 
         let short = self.host.short_sha(&head)?;
         for number in self.built.clone() {
-            let branch = self.info(number)?.branch;
+            let landed = self.info(number)?;
+            let branch = landed.branch;
             // The base already holds the PR, so clean-up failures only log.
             if self
                 .host
@@ -609,9 +610,13 @@ impl<H: Host> Run<'_, H> {
                 }
             };
             if left.is_empty() {
-                if self.host.delete_remote_branch(&branch).is_err() {
+                if self
+                    .host
+                    .delete_remote_branch(&branch, Some(&landed.head))
+                    .is_err()
+                {
                     self.host.log(&format!(
-                        "PR #{number}: could not delete {}/{branch} (already gone?)",
+                        "PR #{number}: could not delete {}/{branch} (already gone, or pushed since it was built?)",
                         self.cfg.remote
                     ));
                 }
@@ -629,7 +634,7 @@ impl<H: Host> Run<'_, H> {
 
         if self
             .host
-            .delete_remote_branch(&self.cfg.train_branch)
+            .delete_remote_branch(&self.cfg.train_branch, None)
             .is_err()
         {
             self.host.log(&format!(

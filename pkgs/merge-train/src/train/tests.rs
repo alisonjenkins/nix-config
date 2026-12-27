@@ -229,7 +229,12 @@ impl Host for Fake {
         self.on_main.extend(self.train.iter().cloned());
         Ok(Ok(()))
     }
-    fn delete_remote_branch(&mut self, branch: &str) -> HostResult<()> {
+    fn delete_remote_branch(&mut self, branch: &str, expected: Option<&str>) -> HostResult<()> {
+        if let Some(expected) = expected {
+            if self.tracking.get(branch).is_some_and(|sha| sha != expected) {
+                return Err(HostError(format!("stale info for {branch}")));
+            }
+        }
         self.remote.remove(branch);
         self.calls.push(format!("delete {branch}"));
         Ok(())
@@ -693,7 +698,7 @@ fn a_lone_pr_that_leaves_the_queue_lets_the_next_pr_be_read_again() {
 }
 
 #[test]
-fn a_lone_pr_pushed_during_every_red_ci_stops_at_the_rebuild_limit() {
+fn a_lone_pr_pushed_during_its_red_ci_stops_when_no_rebuilds_are_allowed() {
     let mut host = Fake::new(&[1]);
     host.bad.insert(head_of(1));
     host.bad.insert("fix1".into());
@@ -703,6 +708,26 @@ fn a_lone_pr_pushed_during_every_red_ci_stops_at_the_rebuild_limit() {
     let err = run(&one, false, &mut host, false).unwrap_err();
     assert!(err.0.contains("pushed during its train's CI"), "{err}");
     assert!(host.labels_added.is_empty(), "{:?}", host.labels_added);
+}
+
+#[test]
+fn a_pr_pushed_during_its_green_train_keeps_its_branch() {
+    // The train lands PR #1's old head; its author pushed more work during
+    // CI. Deleting the branch then would lose that work, so it stays until
+    // a train lands the head it points at.
+    let mut host = Fake::new(&[1]);
+    host.push_during_ci = Some((1, "fix1".into()));
+    run(&cfg(), false, &mut host, false).unwrap();
+    assert!(host.said("pushed since it was built"));
+    let landed_old = host.calls.iter().position(|c| c == "push_land train1:h1");
+    let deleted = host.calls.iter().position(|c| c == "delete feat-1");
+    assert!(landed_old.is_some(), "{:?}", host.calls);
+    let landed_new = host.calls.iter().position(|c| c == "push_land train2:fix1");
+    assert!(
+        deleted.is_none() || deleted > landed_new,
+        "{:?}",
+        host.calls
+    );
 }
 
 #[test]
