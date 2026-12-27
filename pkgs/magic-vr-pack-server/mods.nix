@@ -93,16 +93,16 @@
     title     = "Effortless Building";
     source    = "curseforge";
     projectID = 302113;
-    fileID    = 8515718;
-    version   = "Effortless Building 4.2 (1.21.1)";  # release
+    fileID    = 10657269;
+    version   = "Effortless Building 4.4 (1.21.1)";  # release
     group     = "building";
     kind      = "mod";
     side      = "both";
-    filename  = "effortlessbuilding-4.2+1.21.1.jar";
+    filename  = "effortlessbuilding-4.4-1.21.1.jar";
     jar = fetchurl {
-      url    = "https://mediafilez.forgecdn.net/files/8515/718/effortlessbuilding-4.2%2B1.21.1.jar";
-      name   = "effortlessbuilding-4.2+1.21.1.jar";
-      sha256 = "142zrzdw62ljkhmb780mgsrrk5azr94mdrr4vab1lm36d0zvrv8z";
+      url    = "https://mediafilez.forgecdn.net/files/10657/269/effortlessbuilding-4.4-1.21.1.jar";
+      name   = "effortlessbuilding-4.4-1.21.1.jar";
+      sha256 = "1wqpcjgn5fsyc84pf2bhgby1przwlv20i02pdf7wlqaqvdfbwxxa";
     };
   }
   {
@@ -331,16 +331,16 @@
     title     = "Supplementaries";
     source    = "modrinth";
     projectID = "fFEIiSDQ";
-    versionID = "MpRgZvM7";
-    version   = "1.21.1-4.1.8";  # release
+    versionID = "kvlMrZR2";
+    version   = "1.21.1-4.1.9";  # release
     group     = "building";
     kind      = "mod";
     side      = "both";
-    filename  = "supplementaries-1.21.1-4.1.8-neoforge.jar";
+    filename  = "supplementaries-1.21.1-4.1.9-neoforge.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/fFEIiSDQ/versions/MpRgZvM7/supplementaries-1.21.1-4.1.8-neoforge.jar";
-      name   = "supplementaries-1.21.1-4.1.8-neoforge.jar";
-      sha512 = "4b7b367d85bf0f60485b4743421c52bdc02982aa0de1b5ae66f815651e9f334507f810eb795766ca8f3ba2532209bc814d0aff1c87e76cf2dceef89132f98762";
+      url    = "https://cdn.modrinth.com/data/fFEIiSDQ/versions/kvlMrZR2/supplementaries-1.21.1-4.1.9-neoforge.jar";
+      name   = "supplementaries-1.21.1-4.1.9-neoforge.jar";
+      sha512 = "27e3c0b09c0bad36839a7c8be73cf3836caf8c2fd9ec8a937cdce091cf6d39352efe88f7f10c8096471ad69698720649f978fe29ad9d37cf5d3759e0e98717a5";
     };
   }
   {
@@ -382,16 +382,16 @@
     title     = "Fusion (Connected Textures)";
     source    = "modrinth";
     projectID = "p19vrgc2";
-    versionID = "OrZdS3zr";
-    version   = "1.3.18-neoforge-mc1.21.1";  # release
+    versionID = "YshEcCxT";
+    version   = "1.3.20-neoforge-mc1.21.1";  # release
     group     = "core-libs";
     kind      = "mod";
     side      = "both";
-    filename  = "fusion-1.3.18-neoforge-mc1.21.1.jar";
+    filename  = "fusion-1.3.20-neoforge-mc1.21.1.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/p19vrgc2/versions/OrZdS3zr/fusion-1.3.18-neoforge-mc1.21.1.jar";
-      name   = "fusion-1.3.18-neoforge-mc1.21.1.jar";
-      sha512 = "54bedbc95d05cd7b6484c9debe837d5f17d7ac3c75c94eeaf0302285e668474cd9aa8f43126caaf6b99b10a441c797378bb60b54e3fe89d6ca9a5d2cf8491fcc";
+      url    = "https://cdn.modrinth.com/data/p19vrgc2/versions/YshEcCxT/fusion-1.3.20-neoforge-mc1.21.1.jar";
+      name   = "fusion-1.3.20-neoforge-mc1.21.1.jar";
+      sha512 = "3790399197d7f679724054cc7044b77ed2de0e7bb60ca75817e3aad5b78a4a94effece3321ad24509cd2349ec6be270c13fa7590b2f9c79154f46f621178d872";
     };
   }
   {
@@ -943,16 +943,16 @@
     title     = "ModernFix";
     source    = "modrinth";
     projectID = "nmDcB62a";
-    versionID = "bxqTIGhS";
-    version   = "5.28.0+mc1.21.1";  # release
+    versionID = "sKWZJdbL";
+    version   = "5.29.2+mc1.21.1";  # release
     group     = "perf-client";
     kind      = "mod";
     side      = "both";
-    filename  = "modernfix-neoforge-5.28.0+mc1.21.1.jar";
+    filename  = "modernfix-neoforge-5.29.2+mc1.21.1.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/nmDcB62a/versions/bxqTIGhS/modernfix-neoforge-5.28.0%2Bmc1.21.1.jar";
-      name   = "modernfix-neoforge-5.28.0+mc1.21.1.jar";
-      sha512 = "360e6f10ca3c88c65d3a579a17990bb9a385221376948e69b07856f71400b283815b746b7e8c844a1cb53830a2bf34fb7d4f2f060fda46a8355f45b3a2b88d90";
+      url    = "https://cdn.modrinth.com/data/nmDcB62a/versions/sKWZJdbL/modernfix-neoforge-5.29.2%2Bmc1.21.1.jar";
+      name   = "modernfix-neoforge-5.29.2+mc1.21.1.jar";
+      sha512 = "5772379ce63ce857cde1ae6d3d37cb4630604193a660d7f49e2e1bb9e01d4fe70e3233bf9c091a7aa65a747c55cc58b479748fd068723cfe6336e5ad12bd86f1";
     };
   }
   {
@@ -1147,16 +1147,16 @@
     title     = "CC: Tweaked";
     source    = "modrinth";
     projectID = "gu7yAYhd";
-    versionID = "2jhB1Ii4";
-    version   = "1.122.0";  # beta
+    versionID = "1fBwB1Up";
+    version   = "1.123.0";  # beta
     group     = "programming";
     kind      = "mod";
     side      = "both";
-    filename  = "cc-tweaked-1.21.1-forge-1.122.0.jar";
+    filename  = "cc-tweaked-1.21.1-forge-1.123.0.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/gu7yAYhd/versions/2jhB1Ii4/cc-tweaked-1.21.1-forge-1.122.0.jar";
-      name   = "cc-tweaked-1.21.1-forge-1.122.0.jar";
-      sha512 = "a111e0afd652843051017149517e8d3b24c17264a8484b50958a9ce108a83991c281e5080c7ae4ad56451b87eb16df52874bfef784ec8b4270d2c57e2d0b84e1";
+      url    = "https://cdn.modrinth.com/data/gu7yAYhd/versions/1fBwB1Up/cc-tweaked-1.21.1-forge-1.123.0.jar";
+      name   = "cc-tweaked-1.21.1-forge-1.123.0.jar";
+      sha512 = "518f199d80c51f6c9832e1358b4db58bf72854d8af8d7bafb62b3c12d93443f61b9c3774aac0154996ee5f12fb6c5a2e32d7fa28e77c1e8ce3436f9697cbe7b3";
     };
   }
   {
@@ -1164,16 +1164,16 @@
     title     = "Sophisticated Backpacks";
     source    = "modrinth";
     projectID = "TyCTlI4b";
-    versionID = "vhkbiwCN";
-    version   = "1.21.1-3.26.27.2292";  # release
+    versionID = "EMF5GBdO";
+    version   = "1.21.1-3.26.28.2310";  # release
     group     = "programming";
     kind      = "mod";
     side      = "both";
-    filename  = "sophisticatedbackpacks-1.21.1-3.26.27.2292.jar";
+    filename  = "sophisticatedbackpacks-1.21.1-3.26.28.2310.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/TyCTlI4b/versions/vhkbiwCN/sophisticatedbackpacks-1.21.1-3.26.27.2292.jar";
-      name   = "sophisticatedbackpacks-1.21.1-3.26.27.2292.jar";
-      sha512 = "cfeccf7af77b0fa6143d7f6371e22f4eb0901d5b05e774bc59e31ffc2ab2463e392d685ee7d3b857bd546916f51b7a065152b4bb1c7420d8ec1a9935e7cc0afc";
+      url    = "https://cdn.modrinth.com/data/TyCTlI4b/versions/EMF5GBdO/sophisticatedbackpacks-1.21.1-3.26.28.2310.jar";
+      name   = "sophisticatedbackpacks-1.21.1-3.26.28.2310.jar";
+      sha512 = "78ac5db05280d9e6147f418dc94fed3290680a77a44be8eda3629f99b38344d63e154764dcbd6ad70af5ec1cc27feafff8679bb732f03eba979d35775fa7b5c6";
     };
   }
   {
@@ -1181,16 +1181,16 @@
     title     = "Sophisticated Storage";
     source    = "modrinth";
     projectID = "hMlaZH8f";
-    versionID = "UqI8RVOa";
-    version   = "1.21.1-1.6.31.2284";  # release
+    versionID = "1HtGKCEU";
+    version   = "1.21.1-1.6.32.2295";  # release
     group     = "programming";
     kind      = "mod";
     side      = "both";
-    filename  = "sophisticatedstorage-1.21.1-1.6.31.2284.jar";
+    filename  = "sophisticatedstorage-1.21.1-1.6.32.2295.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/hMlaZH8f/versions/UqI8RVOa/sophisticatedstorage-1.21.1-1.6.31.2284.jar";
-      name   = "sophisticatedstorage-1.21.1-1.6.31.2284.jar";
-      sha512 = "f74d856c6623545c18316eae1bf13666639b1664cf9d2ec956e8698e2eaf4fd3c5168e76b348bd40611e576d5fe890ee25821829057505096748bc8838d48984";
+      url    = "https://cdn.modrinth.com/data/hMlaZH8f/versions/1HtGKCEU/sophisticatedstorage-1.21.1-1.6.32.2295.jar";
+      name   = "sophisticatedstorage-1.21.1-1.6.32.2295.jar";
+      sha512 = "6844f6cc850a17c4714f33454e5841d4190d51d949963b8b6330bfa536dda79f504bf4ab0c2bf7451ba5b1816b0b6d79aa97c9a8839eca2980f7fcca2cd0a658";
     };
   }
   {
@@ -2205,16 +2205,16 @@
     title     = "Kotlin for Forge";
     source    = "modrinth";
     projectID = "ordsPcFz";
-    versionID = "9ZlVvei8";
-    version   = "5.13.0";  # release
+    versionID = "v0NdfFtE";
+    version   = "5.14.0";  # release
     group     = "core-libs";
     kind      = "mod";
     side      = "both";
-    filename  = "kotlinforforge-5.13.0-all.jar";
+    filename  = "kotlinforforge-5.14.0-all.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/ordsPcFz/versions/9ZlVvei8/kotlinforforge-5.13.0-all.jar";
-      name   = "kotlinforforge-5.13.0-all.jar";
-      sha512 = "64a26f73e3299ad09b350d3421e3f97a5ccd158d1936fb50fc57f3c88bf6fd33814568bf43a0886f79ada4be65d65d232d9e20a901833150ec5b89a01c46d459";
+      url    = "https://cdn.modrinth.com/data/ordsPcFz/versions/v0NdfFtE/kotlinforforge-5.14.0-all.jar";
+      name   = "kotlinforforge-5.14.0-all.jar";
+      sha512 = "d57d343ec737e4f2eef21a5e06a946b68c5694db4bc379f39e241a153ef134bb1d40c5871a0ba5e6379cde9dc8b5993945092807503fd22a21c9c3036c47f913";
     };
   }
   {
@@ -2324,16 +2324,16 @@
     title     = "Modonomicon";
     source    = "modrinth";
     projectID = "692GClaE";
-    versionID = "gzucPsJw";
-    version   = "1.21.1-1.123.4";  # release
+    versionID = "joDGkXo9";
+    version   = "1.21.1-1.124.1";  # release
     group     = "core-libs";
     kind      = "mod";
     side      = "both";
-    filename  = "modonomicon-1.21.1-neoforge-1.123.4.jar";
+    filename  = "modonomicon-1.21.1-neoforge-1.124.1.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/692GClaE/versions/gzucPsJw/modonomicon-1.21.1-neoforge-1.123.4.jar";
-      name   = "modonomicon-1.21.1-neoforge-1.123.4.jar";
-      sha512 = "f86aad0ff27726b0f38087ab28236b720ce4b64cba037ac886330aa1760af07b4b7941a73576a26a1bcadbd4453c13d6da8dc301146e1788def615329a2d9fb3";
+      url    = "https://cdn.modrinth.com/data/692GClaE/versions/joDGkXo9/modonomicon-1.21.1-neoforge-1.124.1.jar";
+      name   = "modonomicon-1.21.1-neoforge-1.124.1.jar";
+      sha512 = "f39a9e6d656e3d58ecd83fc10cb261d3161ea137e5bfa8f26fd0ffe460944c5ba5b116905f2239639118961d86896fd26161589c8249e959fea5c5c1330f3d5e";
     };
   }
   {
@@ -2358,16 +2358,16 @@
     title     = "Moonlight Lib";
     source    = "modrinth";
     projectID = "twkfQtEc";
-    versionID = "RPo9xKin";
-    version   = "1.21.1-3.9.6";  # release
+    versionID = "vTcxyqHZ";
+    version   = "1.21.1-3.9.9";  # release
     group     = "core-libs";
     kind      = "mod";
     side      = "both";
-    filename  = "moonlight-1.21.1-3.9.6-neoforge.jar";
+    filename  = "moonlight-1.21.1-3.9.9-neoforge.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/twkfQtEc/versions/RPo9xKin/moonlight-1.21.1-3.9.6-neoforge.jar";
-      name   = "moonlight-1.21.1-3.9.6-neoforge.jar";
-      sha512 = "1171fe7c097b62342049a68ab7b02b1d208aeac50617f5aea8adef11ae452cc09f634887014bbccb1cfa7dd2baa4590258cf57598bd53330f2f826f379d74c71";
+      url    = "https://cdn.modrinth.com/data/twkfQtEc/versions/vTcxyqHZ/moonlight-1.21.1-3.9.9-neoforge.jar";
+      name   = "moonlight-1.21.1-3.9.9-neoforge.jar";
+      sha512 = "920572eb7c49bd69e7f3cdce129b81547d2e5bb062c47e4e144de918a7589ea850b64a3f447216d0a7790f9faaeeed4d967634b4a8d7f2edc8302ac1fd62ead5";
     };
   }
   {
@@ -2477,16 +2477,16 @@
     title     = "Sophisticated Core";
     source    = "modrinth";
     projectID = "nmoqTijg";
-    versionID = "1LO8b7wj";
-    version   = "1.21.1-1.5.52.2544";  # release
+    versionID = "k1nytLrS";
+    version   = "1.21.1-1.5.55.2561";  # release
     group     = "core-libs";
     kind      = "mod";
     side      = "both";
-    filename  = "sophisticatedcore-1.21.1-1.5.52.2544.jar";
+    filename  = "sophisticatedcore-1.21.1-1.5.55.2561.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/nmoqTijg/versions/1LO8b7wj/sophisticatedcore-1.21.1-1.5.52.2544.jar";
-      name   = "sophisticatedcore-1.21.1-1.5.52.2544.jar";
-      sha512 = "e300d8686fec214bfdcb2e547f8a89c7bed7036c2ee45e7352294a16546a2b5f054c6212d5c52350ba1694b4114270495eaf4787dcb0a4595fc92a114b00f7e9";
+      url    = "https://cdn.modrinth.com/data/nmoqTijg/versions/k1nytLrS/sophisticatedcore-1.21.1-1.5.55.2561.jar";
+      name   = "sophisticatedcore-1.21.1-1.5.55.2561.jar";
+      sha512 = "9870880b231fab8e85ad85af0a703a5c993f690b7064051e16fe449c421450ae286cd82f7d5c6936ea7c4df151566ccbdd9bec375adca5dae7986967c2630721";
     };
   }
   {
@@ -2528,16 +2528,16 @@
     title     = "SuperMartijn642's Core Lib";
     source    = "modrinth";
     projectID = "rOUBggPv";
-    versionID = "dHxKMItg";
-    version   = "1.1.29.1-neoforge-mc1.21";  # release
+    versionID = "obGIXpaM";
+    version   = "1.1.30-neoforge-mc1.21";  # release
     group     = "core-libs";
     kind      = "mod";
     side      = "both";
-    filename  = "supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar";
+    filename  = "supermartijn642corelib-1.1.30-neoforge-mc1.21.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/rOUBggPv/versions/dHxKMItg/supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar";
-      name   = "supermartijn642corelib-1.1.29.1-neoforge-mc1.21.jar";
-      sha512 = "4ec07ba176658201b1f74fbc44f6c11768838f312b6cb86af68ceadc0e8432cc873ef068bb0c58c6552ceee3330b593d761832f8752ca0e6f54f6fe37f54b100";
+      url    = "https://cdn.modrinth.com/data/rOUBggPv/versions/obGIXpaM/supermartijn642corelib-1.1.30-neoforge-mc1.21.jar";
+      name   = "supermartijn642corelib-1.1.30-neoforge-mc1.21.jar";
+      sha512 = "7690add2b698001ffedaabc1af67a9bacde3a8acfb83e9d7fb767e07c04ad9b62a2d564c12b277a6debd8a7aecec40117ae359b7cc4def81bae1388b0b40256f";
     };
   }
   {
