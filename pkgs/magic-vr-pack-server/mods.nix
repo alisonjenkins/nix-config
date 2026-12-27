@@ -1432,6 +1432,23 @@
     };
   }
   {
+    slug      = "rapid-leaf-decay";
+    title     = "Rapid Leaf Decay";
+    source    = "modrinth";
+    projectID = "jSQXzmcf";
+    versionID = "5jGrYR7B";
+    version   = "1.21.1-3.0.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "RapidLeafDecay-1.21.1-3.0.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/jSQXzmcf/versions/5jGrYR7B/RapidLeafDecay-1.21.1-3.0.1.jar";
+      name   = "RapidLeafDecay-1.21.1-3.0.1.jar";
+      sha512 = "2259dfcc3a3e04817bf7f9e9c636c5c0553676ecc0c81e89372b617d41202f3b163a13ea0af7ba1249cf02f0208c1ef48f5c83651cb9aa6b8adcbfcb592a9c62";
+    };
+  }
+  {
     slug      = "travelersbackpack";
     title     = "Traveler's Backpack";
     source    = "modrinth";
