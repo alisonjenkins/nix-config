@@ -46,7 +46,7 @@
         # "/media/disks/ata-SAMSUNG_HN-M101MBB_S2RXJ9AB908545-part1".device = "/dev/disk/by-id/ata-SAMSUNG_HN-M101MBB_S2RXJ9AB908545-part1"; # FAILING - SMART FAILED, pending sectors, dropped off the bus 2026-12. Retired 2026-12-27, files rescued.
         "/media/disks/ata-ST3000DM008-2DM166_Z5057TK6-part1".device = "/dev/disk/by-id/ata-ST3000DM008-2DM166_Z5057TK6-part1";
         "/media/disks/ata-ST3000DM008-2DM166_Z5057WSB-part1".device = "/dev/disk/by-id/ata-ST3000DM008-2DM166_Z5057WSB-part1";
-        "/media/disks/ata-ST6000DM003-2CY186_ZCT2D6JS-part1".device = "/dev/disk/by-id/ata-ST6000DM003-2CY186_ZCT2D6JS-part1"; # 6 TB, GPT + xfs, initialised 2026-10-15
+        # "/media/disks/ata-ST6000DM003-2CY186_ZCT2D6JS-part1".device = "/dev/disk/by-id/ata-ST6000DM003-2CY186_ZCT2D6JS-part1"; # ON HOLD - not empty: about 2,300 files share a path with a pool file but differ. mergerfs opens the first branch in name order, so these would hide the pool versions. Sort them out before pooling.
         # "/media/disks/ata-ST4000DM004-2CV104_ZFN195XV-part1".device = "/dev/disk/by-id/ata-ST4000DM004-2CV104_ZFN195XV-part1"; # FAILING - blkid unreadable while running, did not reappear on reboot 2026-06-06 (wedged boot at tmpfiles). Pulled from pool pending replacement.
         # "/media/disks/ata-ST5000LM000-2AN170_WCJ53A54-part1".device = "/dev/disk/by-id/ata-ST5000LM000-2AN170_WCJ53A54-part1"; # Missing - not passed through to VM
         # "/media/disks/ata-ST5000LM000-2AN170_WCJ7DQKA-part1".device = "/dev/disk/by-id/ata-ST5000LM000-2AN170_WCJ7DQKA-part1"; # DEAD - I/O errors, bay 7
