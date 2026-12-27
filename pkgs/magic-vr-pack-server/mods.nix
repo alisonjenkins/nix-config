@@ -635,18 +635,18 @@
   {
     slug      = "ars-additions";
     title     = "Ars Additions";
-    source    = "modrinth";
-    projectID = "GYK6Gk8R";
-    versionID = "aQ0r5GD2";
-    version   = "21.3.0";  # release
+    source    = "curseforge";
+    projectID = 974408;
+    fileID    = 10258461;
+    version   = "ars_additions-1.21.1-21.4.0";  # release
     group     = "magic";
     kind      = "mod";
     side      = "both";
-    filename  = "ars_additions-1.21.1-21.3.0.jar";
+    filename  = "ars_additions-1.21.1-21.4.0.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/GYK6Gk8R/versions/aQ0r5GD2/ars_additions-1.21.1-21.3.0.jar";
-      name   = "ars_additions-1.21.1-21.3.0.jar";
-      sha512 = "3f06e6e838c6a5bb14cb1f475f393c0ceeb7b78a7faf9f73df008adae69f68410382cde4511d2b73c0e99dd38732ba1e5d192aac941bb26f2ab771f8bbdbcc43";
+      url    = "https://mediafilez.forgecdn.net/files/10258/461/ars_additions-1.21.1-21.4.0.jar";
+      name   = "ars_additions-1.21.1-21.4.0.jar";
+      sha256 = "128r6xbrbifqjis6kb8d6kmk1psh97pqzg0x1rkss54ysqnr2xkb";
     };
   }
   {

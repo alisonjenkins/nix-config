@@ -6,8 +6,9 @@
 modrinth = "ars-nouveau"
 group = "magic"
 
+# Ars Additions: 21.4.0 was only published on CurseForge
 [[mod]]
-modrinth = "ars-additions"
+curseforge = 974408
 group = "magic"
 
 [[mod]]
