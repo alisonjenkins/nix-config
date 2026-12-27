@@ -187,6 +187,14 @@
       # url = "path:/home/ali/git/nixpkgs";
     };
 
+    # SELinux module (prototype); flake.lock pins the commit.
+    nix-selinux = {
+      url = "github:alisonjenkins/nix-selinux";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # Only its own impermanence test uses this.
+      inputs.impermanence.follows = "impermanence";
+    };
+
     # nix-gaming = {
     #   url = "github:fufexan/nix-gaming";
     #   inputs.nixpkgs.follows = "nixpkgs";
