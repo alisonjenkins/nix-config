@@ -101,8 +101,9 @@ libraries need an `extern "C"` layer.
 - It worked here on zlib and SQLite. Read
   [blood-c-libraries.md](blood-c-libraries.md) before using it: steps, how to
   read its results, passing values, and a Nix shell that works.
-- As of 0.4.0 (2026-12-27) it takes C headers only and does not support
-  Windows or Intel Macs. Check its README for the Blood versions it supports.
+- As of 0.4.0 (2026-12-27) `generate` takes C headers only. `check` also reads
+  the `extern "C"` functions in a C++ or Objective-C file. Windows and Intel
+  Macs are not supported. Check its README for the Blood versions it supports.
 - Its `verify` command compiles and runs C built from the header. Use it only
   on headers you trust.
 
