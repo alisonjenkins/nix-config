@@ -98,9 +98,11 @@ libraries need an `extern "C"` layer.
   reads a C header and writes the `extern service`, structs and manifest
   (`generate`). It also compares hand-written bindings with the C header
   (`check`). Send gaps upstream instead of starting another.
+- It worked here on zlib and SQLite. Read
+  [blood-c-libraries.md](blood-c-libraries.md) before using it: steps, how to
+  read its results, passing values, and a Nix shell that works.
 - As of 0.4.0 (2026-12-27) it takes C headers only and does not support
-  Windows or Intel Macs. We have read about it but not run it, so test its
-  output. Check its README for the Blood versions it supports.
+  Windows or Intel Macs. Check its README for the Blood versions it supports.
 - Its `verify` command compiles and runs C built from the header. Use it only
   on headers you trust.
 
