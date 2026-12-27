@@ -157,6 +157,8 @@ in {
           home.packages = [
             pkgs.lmstudio
             pkgs.blood-lang
+            # Used by home/skills/git/worktrees.md to clean up landed branches.
+            pkgs.worktree-tidy
             # Required by home/skills/delegation/scripts/switch-local-profile.sh
             # and list-local-profiles.sh (mikefarah/yq, parses profiles.toml).
             pkgs.yq-go
