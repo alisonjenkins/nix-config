@@ -34,15 +34,15 @@
       "class": "tracked",
       "kind": "flake-input",
       "site": { "input": "nix-cachyos-kernel" },
-      "pinned": "578f740f (upstream master/release, kernel 7.4.0)",
+      "pinned": "73c09620 (upstream master/release, kernel 7.4.0, CachyOS 7.4.0-5)",
       "since": "2026-10-23",
-      "reviewed": "2026-12-22",
-      "review_by": "2027-01-05",
-      "reason": "Kept as a rev pin, not branch-following, so a kernel bump is a reviewed change. Moved from cdfa1b03 (7.3.10) to 578f740f (7.4.0; master and release heads on 2026-12-22, published 2026-12-21, stock linux-cachyos-latest-lto-zen4 on cache.lantian.pub). The 7-day cooldown was skipped at the owner's request to move to the 7.4 series; it is not a security need, because 7.3.10 already has the fix for CVE-2026-145930 (kTLS local root, fixed in 7.3.9, https://seclists.org/oss-sec/2026/q4/1214). We use the stock kernel, so it comes from that cache and nothing compiles. Upstream 9d100180 forces RUST off for LTO while its nixpkgs has pahole < 1.33 and leaves DEBUG_INFO_BTF on, which sched_ext (scx_lavd) needs. Until 2026-12-15 the cachyos-lto-btf overlay turned RUST back on with CachyOS's pahole patches; nothing we run used a Rust kernel driver, and it cost an 85 min compile per bump, so it was removed. checks.cachyos-kernel-stable guards that a nixpkgs update cannot change the kernel hash.",
+      "reviewed": "2026-12-27",
+      "review_by": "2027-01-10",
+      "reason": "Kept as a rev pin, not branch-following, so a kernel bump is a reviewed change. Moved from 578f740f (CachyOS 7.4.0-1) to 73c09620 (CachyOS 7.4.0-5; master and release heads on 2026-12-27, published 2026-12-26, stock linux-cachyos-latest-lto-zen4 on cache.lantian.pub). Both report 7.4.0 in uname -r. The 7-day cooldown was skipped at the owner's request. 7.4.0-5 adds the fix for an amdgpu display panic that upstream reproduced on an RX 9070 XT, the card in ali-desktop (https://gitlab.freedesktop.org/drm/amd/-/issues/6307). We use the stock kernel, so it comes from that cache and nothing compiles. Upstream 9d100180 forces RUST off for LTO while its nixpkgs has pahole < 1.33 and leaves DEBUG_INFO_BTF on, which sched_ext (scx_lavd) needs. Until 2026-12-15 the cachyos-lto-btf overlay turned RUST back on with CachyOS's pahole patches; nothing we run used a Rust kernel driver, and it cost an 85 min compile per bump, so it was removed. checks.cachyos-kernel-stable guards that a nixpkgs update cannot change the kernel hash.",
       "removal": "Bump to the current upstream master rev when the probe says one exists.",
       "probe": {
         "type": "command",
-        "cmd": ["sh", "-c", "rev=$(nix flake metadata --json github:xddxdd/nix-cachyos-kernel/master | jq -er .locked.rev) && test -n \"$rev\" && test \"$rev\" != 578f740f7a010b16e39d9d65ee238b027a17df41"],
+        "cmd": ["sh", "-c", "rev=$(nix flake metadata --json github:xddxdd/nix-cachyos-kernel/master | jq -er .locked.rev) && test -n \"$rev\" && test \"$rev\" != 73c09620860c58b860d58d54a8cf42c46c68ce89"],
         "meaning": "update-available"
       }
     },
