@@ -336,7 +336,6 @@ in {
             lib.toInt (lib.removeSuffix "G" (lib.removePrefix "minfreespace=" (builtins.head floors)));
           skipBranches = [
             "/media/disks/ata-WDC_WD20EARX-00PASB0_WD-WCAZAC311606-part1"
-            "/media/disks/ata-SAMSUNG_HN-M101MBB_S2RXJ9AB908545-part1"
           ];
         };
         modules.servers = {
@@ -1091,9 +1090,9 @@ in {
           IOSchedulingClass = "idle";
         };
 
-        # Paused: the Samsung data disk S2RXJ9AB908545 has failed, and a sync while
-        # it is missing would overwrite the parity needed to rebuild its files.
-        # Remove once the disk is replaced and `snapraid diff` is clean.
+        # Paused: the retired Samsung S2RXJ9AB908545 is still in the SnapRAID content
+        # file, and the parity needs a full scrub. Remove once its removal sync and
+        # that scrub are done, its rescue folders are gone and `snapraid diff` is clean.
         systemd.services.snapraid-sync.startAt = lib.mkForce [ ];
         systemd.services.snapraid-scrub.startAt = lib.mkForce [ ];
 
