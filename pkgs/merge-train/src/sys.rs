@@ -337,15 +337,15 @@ impl Host for SysHost {
         Ok(Err(both))
     }
 
-    fn delete_remote_branch(&mut self, branch: &str) -> HostResult<()> {
-        self.git(&[
-            "push",
-            "--quiet",
-            &self.cfg.remote.clone(),
-            "--delete",
-            branch,
-        ])
-        .map(drop)
+    fn delete_remote_branch(&mut self, branch: &str, expected: Option<&str>) -> HostResult<()> {
+        let remote = self.cfg.remote.clone();
+        let lease = expected.map(|sha| format!("--force-with-lease=refs/heads/{branch}:{sha}"));
+        let mut args = vec!["push", "--quiet"];
+        if let Some(lease) = &lease {
+            args.push(lease);
+        }
+        args.extend([remote.as_str(), "--delete", branch]);
+        self.git(&args).map(drop)
     }
 
     fn gate(&mut self, number: u64, head: &str) -> HostResult<Gate> {
