@@ -71,6 +71,25 @@ invented. The installed compiler is the only reliable reference.
   semaphore or latch wait inside cancellable work.
 - `Mutex` re-entry traps. Do not call out to unknown code while holding one.
 
+## Finding a library
+Look before writing one. There is no central registry and `blood pkg` has no
+search, so check these in order (tried 2026-12-27, all days old):
+1. **`std` and Blood's own packages**: `blood map --sig 'std.*'` (inside a
+   package), then the package list at the end of `blood guide packages`.
+2. **Cells**, a community index of tagged packages
+   ([site](https://r3diance.github.io/cells/)):
+   ```sh
+   curl -fsSL https://r3diance.github.io/cells/data/index.json |
+     jq -r --arg q sqlite '.packages[] | select("\(.id) \(.description)" | test($q; "i"))
+       | "\(.id) \(.version) \(.source) caps=\(.caps) \(.description)"'
+   ```
+3. **GitHub**, which also finds tools and untagged code the indexes miss:
+   `gh search repos --topic blood-lang WORD` and
+   `gh search code --filename package.blood WORD`.
+
+Add a community package with `blood pkg add github:owner/repo@TAG`. A listing
+is not a review: read the source, pin a tag, and set `caps`.
+
 ## C libraries
 Read `blood guide ffi` first. Blood links to the C ABI only, so C++ and Rust
 libraries need an `extern "C"` layer.
