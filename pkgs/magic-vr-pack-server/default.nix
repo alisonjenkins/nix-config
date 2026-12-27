@@ -7,15 +7,15 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.4";
+  version = "0.2.5";
   minecraftVersion = "1.21.1";
-  neoforgeVersion = "21.1.267";
+  neoforgeVersion = "21.1.268";
   minJavaVersion = "21.0.13.1";
 
   neoforgeInstaller = fetchurl {
     url = "https://maven.neoforged.net/releases/net/neoforged/neoforge/${neoforgeVersion}/neoforge-${neoforgeVersion}-installer.jar";
     name = "neoforge-${neoforgeVersion}-installer.jar";
-    sha256 = "0q3yr5g2lf8xyg4z719q6gqrz3ka3v3dlfyjvz6bwni0h9pfdfr5";
+    sha256 = "1zy8hq0aid9flmxizdl45mipdlcv713d9hnyxc1v6d5ba3rs37bf";
   };
 
   # Vanilla item and advancement IDs for the quest check; the server jar
