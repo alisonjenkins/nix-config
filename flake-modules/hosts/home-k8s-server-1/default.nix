@@ -41,6 +41,7 @@ in {
       # External flake modules
       inputs.disko.nixosModules.disko
       inputs.sops-nix.nixosModules.sops
+      inputs.nix-selinux.nixosModules.selinux
 
       # Host-specific configuration
       ({ lib, pkgs, outputs, ... }: {
@@ -183,6 +184,13 @@ in {
         };
 
         security = {
+          selinux = {
+            enable = true;
+            # It ran enforcing from 2026-11-26 to 2026-12-26 with no
+            # denials after 2026-12-03. Generations before this one in the
+            # boot menu boot without SELinux.
+            mode = "enforcing";
+          };
           sudo = {
             wheelNeedsPassword = lib.mkForce false;
           };
