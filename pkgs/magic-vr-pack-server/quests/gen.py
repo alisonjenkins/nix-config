@@ -1263,6 +1263,98 @@ def hearth():
         rewards=["team:loot:hearth"])
 
 
+def thaumaturgy():
+    c = Chapter("thaumaturgy", "Thaumaturgy", SIDE, "thaumaturge:thaumonomicon", "side",
+                plain="Thaumaturge: study the world, distil its essence, and mind the warp.")
+    c.q("thaum_start", "Vis Crystals", "i:thaumaturge:essentia_crystal*3",
+        "Mine three different vis crystals. They only grow in land nobody had explored before this mod: go past "
+        "the edge of your map and look in caves.", deps="ready", shape="hexagon", size=1.5)
+    c.q("thaum_dream", "Sleep on It", "c",
+        "With a crystal picked up, sleep in a bed. You wake with a strange book: read it, then tick this.",
+        icon="minecraft:red_bed")
+    c.q("thaum_salis", "Salis Mundus", "i:thaumaturge:salis_mundus",
+        "Craft flint, a bowl, redstone and three different vis crystals together.")
+    c.q("thaum_book", "The Thaumonomicon", "i:thaumaturge:thaumonomicon",
+        "Use Salis Mundus on a bookshelf. Each entry's first page lists what it needs.", rewards=["loot:explorer"])
+    c.q("thaum_workbench", "Arcane Workbench", "i:thaumaturge:arcane_workbench",
+        "Use Salis Mundus on a crafting table, then break it and pick it up once.")
+    c.q("thaum_lens", "The Thaumometer", "i:thaumaturge:thaumometer",
+        "Craft it in the Arcane Workbench. Hold use while looking at blocks, items and creatures to study them.")
+    c.q("thaum_table", "Research Table", ["i:thaumaturge:table_wood*2", "i:thaumaturge:scribing_tools"],
+        "Make two Wood Tables and Scribing Tools. Place the tables side by side and use the tools on them.")
+    c.q("thaum_theory", "A First Theory", "c",
+        "Click a theory in the Thaumonomicon, holding paper and inked tools. Link its aspects on the research "
+        "table, then use the finished note.", icon="minecraft:paper", rewards=["loot:explorer"])
+
+    c.branch(-2)
+    c.q("thaum_crucible", "The Crucible", "i:thaumaturge:crucible",
+        "Research Alchemy, use Salis Mundus on a cauldron, then break it and pick it up once. It needs water and "
+        "heat below.", deps="thaum_lens")
+    c.q("thaum_nitor", "Nitor", "i:thaumaturge:nitor_yellow",
+        "Melt items for lux, ignis and potentia in the crucible, then throw in glowstone dust.")
+    c.q("thaum_alumentum", "Alumentum", "i:thaumaturge:alumentum",
+        "Research it, then throw coal into a crucible of ignis, potentia and perditio.")
+    c.q("thaum_metals", "Brass and Thaumium", ["i:thaumaturge:ingot_brass", "i:thaumaturge:ingot_thaumium"],
+        "Research Metallurgy. Copper makes brass; iron makes thaumium, once you have an alchemy theory.",
+        deps=["thaum_nitor", "thaum_theory"])
+    c.q("thaum_smelter", "Essentia Smeltery", ["i:thaumaturge:smelter_basic", "i:thaumaturge:alembic"],
+        "Craft a smeltery and an alembic, and stack the alembic on top. Smelting gives off flux, so keep it modest.",
+        deps=["thaum_alumentum", "thaum_metals"])
+    c.q("thaum_jars", "Warded Jars", "i:thaumaturge:jar_normal*4",
+        "Craft four jars. Move essentia by hand with a phial.")
+    c.q("thaum_tubes", "Essentia Tubes", "i:thaumaturge:tube*8",
+        "Research and craft eight tubes to carry essentia from alembic to jar.", rewards=["loot:explorer"])
+
+    c.branch(2)
+    c.q("thaum_wand", "Your First Wand", "i:thaumaturge:wand",
+        "Open the Auromancy entry, then go below Y -54 and above Y 128. Craft a wand and hold use to draw vis from "
+        "the air or a node.", deps=["thaum_nitor", "thaum_theory"])
+    c.q("thaum_focus", "A Blank Focus", "i:thaumaturge:focus_1", "Make a Blank Lesser Focus in the crucible.")
+    c.q("thaum_manipulator", "Focal Manipulator", "i:thaumaturge:focal_manipulator",
+        "The research asks you to be set on fire: keep water close. Then craft it and design a spell for your focus.",
+        rewards=["loot:hunter"])
+
+    c.branch(0)
+    c.q("thaum_matrix", "The Infusion Altar", ["i:thaumaturge:infusion_matrix", "i:thaumaturge:pedestal_arcane*3"],
+        "Craft these, build the altar the Infusion entry shows, and use Salis Mundus on the matrix.",
+        deps=["thaum_jars", "thaum_wand"])
+    c.q("thaum_ring", "Cloudstepper Ring", "i:thaumaturge:cloud_ring",
+        "Ring in the centre, crystal and feather around it, aer in jars nearby. Use a wand on the matrix to start.",
+        shape="hexagon", size=1.5, rewards=["loot:explorer"])
+
+    c.branch(-4)
+    c.q("thaum_golem", "A Golem of Your Own", "c",
+        "Research the Golem Press and build it. Feed it machina essentia, make a golem, then tick this.",
+        deps=["thaum_tubes", "thaum_manipulator", "thaum_ring"], icon="thaumaturge:mind_clockwork", optional=True)
+    c.q("thaum_seal", "Control Seals", ["i:thaumaturge:seal_pickup", "i:thaumaturge:golem_bell"],
+        "Craft a Collect seal and a Golemancer's Bell. Place the seal and your golem fetches what drops there.",
+        optional=True, rewards=["loot:hearth"])
+
+    c.branch(4)
+    c.q("thaum_cult", "The Crimson Cult", "k:thaumaturge:cultist_cleric*3",
+        "Study a cultist with your thaumometer, then slay three Crimson Clerics. Look for red portals and "
+        "obelisks in newly explored land.",
+        deps="thaum_manipulator", icon="minecraft:red_banner", rewards=["loot:hunter"])
+    c.q("thaum_rites", "Crimson Rites", "i:thaumaturge:curio_rites",
+        "Cultists rarely drop this book; Looting helps. What it teaches brings warp. Some fades, some never does: "
+        "a Sanity Checker shows how much you carry.", rewards=["loot:hunter"])
+
+    c.branch(0)
+    c.q("thaum_void", "A Seed from Outside", "i:thaumaturge:void_seed",
+        "Go far from every base: flux and taint ruin builds. Study a flux rift with your thaumometer, infuse a "
+        "Causality Collapser, throw it at the rift and run. Void Seeds fall out.", deps=["thaum_ring", "thaum_rites"])
+    c.q("thaum_eye", "Eldritch Eyes", "i:thaumaturge:eldritch_eye*4",
+        "Study a Void Seed with your thaumometer, then infuse four Eyes. Their research stays hidden until your "
+        "warp passes 50, and warp has nasty side effects.",
+        rewards=["loot:hunter"])
+    c.q("thaum_outer", "The Outer Lands", "d:thaumaturge:outer_lands",
+        "Find an Eldritch Obelisk with an aura node above its altar and 100 vis in the air. Seat four Eyes, fight "
+        "the guardians, pour in wand vis and step through.", icon="minecraft:ender_eye")
+    c.q("thaum_pearl", "Primordial Pearl", "i:thaumaturge:primordial_pearl",
+        "Defeat the boss of the Outer Lands maze and open the reliquary it guards.",
+        shape="hexagon", size=2.0, rewards=["loot:hunter", "loot:explorer"])
+
+
 def define():
     tables()
     prologue()
@@ -1277,6 +1369,7 @@ def define():
     atlas()
     bestiary()
     hearth()
+    thaumaturgy()
 
 
 def main(argv):
