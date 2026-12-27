@@ -237,8 +237,9 @@ group = "building"
 modrinth = "macaws-furniture"
 group = "building"
 
+# Dramatic Doors: 3.3.3 for 1.21.1 was only published on CurseForge
 [[mod]]
-modrinth = "dramatic-doors"
+curseforge = 380617
 group = "building"
 
 [[mod]]

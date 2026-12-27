@@ -74,18 +74,18 @@
   {
     slug      = "dramatic-doors";
     title     = "Dramatic Doors";
-    source    = "modrinth";
-    projectID = "aQ7h7gal";
-    versionID = "X5oMCwaA";
-    version   = "1.21.1-3.3.2";  # release
+    source    = "curseforge";
+    projectID = 380617;
+    fileID    = 9539855;
+    version   = "DramaticDoors-NeoQuiFab-1.21.1-3.3.3.jar";  # release
     group     = "building";
     kind      = "mod";
     side      = "both";
-    filename  = "DramaticDoors-NeoQuiFab-1.21.1-3.3.2.jar";
+    filename  = "DramaticDoors-NeoQuiFab-1.21.1-3.3.3.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/aQ7h7gal/versions/X5oMCwaA/DramaticDoors-NeoQuiFab-1.21.1-3.3.2.jar";
-      name   = "DramaticDoors-NeoQuiFab-1.21.1-3.3.2.jar";
-      sha512 = "ed5b4b1efb01611cd3f15e883b3ef65e2f6b09c616e7b827d933fffc8252d13c08455ffb918bc6899d20c19c4f91bb3897c662950ab76b4fb84f6a48e4dbc611";
+      url    = "https://mediafilez.forgecdn.net/files/9539/855/DramaticDoors-NeoQuiFab-1.21.1-3.3.3.jar";
+      name   = "DramaticDoors-NeoQuiFab-1.21.1-3.3.3.jar";
+      sha256 = "1747b7waigaz43nbzl7zgrxxsncbqsrxzgv2b72crm5bms8c8srm";
     };
   }
   {
