@@ -68,6 +68,11 @@ group = "magic"
 curseforge = 561470
 group = "magic"
 
+# Thaumaturge
+[[mod]]
+curseforge = 1628024
+group = "magic"
+
 # --- difficulty-bosses ---
 [[mod]]
 modrinth = "l2hostility"

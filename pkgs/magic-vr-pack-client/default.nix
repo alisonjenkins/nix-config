@@ -79,6 +79,8 @@ stdenvNoCC.mkDerivation {
     chmod -R u+w overrides/config/ftbquests
     # Same L2 Hostility settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/l2configs/l2hostility-server.toml overrides/config/l2configs/l2hostility-server.toml
+    # Same Crimson Cult settings as the server, for single-player worlds.
+    install -Dm644 ${server}/config/thaumaturge-common.toml overrides/config/thaumaturge-common.toml
 
     # Default Options copies config/defaultoptions/* into place only where
     # the player has no file yet, so these survive pack updates.

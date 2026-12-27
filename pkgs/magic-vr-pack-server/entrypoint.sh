@@ -71,7 +71,7 @@ fi
 # Image-owned, overwritten every boot. fml.toml must keep
 # disableConfigWatcher=true (inotify budget with ~150 mods);
 # neovelocity-common.toml must keep reading the mounted forwarding secret.
-for f in fml.toml neovelocity-common.toml l2configs/l2hostility-server.toml; do
+for f in fml.toml neovelocity-common.toml l2configs/l2hostility-server.toml thaumaturge-common.toml; do
   dest="config/$f"
   mkdir -p "${dest%/*}"
   cp -f "/opt/server/config/$f" "config/$f"

@@ -871,6 +871,23 @@
     };
   }
   {
+    slug      = "thaumaturge";
+    title     = "Thaumaturge";
+    source    = "curseforge";
+    projectID = 1628024;
+    fileID    = 9815157;
+    version   = "thaumaturge-1.21.1-NeoForge-1.1.1.jar";  # release
+    group     = "magic";
+    kind      = "mod";
+    side      = "both";
+    filename  = "thaumaturge-1.21.1-NeoForge-1.1.1.jar";
+    jar = fetchurl {
+      url    = "https://mediafilez.forgecdn.net/files/9815/157/thaumaturge-1.21.1-NeoForge-1.1.1.jar";
+      name   = "thaumaturge-1.21.1-NeoForge-1.1.1.jar";
+      sha256 = "1pv39n8x73r87ijalkjq519w3dyl22f8mzvl863sz9i4y3hpyn2j";
+    };
+  }
+  {
     slug      = "theurgy";
     title     = "Theurgy";
     source    = "modrinth";

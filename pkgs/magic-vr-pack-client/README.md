@@ -62,6 +62,7 @@ Updates replace these.
 
 - `ftbquests/`: the quest book (Archmage Veyla's guide), the same one the server ships.
 - `l2configs/l2hostility-server.toml`: L2 Hostility with per-section difficulty off (`allowSectionDifficulty = false`), the same file the server ships.
+- `thaumaturge-common.toml`: Thaumaturge with no Crimson Cult patrols (`crimsonPatrolChance = 0.0`) and rare fixed Crimson portals in new land (`crimsonPortalRarity = 600`), the same file the server ships.
 
 ## L2 Hostility difficulty
 
@@ -71,9 +72,9 @@ Updates replace these.
 
 ### Existing worlds and servers
 
-The server overwrites this file and the quest book on its data volume at every start, so a server update applies them.
+The server overwrites these files and the quest book on its data volume at every start, so a server update applies them.
 
-For an existing single-player world, copy `overrides/config/l2configs/l2hostility-server.toml` from this zip over the same path in the instance folder, then restart the game.
+For an existing single-player world, copy `overrides/config/l2configs/l2hostility-server.toml` and `overrides/config/thaumaturge-common.toml` from this zip over the same paths in the instance folder, then restart the game.
 
 ## Chat on restricted accounts
 

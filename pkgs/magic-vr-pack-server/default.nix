@@ -138,6 +138,8 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./neovelocity-common.toml} $out/config/neovelocity-common.toml
     # Per-section difficulty off: kills no longer raise an area's level.
     install -Dm644 ${./l2hostility-server.toml} $out/config/l2configs/l2hostility-server.toml
+    # Crimson Cult: rare fixed portals instead of patrols that start on day 5.
+    install -Dm644 ${./thaumaturge-common.toml} $out/config/thaumaturge-common.toml
 
     python3 ${./quests}/gen.py $out
     # Server-side jars only: a quest item the server lacks never loads.
