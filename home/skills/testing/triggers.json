@@ -6,6 +6,7 @@
     "write bats tests for this script",
     "does this change actually work, verify it",
     "cargo mutants uses way more memory linking than cargo test",
-    "run mutation testing on my change before I open the PR"
+    "run mutation testing on my change before I open the PR",
+    "my blood test only fails on some seeds, make it reproducible"
   ]
 }

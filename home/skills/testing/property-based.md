@@ -50,7 +50,7 @@ cannot be stated over all inputs is usually unclear.
   properties rather than deleting them.
 
 Libraries: Rust `proptest` or `quickcheck`; Python `hypothesis`; TypeScript /
-JavaScript `fast-check`.
+JavaScript `fast-check`; Blood `verify`.
 
 ## Test your tests: saboteurs
 
