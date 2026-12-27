@@ -87,6 +87,7 @@
   subnautica-vr-mods = pkgs.callPackage ./subnautica-vr-mods { };
   hd2-repatcher = pkgs.callPackage ./hd2-repatcher { };
   arsenal = pkgs.callPackage ./arsenal { };
+  blood-lang = pkgs.callPackage ./blood-lang { };
   # Built for whichever platform the package set is instantiated for, so
   # pkgsi686Linux.steam-display-filter gives the 32-bit build the Steam client
   # needs. See the package for why it exists.
