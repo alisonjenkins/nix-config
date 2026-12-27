@@ -25,6 +25,7 @@ stream_mode.other_active_outputs = lambda name: None
 # Holds a real inhibitor on the session bus; never let a test reach it.
 real_hold_idle_inhibit = stream_mode.hold_idle_inhibit
 stream_mode.hold_idle_inhibit = lambda reason: None
+real_set_output_mode = stream_mode.set_output_mode
 
 _state_dir = None
 
@@ -40,6 +41,11 @@ def setUpModule():
     global _state_dir
     _state_dir = tempfile.TemporaryDirectory()
     stream_mode.STATE = os.path.join(_state_dir.name, "clients.json")
+    stream_mode.TARGET_FILE = os.path.join(_state_dir.name, "target")
+    stream_mode.TARGET_JSON_FILE = stream_mode.TARGET_FILE + ".json"
+    # One unstubbed call turned the real `steam` output on from a commit hook.
+    stream_mode.set_output_mode = lambda name, width, height, refresh: True
+    stream_mode.set_output_enabled = lambda name, enabled: True
 
 
 def tearDownModule():
@@ -772,7 +778,7 @@ class TestSetOutputMode(unittest.TestCase):
         stream_mode.subprocess.run, stream_mode.niri_env = self._real
 
     def test_the_mode_is_set_once(self):
-        self.assertTrue(stream_mode.set_output_mode("steam", 1728, 1080, 60))
+        self.assertTrue(real_set_output_mode("steam", 1728, 1080, 60))
         self.assertEqual([c[-1] for c in self.calls], ["1728x1080@60"])
 
 
@@ -1718,6 +1724,141 @@ class TestOutputLifetime(unittest.TestCase):
         s.note_max_capture(1280, 720)
         self.assertEqual(self.modes[-1][1:3], (1280, 720))
 
+    # -- VR capturing a real monitor
+
+    def fake_monitor_and_virtual_output(self):
+        def output(width, height):
+            return {"current_mode": 0, "logical": {"scale": 1.0}, "modes": [
+                {"width": width, "height": height, "refresh_rate": 90000}]}
+
+        real = stream_mode.niri_outputs
+        self.addCleanup(setattr, stream_mode, "niri_outputs", real)
+        stream_mode.niri_outputs = lambda: {
+            "DP-2": output(5120, 1440),
+            stream_mode.OUTPUT_NAME: output(1920, 1080),
+        }
+        stream_mode.withdraw_target = lambda: self.enabled.append(("target", None))
+
+    def capture(self, session, size):
+        stream_mode.handle_steam_line(
+            session,
+            "CDesktopCapturePipeWire: PipeWire stream format changed "
+            "(size: {}x{}, format 8, stride 0, size 0, dmabuf: 0)".format(*size),
+            None,
+        )
+
+    def start_vr_stream_capturing(self, size):
+        self.fake_monitor_and_virtual_output()
+        s = self.start_vr_stream()
+        stream_mode.workspace_output = lambda name: stream_mode.OUTPUT_NAME
+        self.enabled.clear()
+        self.cursor.clear()
+        self.workspace_moves.clear()
+        self.capture(s, size)
+        return s
+
+    def vr_capturing_a_monitor_with_no_client(self):
+        self.fake_monitor_and_virtual_output()
+        stream_mode.vrserver_running = lambda: True
+        s = stream_mode.Session(stage_timeout=0)
+        s.desktop_stream_started()
+        self.capture(s, (5120, 1440))
+        return s
+
+    def test_a_client_joining_a_vr_monitor_capture_arms_nothing(self):
+        """A headset's stream can start before any connect line is seen."""
+        s = self.vr_capturing_a_monitor_with_no_client()
+        s.connect(123, "mac")
+        self.assertEqual(self.enabled, [])
+        self.assertEqual(self.cursor, [("DP-2", True)])
+
+    def test_a_mac_reconnecting_in_vr_does_not_resize_steams_desktop(self):
+        """Its size was published over a 5120x1440 capture, and the picture sheared."""
+        self.fake_monitor_and_virtual_output()
+        stream_mode.vrserver_running = lambda: True
+        published = []
+        stream_mode.publish_target = lambda *a, **k: published.append(a) or True
+        s = stream_mode.Session(stage_timeout=0)
+        for _ in range(2):
+            stream_mode.handle_steam_line(s, ">>> Starting desktop stream", None)
+            self.capture(s, (5120, 1440))
+            s.connect(123, "ali-mba")
+        self.assertEqual(published, [])
+        self.assertEqual(self.enabled, [])
+
+    def test_vr_starting_with_a_mac_connected_withdraws_the_macs_size(self):
+        self.fake_monitor_and_virtual_output()
+        stream_mode.vrserver_running = lambda: True
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(123, "ali-mba")
+        stream_mode.handle_steam_line(s, ">>> Starting desktop stream", None)
+        self.capture(s, (5120, 1440))
+        self.assertEqual(
+            self.enabled[-2:], [(stream_mode.OUTPUT_NAME, False), ("target", None)]
+        )
+        self.enabled.clear()
+        stream_mode.handle_steam_line(s, ">>> Starting desktop stream", None)
+        s.disconnect(123)
+        s.connect(123, "ali-mba")
+        self.assertEqual(self.enabled, [])
+
+    def test_steamvr_exiting_forgets_a_monitor_capture_with_no_client(self):
+        s = self.vr_capturing_a_monitor_with_no_client()
+        self.assertTrue(s.is_live(), "or the watch loop never checks SteamVR")
+        stream_mode.vrserver_running = lambda: False
+        self.assertTrue(s.check_vr_alive())
+        self.assertEqual(self.cursor[-1], ("DP-2", False))
+        s.connect(123, "deck")
+        self.assertIn((stream_mode.OUTPUT_NAME, True), self.enabled)
+
+    def test_a_vr_stream_capturing_a_monitor_gives_up_the_virtual_output(self):
+        """Clicks were offset onto `steam` while the headset showed DP-2."""
+        s = self.start_vr_stream_capturing((5120, 1440))
+        self.assertEqual(
+            self.enabled, [(stream_mode.OUTPUT_NAME, False), ("target", None)]
+        )
+        self.assertEqual(
+            self.workspace_moves, [(stream_mode.GAME_WORKSPACE, "DP-2")]
+        )
+        self.assertEqual(
+            self.cursor, [(stream_mode.OUTPUT_NAME, False), ("DP-2", True)]
+        )
+        self.assertTrue(s.streaming)
+
+    def test_a_vr_stream_capturing_the_virtual_output_keeps_it(self):
+        self.start_vr_stream_capturing((1920, 1080))
+        self.assertEqual(self.enabled, [])
+
+    def test_nothing_re_arms_the_virtual_output_while_vr_shows_a_monitor(self):
+        s = self.start_vr_stream_capturing((5120, 1440))
+        self.enabled.clear()
+        s.connect(10933890668138783182, "device")
+        s.connect(123, "mac")
+        s.desktop_stream_started()
+        s.request(4242, 1)
+        s.reassert_output()
+        self.assertEqual(self.enabled, [])
+
+    def test_steamvr_exiting_after_a_monitor_capture_arms_the_next_client(self):
+        s = self.start_vr_stream_capturing((5120, 1440))
+        stream_mode.vrserver_running = lambda: False
+        self.cursor.clear()
+        self.assertTrue(s.check_vr_alive())
+        self.assertIn(("DP-2", False), self.cursor)
+        self.enabled.clear()
+        s.connect(123, "deck")
+        self.assertIn((stream_mode.OUTPUT_NAME, True), self.enabled)
+
+    def test_a_remote_play_capture_of_a_monitor_keeps_the_virtual_output(self):
+        self.fake_monitor_and_virtual_output()
+        stream_mode.vrserver_running = lambda: True
+        s = stream_mode.Session(stage_timeout=0)
+        s.connect(123, "deck")
+        s.begin_stream("deck")
+        self.enabled.clear()
+        self.assertFalse(s.note_capture_size(5120, 1440))
+        self.assertEqual(self.enabled, [])
+
     # -- idle inhibitor
 
     def hold_inhibits(self, handle="held"):
@@ -2659,6 +2800,10 @@ class TestResumeVrStream(unittest.TestCase):
             def __init__(inner):
                 inner.connected = []
                 inner.desktop_streams = 0
+                inner.capture_sizes = []
+
+            def note_capture_size(inner, width, height):
+                inner.capture_sizes.append((width, height))
 
             def connect(inner, client_id, name):
                 inner.connected.append((client_id, name))
@@ -2682,6 +2827,16 @@ class TestResumeVrStream(unittest.TestCase):
         self.assertEqual(session.connected, [(10933890668138783182, "device")])
         self.assertEqual(session.desktop_streams, 1)
         self.assertTrue(any("resuming" in line for line in self.lines), self.lines)
+
+    def test_a_resumed_stream_is_told_what_steam_captures(self):
+        """Without it a restart mid-session armed the virtual output again."""
+        size = ("CDesktopCapturePipeWire: PipeWire stream format changed "
+                "(size: {}, format 8, stride 0, size 0, dmabuf: 0)\n")
+        _, session = self.resume(
+            self.DESKTOP + size.format("1920x1080") + self.DESKTOP + size.format("5120x1440"),
+            self.REQUEST,
+        )
+        self.assertEqual(session.capture_sizes, [(5120, 1440)])
 
     def test_nothing_is_resumed_without_steamvr(self):
         stream_mode.vrserver_running = lambda: False
