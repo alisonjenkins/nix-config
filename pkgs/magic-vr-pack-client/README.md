@@ -19,8 +19,9 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 
 ## Shaders
 
-- Iris, Complementary Reimagined and Euphoria Patches are included.
+- Iris, Complementary Reimagined, Euphoria Patches and Noble are included.
 - Euphoria Patcher builds a patched copy of Complementary on first launch.
+- Complementary Reimagined is the default. To use Noble, pick it in the `Shader Packs` list.
 - Shaders start off. Turn them on in `Options` → `Video Settings` → `Shader Packs`.
 - Shaders cost a lot of frame time in VR. Try them on desktop first.
 

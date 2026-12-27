@@ -1619,6 +1619,23 @@
     };
   }
   {
+    slug      = "noble";
+    title     = "Noble Shaders";
+    source    = "modrinth";
+    projectID = "sclYVqbt";
+    versionID = "5g32dX2k";
+    version   = "1.9.9";  # release
+    group     = "shaders-client";
+    kind      = "shaderpack";
+    side      = "client";
+    filename  = "Noble v1.9.9.zip";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/sclYVqbt/versions/5g32dX2k/Noble%20v1.9.9.zip";
+      name   = "Noble_v1.9.9.zip";
+      sha512 = "737d87aebd18aa594b43f5f7ea3cbabb88d99de7d9ea2a2abbd493dcc5e8fd80ffa88044fabc746b73a6353db0c443473686f9c48946bc3ba965f0a0b2cd8862";
+    };
+  }
+  {
     slug      = "colored-crosshair";
     title     = "Colored Crosshair";
     source    = "modrinth";

@@ -476,6 +476,12 @@ group = "shaders-client"
 kind = "shaderpack"
 side = "client"
 
+[[mod]]
+modrinth = "noble"
+group = "shaders-client"
+kind = "shaderpack"
+side = "client"
+
 # --- core-libs listed by hand ---
 # CurseForge mods carry no dependency metadata, and some Modrinth projects
 # omit a required dep or mislabel a common library as client-only.
