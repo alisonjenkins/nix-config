@@ -10,5 +10,13 @@
 #   xray. Pinning to 1.0 makes vanilla chunks always occlude LODs.
 #   reduceOverdrawWithFastMovement (DH default true) mitigates the
 #   minor hole-on-fast-flight tradeoff.
+#
+# enableAutoUpdater / enableSilentUpdates = false
+#   No update pop-up on launch and no self-update. The pack pins the version,
+#   so players move together with the server.
+[client.advanced.autoUpdater]
+enableAutoUpdater = false
+enableSilentUpdates = false
+
 [client.advanced.graphics.culling]
 overdrawPrevention = "1.0"
