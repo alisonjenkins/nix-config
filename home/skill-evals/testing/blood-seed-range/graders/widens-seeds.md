@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "--seeds[ =](\\d+:)?\\d{3,}"
+pattern: "blood test[^\\n`]*--seeds[ =](\\d+:)?\\d{3,}"
 ---
