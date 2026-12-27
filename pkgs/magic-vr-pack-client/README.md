@@ -32,15 +32,23 @@ Pack updates never overwrite your own settings.
 - `servers.dat`: the multiplayer list starts with Magic VR Pack (`magic.alison-jenkins.com`).
 - `options.txt`: render distance 8, simulation distance 6, GUI scale 3, first-run tutorial screens skipped.
 - `extra/config/iris.properties`: Complementary Reimagined selected, shaders off.
-- `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings.
+- `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
 
-### Updating to 0.2.5: Distant Horizons settings
+### Distant Horizons: turn off the update pop-up
 
-Distant Horizons 3.4 resets settings saved by older versions. That also brings back terrain showing through cave ceilings. Before you first launch 0.2.5, open `config/DistantHorizons.toml` in the instance folder and do one of these:
+New installs have this off already. If you played an older version of the pack, open `config/DistantHorizons.toml` in the instance folder, find `enableAutoUpdater` under `[client.advanced.autoUpdater]` and set it to `false`.
+
+Do not use the pop-up to update. The pack picks the version, so that everyone matches the server.
+
+### Updating from 0.2.4 or older: Distant Horizons settings
+
+Skip this if you have already played 0.2.5.
+
+Distant Horizons 3.4 and later reset settings saved by older versions. That also brings back terrain showing through cave ceilings. Before you first launch the new version, open `config/DistantHorizons.toml` in the instance folder and do one of these:
 
 - Keep your settings: change `_version = 5` to `_version = 6`.
 - Start from the pack's defaults: delete the file.
