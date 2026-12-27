@@ -8,7 +8,8 @@
     "split this into atomic commits",
     "push this change with jj",
     "split this feature into stacked PRs",
-    "land this gh stack of pull requests"
+    "land this gh stack of pull requests",
+    "clean up the branches and worktrees that are already merged"
   ],
   "not_fire": [
     "review this diff before I merge it",
