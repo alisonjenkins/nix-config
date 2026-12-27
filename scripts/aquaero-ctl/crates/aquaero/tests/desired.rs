@@ -7,7 +7,7 @@
     clippy::panic
 )]
 
-use aquaero::curve::Point;
+use aquaero::curve::{FanMode, Point};
 use aquaero::desired::{DesiredError, DesiredState, Mode};
 
 const EXAMPLE: &str = r#"{"device_serial":null,"mode":"check","fans":{"4":{"sensor":1,"min_percent":30,"points":[{"temp":30,"percent":30},{"temp":45,"percent":100}]}}}"#;
@@ -21,7 +21,11 @@ fn example_parses_and_yields_the_curve() {
     let state = DesiredState::from_json(EXAMPLE).unwrap();
     assert_eq!(state.mode, Mode::Check);
     assert_eq!(state.device_serial, None);
-    let curve = state.curve().unwrap();
+    let curves = state.curves().unwrap();
+    assert_eq!(curves.len(), 1);
+    let curve = &curves[0];
+    assert_eq!(curve.controller, None);
+    assert_eq!(curve.mode, None);
     assert_eq!(curve.fan, 4);
     assert_eq!(curve.sensor, 1);
     assert_eq!(curve.min_percent, 30.0);
@@ -72,18 +76,30 @@ fn unknown_fields_and_modes_are_parse_errors() {
 #[test]
 fn empty_fans_is_no_fans() {
     let state = DesiredState::from_json(r#"{"fans":{}}"#).unwrap();
-    let err = state.curve().unwrap_err();
+    let err = state.curves().unwrap_err();
     assert!(matches!(err, DesiredError::NoFans));
 }
 
 #[test]
-fn two_fans_is_more_than_one() {
+fn every_fan_is_read_in_fan_order_with_its_controller_and_mode() {
     let text = r#"{"fans":{
-        "3":{"sensor":1,"min_percent":30,"points":[]},
-        "4":{"sensor":1,"min_percent":30,"points":[]}}}"#;
-    let err = DesiredState::from_json(text).unwrap().curve().unwrap_err();
-    assert!(matches!(err, DesiredError::MoreThanOneFan { count: 2 }));
-    assert!(err.to_string().contains('2'));
+        "4":{"sensor":1,"min_percent":30,"points":[]},
+        "10":{"sensor":2,"min_percent":30,"points":[]},
+        "1":{"sensor":3,"controller":2,"mode":"power","min_percent":25,"points":[]}}}"#;
+    let curves = DesiredState::from_json(text).unwrap().curves().unwrap();
+    let fans: Vec<usize> = curves.iter().map(|c| c.fan).collect();
+    assert_eq!(fans, [1, 4, 10]);
+    assert_eq!(curves[0].sensor, 3);
+    assert_eq!(curves[0].controller, Some(2));
+    assert_eq!(curves[0].mode, Some(FanMode::Power));
+    assert_eq!(curves[1].mode, None);
+}
+
+#[test]
+fn an_unknown_mode_is_a_parse_error() {
+    let text = r#"{"fans":{"1":{"sensor":1,"mode":"speed","min_percent":30,"points":[]}}}"#;
+    let err = DesiredState::from_json(text).unwrap_err();
+    assert!(matches!(err, DesiredError::Parse { .. }), "{err:?}");
 }
 
 #[test]
@@ -91,7 +107,7 @@ fn bad_fan_keys_name_the_key() {
     for key in ["x", "", "0", "-1"] {
         let err = DesiredState::from_json(&one_fan(key))
             .unwrap()
-            .curve()
+            .curves()
             .unwrap_err();
         match &err {
             DesiredError::BadFanKey { key: got } => assert_eq!(got, key),

@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use aquaero::curve::FanCurve;
+use aquaero::curve::{FanCurve, FanMode};
 use aquaero::editor::backend::{Backend, BackendError, HeldDevice};
 use aquaero::editor::draft::{Column, Row};
 use aquaero::fake::{FakeDevice, ManualClock};
@@ -58,7 +58,18 @@ fn press(app: &mut App, rig: &mut Rig, actions: &[Action]) {
 /// Opens the editor on fan 4 and lowers its minimum power by 1 %.
 fn edited(rig: &mut Rig) -> App {
     let mut app = App::load(&mut rig.backend).unwrap();
-    press(&mut app, rig, &[Action::Edit, Action::Decrease]);
+    press(
+        &mut app,
+        rig,
+        &[
+            Action::Down,
+            Action::Down,
+            Action::Down,
+            Action::Edit,
+            Action::Decrease,
+        ],
+    );
+    assert_eq!(app.draft().unwrap().fan, 4);
     assert_eq!(*app.screen(), Screen::Edit);
     app
 }
@@ -71,26 +82,136 @@ fn reviewed_plan(app: &App) -> Plan {
 }
 
 #[test]
-fn loading_shows_every_fan_and_selects_the_editable_one() {
+fn loading_shows_every_fan_and_selects_the_first() {
     let mut rig = Rig::new(fixture("after-reflash.bin"));
     let app = App::load(&mut rig.backend).unwrap();
 
     assert_eq!(app.shown().fans.len(), 4);
-    assert_eq!(app.selected_fan().unwrap().fan, 4);
+    assert_eq!(app.selected_fan().unwrap().fan, 1);
     assert!(app.draft().is_ok());
     assert_eq!(*app.screen(), Screen::Overview);
     assert_eq!(rig.writes(), 0);
 }
 
 #[test]
-fn only_fan_4_opens_the_editor() {
+fn loading_selects_a_fan_already_on_a_curve() {
+    let mut rig = Rig::new(fixture("after-reflash.bin"));
+    let mut app = edited(&mut rig);
+    press(&mut app, &mut rig, &[Action::Review, Action::Confirm]);
+    assert_eq!(rig.writes(), 1);
+
+    let app = App::load(&mut rig.backend).unwrap();
+    assert_eq!(app.selected_fan().unwrap().fan, 4);
+    assert!(app.curve_for(4).is_some());
+}
+
+#[test]
+fn every_fan_opens_the_editor_on_its_own_draft() {
     let mut rig = Rig::new(fixture("after-reflash.bin"));
     let mut app = App::load(&mut rig.backend).unwrap();
 
-    press(&mut app, &mut rig, &[Action::Up, Action::Edit]);
+    for fan in 1..=4 {
+        press(&mut app, &mut rig, &[Action::Edit]);
+        assert_eq!(*app.screen(), Screen::Edit, "fan {fan}");
+        assert_eq!(app.draft().unwrap().fan, fan);
+        press(&mut app, &mut rig, &[Action::Back, Action::Down]);
+    }
+    assert_eq!(rig.writes(), 0);
+}
 
-    assert_eq!(*app.screen(), Screen::Overview);
-    assert!(matches!(app.status(), Some(Status::Error(text)) if text.contains("only fan 4")));
+#[test]
+fn the_controller_key_cycles_through_every_curve_controller() {
+    let mut rig = Rig::new(fixture("after-reflash.bin"));
+    let mut app = App::load(&mut rig.backend).unwrap();
+    press(&mut app, &mut rig, &[Action::Edit]);
+    let first = app.draft().unwrap().controller.unwrap();
+
+    let mut seen = vec![first];
+    for _ in 0..4 {
+        press(&mut app, &mut rig, &[Action::Controller]);
+        seen.push(app.draft().unwrap().controller.unwrap());
+    }
+
+    assert_eq!(seen.last(), Some(&first));
+    let mut slots = seen[..4].to_vec();
+    slots.sort_unstable();
+    assert_eq!(slots, vec![1, 2, 3, 4]);
+}
+
+#[test]
+fn the_mode_key_switches_pwm_only_on_a_fan_that_can_send_it() {
+    let mut rig = Rig::new(fixture("after-reflash.bin"));
+    let mut app = App::load(&mut rig.backend).unwrap();
+
+    press(&mut app, &mut rig, &[Action::Edit, Action::Mode]);
+    assert_ne!(app.draft().unwrap().mode, Some(FanMode::Pwm));
+    assert!(
+        matches!(app.status(), Some(Status::Error(text)) if text.contains("fan 1 cannot send a PWM"))
+    );
+
+    press(
+        &mut app,
+        &mut rig,
+        &[
+            Action::Back,
+            Action::Down,
+            Action::Down,
+            Action::Down,
+            Action::Edit,
+            Action::Mode,
+        ],
+    );
+    assert_eq!(app.draft().unwrap().fan, 4);
+    assert_eq!(app.draft().unwrap().mode, Some(FanMode::Pwm));
+    assert!(app.draft_problem().is_none());
+}
+
+#[test]
+fn after_a_write_the_next_fan_defaults_to_a_free_controller() {
+    let mut rig = Rig::new(fixture("after-reflash.bin"));
+    let mut app = edited(&mut rig);
+    press(&mut app, &mut rig, &[Action::Review, Action::Confirm]);
+    assert_eq!(rig.writes(), 1);
+    let slot = app.curve_for(4).unwrap().slot;
+
+    press(&mut app, &mut rig, &[Action::Up, Action::Up, Action::Edit]);
+
+    assert_eq!(app.draft().unwrap().fan, 2);
+    assert_ne!(app.draft().unwrap().controller, Some(slot));
+    assert!(app.draft_sharing().is_none());
+    assert!(app.draft_problem().is_none());
+}
+
+#[test]
+fn sharing_a_controller_warns_and_names_the_other_fan() {
+    let mut rig = Rig::new(fixture("after-reflash.bin"));
+    let mut app = edited(&mut rig);
+    press(&mut app, &mut rig, &[Action::Review, Action::Confirm]);
+    let mut app = App::load(&mut rig.backend).unwrap();
+    let slot = app.curve_for(4).unwrap().slot;
+
+    press(&mut app, &mut rig, &[Action::Up, Action::Up, Action::Up]);
+    assert_eq!(app.selected_fan().unwrap().fan, 1);
+    press(&mut app, &mut rig, &[Action::Edit]);
+    assert_ne!(app.draft().unwrap().controller, Some(slot));
+    assert!(app.draft_sharing().is_none());
+    while app.draft().unwrap().controller != Some(slot) {
+        press(&mut app, &mut rig, &[Action::Controller]);
+    }
+
+    let warning = app.draft_sharing().unwrap();
+    assert!(warning.contains("fan 4"), "{warning}");
+    assert!(
+        warning.contains(&format!("curve controller {slot}")),
+        "{warning}"
+    );
+    assert!(app.draft_problem().is_none());
+
+    press(&mut app, &mut rig, &[Action::Review]);
+    let plan = reviewed_plan(&app);
+    assert_eq!(plan.shared.len(), 1);
+    assert_eq!(plan.shared[0].fans, vec![4]);
+    assert_eq!(rig.writes(), 1);
 }
 
 #[test]

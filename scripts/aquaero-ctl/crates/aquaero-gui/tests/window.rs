@@ -34,7 +34,7 @@ fn screen(harness: &Harness<'_, GuiApp>) -> Screen {
 
 /// Opens the editor and types fan 4's minimum 1 % lower.
 fn edited(harness: &mut Harness<'_, GuiApp>) -> i64 {
-    harness.get_by_label("Edit the fan 4 curve").click();
+    open_fan(harness, 4);
     harness.run();
     assert!(matches!(screen(harness), Screen::Edit));
     let before = draft_min(harness);
@@ -54,7 +54,7 @@ fn draft_min(harness: &Harness<'_, GuiApp>) -> i64 {
 #[test]
 fn a_typed_point_is_snapped_into_the_draft() {
     let (mut harness, _rig) = harness(false);
-    harness.get_by_label("Edit the fan 4 curve").click();
+    open_fan(&mut harness, 4);
     harness.run();
 
     harness
@@ -180,4 +180,80 @@ fn the_device_curve_has_no_live_mark_without_live_readings() {
 
     harness.get_by_label_contains("curve controller 1, from sensor 1");
     assert!(harness.query_by_label_contains("now ").is_none());
+}
+
+/// Picks `fan` on the overview and opens its editor.
+fn open_fan(harness: &mut Harness<'_, GuiApp>, fan: usize) {
+    harness.get_by_label(&format!("fan {fan}")).click();
+    harness.run();
+    harness
+        .get_by_label(&format!("Edit the fan {fan} curve"))
+        .click();
+    harness.run();
+}
+
+#[test]
+fn every_fan_opens_the_editor() {
+    let (mut harness, _rig) = harness(false);
+    for fan in 1..=4 {
+        open_fan(&mut harness, fan);
+        assert!(matches!(screen(&harness), Screen::Edit));
+        assert_eq!(draft_fan(&harness), fan);
+        harness.get_by_label("Back").click();
+        harness.run();
+    }
+}
+
+#[test]
+fn the_mode_button_is_offered_only_on_a_pwm_fan() {
+    let (mut harness, _rig) = harness(false);
+    open_fan(&mut harness, 1);
+    harness.get_by_label("Switch PWM / power").click();
+    harness.run();
+    let mode = harness
+        .state()
+        .model()
+        .session()
+        .unwrap()
+        .draft()
+        .unwrap()
+        .mode;
+    assert_ne!(mode, Some(aquaero::curve::FanMode::Pwm));
+    harness.get_by_label("Back").click();
+    harness.run();
+
+    open_fan(&mut harness, 4);
+    harness.get_by_label("Switch PWM / power").click();
+    harness.run();
+    let session = harness.state().model().session().unwrap();
+    assert_eq!(
+        session.draft().unwrap().mode,
+        Some(aquaero::curve::FanMode::Pwm)
+    );
+}
+
+#[test]
+fn the_controller_button_moves_to_the_next_controller() {
+    let (mut harness, _rig) = harness(false);
+    open_fan(&mut harness, 2);
+    let before = draft_of(&harness).controller;
+    harness.get_by_label("Next controller").click();
+    harness.run();
+    assert_ne!(draft_of(&harness).controller, before);
+}
+
+fn draft_fan(harness: &Harness<'_, GuiApp>) -> usize {
+    harness
+        .state()
+        .model()
+        .session()
+        .unwrap()
+        .draft()
+        .unwrap()
+        .fan
+}
+
+fn draft_of(harness: &Harness<'_, GuiApp>) -> aquaero::editor::draft::Draft {
+    let session = harness.state().model().session().unwrap();
+    session.draft().unwrap().clone()
 }

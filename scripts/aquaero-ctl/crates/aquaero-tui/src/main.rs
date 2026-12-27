@@ -1,4 +1,4 @@
-//! `aquaero-tui`: view the aquaero's fan settings and edit fan 4's curve.
+//! `aquaero-tui`: view the aquaero's fan settings and edit any fan's curve.
 
 use std::io;
 use std::path::PathBuf;

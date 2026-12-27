@@ -204,3 +204,31 @@ fn a_profile_with_an_unknown_field_is_rejected() {
         Err(ProfileError::Parse { .. })
     ));
 }
+
+#[test]
+fn only_fan_4_sends_a_pwm_signal() {
+    let profile = profile();
+    assert!(profile.supports_pwm(4));
+    for fan in 1..=3 {
+        assert!(!profile.supports_pwm(fan), "fan {fan}");
+    }
+    assert_eq!(
+        profile.describe_mode(profile.power_mode()),
+        "power controlled"
+    );
+}
+
+#[test]
+fn fans_1_to_3_share_fan_4s_layout() {
+    // Every fixture holds the factory values for fans 1 to 3: 35 % to 100 %.
+    let profile = profile();
+    for name in ["after-reflash.bin", "pwm-controlled.bin"] {
+        let config = fixture(name);
+        for fan in 1..=3 {
+            let settings = profile.fan_settings(&config, fan).unwrap();
+            assert_eq!(settings.min_hundredths, 3500, "{name} fan {fan}");
+            assert_eq!(settings.max_hundredths, 10_000, "{name} fan {fan}");
+            assert_eq!(settings.mode, profile.power_mode(), "{name} fan {fan}");
+        }
+    }
+}

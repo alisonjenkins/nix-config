@@ -3,9 +3,10 @@
 //! methods from its own input; the safety checks before a write live here so
 //! every front end gets the same ones.
 
-use crate::curve::SUPPORTED_FAN;
+use crate::curve::FanMode;
+use crate::error::PlanError;
 use crate::identity::data_version;
-use crate::plan::{build_plan, managed_curve, Plan};
+use crate::plan::{managed_curve, plan_fans, Plan, Shared, Sharing};
 use crate::profile::Profile;
 use crate::show::{show, Shown, ShownCurve, ShownFan};
 use crate::snapshot::ConfigBytes;
@@ -43,9 +44,9 @@ pub struct Session {
     config: ConfigBytes,
     shown: Shown,
     selected: usize,
-    /// The curve being edited for the one fan this version writes, or why
-    /// the device's curve could not be read.
-    draft: Result<Draft, String>,
+    /// One draft per fan in [`Shown::fans`], in the same order, or why that
+    /// fan's curve could not be read.
+    drafts: Vec<Result<Draft, String>>,
     screen: Screen,
     status: Option<Status>,
 }
@@ -53,11 +54,11 @@ pub struct Session {
 impl Session {
     pub fn load(backend: &mut dyn Backend) -> Result<Self, BackendError> {
         let config = backend.read()?;
-        let (profile, shown, draft) = decode(&config)?;
+        let (profile, shown, drafts) = decode(&config)?;
         let selected = shown
             .fans
             .iter()
-            .position(|fan| fan.fan == SUPPORTED_FAN)
+            .position(|fan| on_curve(&profile, &config, fan.fan))
             .unwrap_or(0);
         Ok(Self {
             label: backend.label(),
@@ -65,7 +66,7 @@ impl Session {
             config,
             shown,
             selected,
-            draft,
+            drafts,
             screen: Screen::Overview,
             status: None,
         })
@@ -105,16 +106,71 @@ impl Session {
         })
     }
 
+    /// The selected fan's draft.
     pub fn draft(&self) -> Result<&Draft, &str> {
-        self.draft.as_ref().map_err(String::as_str)
+        match self.drafts.get(self.selected) {
+            Some(draft) => draft.as_ref().map_err(String::as_str),
+            None => Err("no fan is selected"),
+        }
     }
 
-    /// The draft to change, only while the editor is open.
+    /// The selected fan's draft to change, only while the editor is open.
     pub fn draft_mut(&mut self) -> Option<&mut Draft> {
         match self.screen {
-            Screen::Edit => self.draft.as_mut().ok(),
+            Screen::Edit => self.drafts.get_mut(self.selected)?.as_mut().ok(),
             _ => None,
         }
+    }
+
+    /// How many curve controllers the device has, numbered from 1.
+    pub fn controllers(&self) -> usize {
+        self.profile.curve_slots()
+    }
+
+    /// True when `fan` can send a PWM signal.
+    pub fn can_pwm(&self, fan: usize) -> bool {
+        self.profile.supports_pwm(fan)
+    }
+
+    /// Switches the draft to the next curve controller, from the last back to
+    /// the first, only while the editor is open.
+    pub fn next_controller(&mut self) {
+        let count = self.controllers();
+        if let Some(draft) = self.draft_mut() {
+            let next = draft
+                .controller
+                .and_then(|slot| slot.checked_rem(count))
+                .map_or(1, |slot| slot.saturating_add(1));
+            draft.controller = Some(next);
+        }
+    }
+
+    /// Switches the draft between PWM and power control, only while the
+    /// editor is open and only on a fan that can send PWM.
+    pub fn toggle_mode(&mut self) {
+        let Some(fan) = self.draft().ok().map(|draft| draft.fan) else {
+            return;
+        };
+        if !self.can_pwm(fan) {
+            self.status = Some(Status::Error(format!(
+                "fan {fan} cannot send a PWM signal; it stays power controlled"
+            )));
+            return;
+        }
+        if let Some(draft) = self.draft_mut() {
+            draft.mode = Some(match draft.mode {
+                Some(FanMode::Pwm) => FanMode::Power,
+                Some(FanMode::Power) | None => FanMode::Pwm,
+            });
+        }
+    }
+
+    /// The other fans whose speed the draft would change, because they follow
+    /// the curve controller it rewrites. Works on the copy in memory.
+    pub fn draft_sharing(&self) -> Option<String> {
+        self.plan_draft()?
+            .ok()
+            .and_then(|plan| sharing_text(&plan.shared))
     }
 
     pub fn screen(&self) -> &Screen {
@@ -133,32 +189,37 @@ impl Session {
     /// Why the draft cannot be planned on the configuration last read, if it
     /// cannot. Works on the copy in memory; reads nothing from the device.
     pub fn draft_problem(&self) -> Option<String> {
-        let draft = self.draft.as_ref().ok()?;
-        build_plan(&self.config, &draft.to_curve(), &self.profile)
+        self.plan_draft()?
             .err()
             .map(|error| BackendError::from_error(&error).0)
     }
 
-    /// Opens the editor on the selected fan, if this version can edit it.
+    fn plan_draft(&self) -> Option<Result<Plan, PlanError>> {
+        let curve = self.draft().ok()?.to_curve();
+        Some(plan_fans(
+            &self.config,
+            &[curve],
+            &self.profile,
+            Sharing::Allow,
+        ))
+    }
+
+    /// Opens the editor on the selected fan.
     pub fn edit(&mut self) {
         if self.screen != Screen::Overview {
             return;
         }
-        let fan = self.selected_fan().map(|fan| fan.fan);
-        if fan != Some(SUPPORTED_FAN) {
-            self.status = Some(Status::Error(format!(
-                "only fan {SUPPORTED_FAN} can be edited in this version"
-            )));
+        let Some(fan) = self.selected_fan().map(|fan| fan.fan) else {
             return;
-        }
-        match &self.draft {
+        };
+        match self.draft() {
             Ok(_) => {
                 self.screen = Screen::Edit;
                 self.status = None;
             }
             Err(reason) => {
                 self.status = Some(Status::Error(format!(
-                    "fan {SUPPORTED_FAN}'s curve cannot be edited: {reason}"
+                    "fan {fan}'s curve cannot be edited: {reason}"
                 )));
             }
         }
@@ -169,7 +230,7 @@ impl Session {
         if self.screen != Screen::Edit {
             return;
         }
-        let Ok(draft) = self.draft.as_ref() else {
+        let Ok(draft) = self.draft() else {
             self.screen = Screen::Overview;
             return;
         };
@@ -233,7 +294,7 @@ impl Session {
         let Screen::Writing(confirmed) = self.screen.clone() else {
             return;
         };
-        let Ok(curve) = self.draft.as_ref().map(Draft::to_curve) else {
+        let Ok(curve) = self.draft().map(Draft::to_curve) else {
             self.screen = Screen::Overview;
             return;
         };
@@ -282,26 +343,32 @@ impl Session {
 
     fn read_again(&mut self, backend: &mut dyn Backend) -> Result<(), BackendError> {
         let config = backend.read()?;
-        let (profile, shown, draft) = decode(&config)?;
+        let (profile, shown, drafts) = decode(&config)?;
         self.profile = profile;
         self.shown = shown;
         self.config = config;
-        self.draft = draft;
+        self.drafts = drafts;
         self.selected = self.selected.min(self.shown.fans.len().saturating_sub(1));
         Ok(())
     }
 }
 
-type Decoded = (Profile, Shown, Result<Draft, String>);
+type Decoded = (Profile, Shown, Vec<Result<Draft, String>>);
 
 fn decode(config: &ConfigBytes) -> Result<Decoded, BackendError> {
     let profile = Profile::for_data_version(data_version(config))
         .map_err(|error| BackendError::from_error(&error))?;
     let shown = show(config).map_err(|error| BackendError::from_error(&error))?;
-    let draft = managed_curve(config, &profile, SUPPORTED_FAN)
-        .map(|curve| Draft::from_curve(&curve))
-        .map_err(|error| BackendError::from_error(&error).0);
-    Ok((profile, shown, draft))
+    let drafts = shown
+        .fans
+        .iter()
+        .map(|fan| {
+            managed_curve(config, &profile, fan.fan)
+                .map(|curve| Draft::from_curve(&curve))
+                .map_err(|error| BackendError::from_error(&error).0)
+        })
+        .collect();
+    Ok((profile, shown, drafts))
 }
 
 /// The same bytes end up on the device, and each was the same before: a
@@ -315,4 +382,37 @@ fn status_text(status: Option<&Status>) -> &str {
         Some(Status::Info(text) | Status::Error(text)) => text,
         None => "",
     }
+}
+
+/// True when `fan` follows one of the curve controllers now.
+fn on_curve(profile: &Profile, config: &ConfigBytes, fan: usize) -> bool {
+    profile
+        .fan_settings(config, fan)
+        .is_ok_and(|settings| profile.curve_of_source(settings.source).is_some())
+}
+
+/// What the owner is told before a write that moves other fans too.
+pub fn sharing_text(shared: &[Shared]) -> Option<String> {
+    let lines: Vec<String> = shared
+        .iter()
+        .map(|share| {
+            let fans: Vec<String> = share.fans.iter().map(|fan| format!("fan {fan}")).collect();
+            let verb = if share.fans.len() == 1 {
+                "follows"
+            } else {
+                "follow"
+            };
+            format!(
+                "{} also {verb} curve controller {}, so this changes {} speed too",
+                fans.join(", "),
+                share.slot,
+                if share.fans.len() == 1 {
+                    "its"
+                } else {
+                    "their"
+                }
+            )
+        })
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("; "))
 }
