@@ -367,6 +367,24 @@ in
             ];
           });
 
+          # nixpkgs puts the nvtop source where magpie's build script no longer
+          # looks, so it tries to download it in the sandbox. See pins/registry.json.
+          mission-center = mprev.mission-center.overrideAttrs (old: {
+            postPatch = builtins.replaceStrings
+              [ "debug/build/native/nvtop-src" ]
+              [ "debug/build/magpie-platform-linux/native/nvtop-src" ]
+              old.postPatch;
+          });
+
+          # devenv builds its own Nix 2.35 from nixpkgs' nixComponents_git, which
+          # now uses libgit2 2.0; 2.35 needs 1.9. See pins/registry.json.
+          devenv = mprev.devenv.override (old: {
+            nixVersions = old.nixVersions // {
+              nixComponents_git = old.nixVersions.nixComponents_git.overrideScope
+                (_: _: { inherit (mprev) libgit2; });
+            };
+          });
+
           # QIDI Studio's AppImage reaches libsoup-3 through webkitgtk_4_1, but
           # its FHS env lists webkitgtk itself and nothing else: buildFHSEnv
           # links only the lib dirs of the packages it is handed, not those of
@@ -594,6 +612,24 @@ in
         assert builtins.elem fix.from [ "unstable" "master" ];
         final.${fix.from}.${name})
       (builtins.fromJSON (builtins.readFile ./cve-fixes.json)).fixes;
+
+  # duckdb 1.5.5 vendors brotli 1.1.0, which has CVE-2026-111497. This is
+  # duckdb/duckdb#27791, released in 2.0.1. It patches src, not `patches`,
+  # because python3Packages.duckdb builds from duckdb.src.
+  duckdb-brotli-cve = final: prev: {
+    duckdb = prev.duckdb.overrideAttrs (old: {
+      src = final.applyPatches {
+        inherit (old) src;
+        patches = [
+          (final.fetchpatch2 {
+            name = "CVE-2026-111497.patch";
+            url = "https://github.com/duckdb/duckdb/commit/94be654e38ffe0b937620987daab515f14f2815a.patch?full_index=1";
+            hash = "sha256-FVakCsIufCqMVzp7SwYk2zCfgTrYjPntMxsX30KeVIc=";
+          })
+        ];
+      };
+    });
+  };
 
   # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
   # producing 0-byte files. This overlay used to pin a kernel.org snapshot

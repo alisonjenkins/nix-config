@@ -11,6 +11,7 @@ SID=4242
 TOP=/nix/store/aaaa-nixos-system-new
 PRIOR_GEN=/nix/store/bbbb-nixos-system-old
 PRIOR_ID=nixos-generation-2.conf
+OLD_BOOT_ID=11111111-1111-4111-8111-111111111111
 NEW_ID=nixos-generation-10.conf
 TOKEN=tok-SECRET-0123456789
 CLOCK0=1793000000
@@ -83,11 +84,23 @@ rule() {
   mv "$f.new" "$f"
 }
 
+# entries_rule WHEN[:MAXUSES] "ENTRY SYSTEM"...: the boot entry files on the ESP, as grep -H prints them.
+entries_rule() {
+  local when=$1 max="" out="" e
+  shift
+  case "$when" in *:*) max=${when#*:} when=${when%:*} ;; esac
+  for e in "$@"; do
+    out+="${out:+\\n}/boot/loader/entries/${e% *}:options init=${e#* }/init quiet root=fstab"
+  done
+  rule ssh "$when" '*grep -H * /boot/loader/entries/*' 0 "$out" "$max"
+}
+
 happy_rules() {
   local created
   created=$("$REAL_DATE" -u -d "@$((CLOCK0 - 10 * 86400))" +%Y-%m-%dT%H:%M:%S+00:00)
   rule ssh any '* sudo bootctl status' 0 "Current Entry: $PRIOR_ID\nDefault Entry: $NEW_ID"
-  rule ssh any '* ls /boot/loader/entries' 0 "nixos-generation-1.conf\nnixos-generation-2.conf\nnixos-generation-9.conf\n$NEW_ID\nnixos-generation-10-specialisation-x.conf\nloader.conf"
+  entries_rule any "$PRIOR_ID $PRIOR_GEN" "nixos-generation-9.conf /nix/store/cccc-nixos-system-mid" \
+    "$NEW_ID $TOP" "nixos-generation-10-specialisation-x.conf $TOP-specialisation-x"
   rule ssh any '* df --output=avail -B1M /boot' 0 'Avail\n  120M'
   rule ssh pre '* readlink /run/current-system' 0 "$PRIOR_GEN"
   rule ssh reset '* readlink /run/current-system' 0 "$PRIOR_GEN"
@@ -102,6 +115,7 @@ happy_rules() {
   rule ssh any '* sudo bootctl set-default*' 0 ''
   rule ssh any '* sudo bootctl set-oneshot*' 0 ''
   rule ssh any '* sudo systemctl reboot' 255 ''
+  rule ssh any '* cat /proc/sys/kernel/random/boot_id' 0 "$OLD_BOOT_ID"
   rule ssh any '*/run/booted-system/*' 1 ''
   rule ssh any '*systemd-run*/bin/switch-to-configuration test' 0 ''
   rule ssh any '*systemctl stop hetzner-patch-switch*' 0 ''

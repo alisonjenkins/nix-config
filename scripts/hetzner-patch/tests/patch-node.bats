@@ -243,7 +243,7 @@ assert_only_allowed_hcloud() {
     "^nix copy --no-check-sigs --to ssh-ng://$HOST $TOP\$" \
     "sudo nix-env -p /nix/var/nix/profiles/system --set $TOP\$" \
     "sudo $TOP/bin/switch-to-configuration boot\$" \
-    'ls /boot/loader/entries$' \
+    'grep -H .* /boot/loader/entries/' \
     "test -e /boot/loader/entries/$PRIOR_ID\$" \
     "$SET_DEFAULT_PRIOR" "$SET_ONESHOT_NEW" "$REBOOT" "$READLINK_PROBE" ' true$' "$SET_DEFAULT_NEW"
   never_called 'bash -s|register-validity'
@@ -252,7 +252,7 @@ assert_only_allowed_hcloud() {
   [ "$(jq -r .outcome "$REC")" = patched ]
 }
 
-@test "the highest-numbered generation entry is chosen numerically, not lexically" {
+@test "the new entry is the one that boots the toplevel, not another generation or a specialisation" {
   patch
   called "$SET_ONESHOT_NEW"
   never_called 'set-oneshot nixos-generation-9.conf'
@@ -317,6 +317,7 @@ assert_only_allowed_hcloud() {
 }
 
 @test "a pruned booted entry falls back to the default entry as the rollback target" {
+  entries_rule any "$NEW_ID $TOP"
   rule ssh pre '* sudo bootctl status' 0 "Current Entry: nixos-generation-1.conf\nDefault Entry: $PRIOR_ID"
   rule ssh post '* sudo bootctl status' 0 "Current Entry: $NEW_ID\nDefault Entry: $NEW_ID"
   rule ssh any '* test -e /boot/loader/entries/nixos-generation-1.conf' 1 ''
@@ -328,14 +329,74 @@ assert_only_allowed_hcloud() {
 }
 
 @test "new entry equal to the prior entry refuses without rebooting" {
-  rule ssh any '* ls /boot/loader/entries' 0 "$PRIOR_ID\nloader.conf"
+  entries_rule any "$PRIOR_ID $TOP"
   patch
   [ "$status" -eq 2 ]
   called "$SET_DEFAULT_PRIOR"
   never_called "$REBOOT|set-oneshot"
 }
 
+# NixOS 26.11 names entries nixos-<sha256>.conf and renames the existing ones on its first run.
+HASH_PRIOR=nixos-d6a984b5.conf
+HASH_NEW=nixos-bcd36912.conf
+
+hashed_entries_after_activation() {
+  entries_rule any "$HASH_PRIOR $PRIOR_GEN" "nixos-9ebceada.conf /nix/store/cccc-nixos-system-mid" "$HASH_NEW $TOP"
+  rule ssh any "* test -e /boot/loader/entries/$HASH_PRIOR" 0 ''
+  rule ssh any "* test -e /boot/loader/entries/$PRIOR_ID" 1 ''
+  rule ssh post '* sudo bootctl status' 0 "Current Entry: $HASH_NEW\nDefault Entry: $HASH_NEW"
+}
+
+assert_hashed_boot_once() {
+  [ "$status" -eq 0 ]
+  assert_order "set-default $HASH_PRIOR\$" "set-oneshot $HASH_NEW\$" "$REBOOT" "$READLINK_PROBE" "set-default $HASH_NEW\$"
+  never_called "bootctl set-.* nixos-generation"
+}
+
+@test "activation that renames every entry: the prior entry is found again under its new name" {
+  hashed_entries_after_activation
+  entries_rule any:1 "$PRIOR_ID $PRIOR_GEN"
+  patch
+  assert_hashed_boot_once
+}
+
+@test "rerun after a stop between activation and reboot: stale names in bootctl status do not matter" {
+  hashed_entries_after_activation
+  rule ssh pre '* sudo bootctl status' 0 "Current Entry: nixos-generation-1.conf\nDefault Entry: $PRIOR_ID"
+  patch
+  assert_hashed_boot_once
+}
+
+@test "activation that renames the entries then fails puts the default on the renamed prior entry" {
+  hashed_entries_after_activation
+  entries_rule any:1 "$PRIOR_ID $PRIOR_GEN"
+  rule ssh any '*switch-to-configuration boot' 1 ''
+  patch
+  [ "$status" -eq 2 ]
+  called "set-default $HASH_PRIOR\$"
+  never_called "$REBOOT|set-oneshot"
+}
+
+@test "activation that prunes the prior system's entry refuses without rebooting" {
+  hashed_entries_after_activation
+  entries_rule any "$HASH_NEW $TOP"
+  entries_rule any:1 "$PRIOR_ID $PRIOR_GEN"
+  patch
+  [ "$status" -eq 2 ]
+  never_called "$REBOOT|bootctl set-"
+}
+
+@test "no entry for the new toplevel refuses, restores the default and never reboots" {
+  hashed_entries_after_activation
+  entries_rule any "$HASH_PRIOR $PRIOR_GEN"
+  patch
+  [ "$status" -eq 2 ]
+  called "set-default $HASH_PRIOR\$"
+  never_called "$REBOOT|set-oneshot"
+}
+
 @test "the image's original entry nixos.efi counts as bootable via /boot/EFI/Linux" {
+  entries_rule any "$NEW_ID $TOP"
   rule ssh any '* sudo bootctl status' 0 "Current Entry: nixos.efi\nDefault Entry: $NEW_ID"
   patch
   [ "$status" -eq 0 ]
@@ -343,6 +404,7 @@ assert_only_allowed_hcloud() {
 }
 
 @test "nixos.efi missing from the ESP refuses without rebooting" {
+  entries_rule any "$NEW_ID $TOP"
   rule ssh any '* sudo bootctl status' 0 "Current Entry: nixos.efi\nDefault Entry: $NEW_ID"
   rule ssh any '* test -e /boot/EFI/Linux/nixos.efi' 1 ''
   patch
@@ -437,13 +499,21 @@ assert_only_allowed_hcloud() {
 @test "unlock-master.sh runs after the reboot, before the health probe, only with --unlock-via" {
   patch --unlock-via edge --unlock-jump jump.example
   [ "$status" -eq 0 ]
-  assert_order "$REBOOT" "^unlock-master.sh --host $HOST --via edge --approve --jump jump.example\$" "$READLINK_PROBE" "$SET_DEFAULT_NEW"
+  assert_order "$REBOOT" "^unlock-master.sh --host $HOST --via edge --approve --old-boot-id $OLD_BOOT_ID --jump jump.example\$" "$READLINK_PROBE" "$SET_DEFAULT_NEW"
 }
 
 @test "unlock-master.sh gets --approve: nobody can type at its tty mid-reboot, and --approve was already given" {
   patch --unlock-via public
   [ "$status" -eq 0 ]
-  called "^unlock-master.sh --host $HOST --via public --approve\$"
+  called "^unlock-master.sh --host $HOST --via public --approve --old-boot-id $OLD_BOOT_ID\$"
+}
+
+@test "an unreadable boot ID refuses before any boot entry changes" {
+  rule ssh any '* cat /proc/sys/kernel/random/boot_id' 0 ''
+  patch --unlock-via public
+  [ "$status" -eq 2 ]
+  never_called 'switch-to-configuration boot|bootctl set-|systemctl reboot'
+  never_called '^unlock-master.sh'
 }
 
 @test "--unlock-via edge without --unlock-jump is a usage error before anything runs" {
@@ -464,6 +534,7 @@ assert_only_allowed_hcloud() {
 }
 
 @test "a diverged booted and current system makes the default entry the rollback target" {
+  entries_rule any "$NEW_ID $TOP"
   rule ssh any '*booted-system*current-system*' 0 ''
   rule ssh any '* test -e /boot/loader/entries/nixos-generation-1.conf' 0 ''
   rule ssh pre '* sudo bootctl status' 0 "Current Entry: nixos-generation-1.conf\nDefault Entry: $PRIOR_ID"
@@ -489,7 +560,7 @@ assert_only_allowed_hcloud() {
   echo 1 > "$FAKE_DIR/unlock.rc"
   patch --unlock-via public --health-timeout 30
   [ "$status" -eq 3 ]
-  called "^unlock-master.sh --host $HOST --via public --approve\$"
+  called "^unlock-master.sh --host $HOST --via public --approve --old-boot-id $OLD_BOOT_ID\$"
   never_called "$SET_DEFAULT_NEW"
   called "^hcloud server reset $SID\$"
 }
