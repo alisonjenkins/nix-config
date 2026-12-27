@@ -1124,6 +1124,29 @@
         "type": "github"
       }
     },
+    "nix-selinux": {
+      "inputs": {
+        "impermanence": [
+          "impermanence"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798374655,
+        "narHash": "sha256-3PUiWNRQSuNEdjE2di4lgA2ByCunPdsGIsduA3jzLn4=",
+        "owner": "alisonjenkins",
+        "repo": "nix-selinux",
+        "rev": "1e7d9a4e7396be49c00fa578e1b73df4f18eccbe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "alisonjenkins",
+        "repo": "nix-selinux",
+        "type": "github"
+      }
+    },
     "nixgl": {
       "inputs": {
         "flake-utils": "flake-utils_3",
@@ -1662,6 +1685,7 @@
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-flatpak": "nix-flatpak",
         "nix-index-database": "nix-index-database",
+        "nix-selinux": "nix-selinux",
         "nixgl": "nixgl",
         "nixos-apple-silicon": "nixos-apple-silicon",
         "nixos-hardware": "nixos-hardware",
