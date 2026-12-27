@@ -1742,16 +1742,16 @@
     title     = "Distant Horizons";
     source    = "modrinth";
     projectID = "uCdwusMi";
-    versionID = "BoqqUsRP";
-    version   = "3.4.1-1.21.1";  # release
+    versionID = "tEprc6zx";
+    version   = "3.5.0-1.21.1";  # release
     group     = "worldgen";
     kind      = "mod";
     side      = "both";
-    filename  = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar";
+    filename  = "DistantHorizons-3.5.0-1.21.1-fabric-neoforge.jar";
     jar = fetchurl {
-      url    = "https://cdn.modrinth.com/data/uCdwusMi/versions/BoqqUsRP/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar";
-      name   = "DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar";
-      sha512 = "42c3f6ccb2b29f32e6c11d148dc5c2dae1e88df5571968807d089187ba765eee01b20d201bb0771054a731011c680820b29865ad38a7a57c77c0a04fcc236935";
+      url    = "https://cdn.modrinth.com/data/uCdwusMi/versions/tEprc6zx/DistantHorizons-3.5.0-1.21.1-fabric-neoforge.jar";
+      name   = "DistantHorizons-3.5.0-1.21.1-fabric-neoforge.jar";
+      sha512 = "0d939a77f8431c2c609617633b13c7fd9bc407c2a1c5fd73b8362e55c64705544e7bd2d0944f5c2069fce7cd081f7334f4e5a231cdc5cdaf156b7420e83e130b";
     };
   }
   {
