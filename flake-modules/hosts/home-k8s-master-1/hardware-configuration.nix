@@ -20,6 +20,16 @@
     boot.initrd.kernelModules = [ "dm-snapshot" ];
     # Same line as the other servers; the RX 9070 (RDNA4) wants a recent amdgpu.
     boot.kernelPackages = pkgs.linuxPackages_latest;
+    # From Linux 7.4 this option adds `<module>.extra` files to /sys/kernel/btf.
+    # Cilium rejects those names, and then no pod gets a network. Remove once
+    # Cilium ships cilium/ebpf newer than v0.22.0.
+    boot.kernelPatches = [
+      {
+        name = "no-btf-inline";
+        patch = null;
+        structuredExtraConfig.DEBUG_INFO_BTF_INLINE = lib.mkForce lib.kernel.no;
+      }
+    ];
 
     # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
     # (the default) this is the recommended approach. When using systemd-networkd it's
