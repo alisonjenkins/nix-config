@@ -71,3 +71,49 @@ cost retries, so route around them the first time:
 - Worktrees share the object store, so they are cheap, but they do **not**
   share untracked files, build outputs, or `.env` files. Anything ignored must
   be recreated in the new tree.
+
+## Cleaning up landed branches
+
+`worktree-tidy` finds worktrees and local branches whose work is already in the
+default branch. It is installed on the desktop only, so check with
+`command -v worktree-tidy`.
+
+1. `git fetch --prune origin`. The tool compares with the default branch as last
+   fetched and never fetches itself.
+2. `worktree-tidy [REPO...]` lists and removes nothing. `--all` also lists what
+   is kept. `--base REF` is for a repo whose remote is not `origin`.
+3. Show the user the "ready" list and get a yes.
+4. List again straight before removing. `--clean` works from a fresh list, not
+   from the one the user saw, and a worktree can become ready just by sitting
+   idle. If anything is new, or the user left something out, protect it (below)
+   or ask again.
+5. `worktree-tidy --clean REPO` checks each entry once more and removes it.
+
+| Section | Meaning |
+|---|---|
+| Ready | Every commit is in the default branch, as itself or as an identical patch, so rebased branches count |
+| Held back | Landed, but the worktree has changes, hidden edits, ignored files such as `.env`, a lock, a process inside it, or was used in the last 6 hours (`--idle-hours`). Any ignored file it does not know to be build output counts |
+| Maybe | Commit subjects match but the patches differ, or the branch is new and empty. Read the diff; never delete from this list alone |
+
+- GitHub showing a PR as closed does not mean the work was dropped: a branch
+  pushed straight onto the default branch looks the same. Trust the patches.
+- To keep something for good: `git worktree lock <path>`, or
+  `git config --add worktree-tidy.keep '<branch or path glob>'`.
+- Deleted commits are listed in `~/.local/state/worktree-tidy/removed.tsv`.
+  `git branch <name> <sha>` brings one back, but only until git's garbage
+  collection drops it.
+- It never touches remote branches.
+
+Without the tool, check one branch at a time:
+
+1. `git rev-list --count origin/<default>..<branch>` must be above 0. At 0 the
+   branch has no commits of its own: it is either merged as it was or brand new,
+   so ask before removing it.
+2. `git cherry origin/<default> <branch>` must succeed, print no line starting
+   with `+`, and print as many lines as that count. A merge commit makes them
+   differ, so read that diff yourself.
+3. `git status --short --ignored` in the worktree must show nothing worth
+   keeping. `git worktree remove` deletes ignored files such as `.env` without
+   asking.
+4. After the user's yes, `git worktree remove <path>` without `--force`, then
+   `git branch -D <branch>`.

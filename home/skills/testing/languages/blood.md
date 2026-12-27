@@ -18,7 +18,9 @@ the installed version first; it wins where this file disagrees. Checked against
   nobody provides is refused at check, not run. No mocks are needed: see this
   skill's mocking policy.
 - **A `(seed: u64)` test runs only seeds 0 to 7 by default.** That misses rare
-  bugs. Widen it with `--seeds 0:1000` before trusting it.
+  bugs. Widen it with `--seeds 0:1000` before trusting it. That run
+  skips plain tests and still exits 0 when one is broken, so also run
+  `blood test` on its own.
 - **Use `(seed: u64, mut t: std.Tape)` for generated inputs.** Failures shrink
   to a small case. Run `blood test --fuzz 30s` on these; it skips plain and
   seed-only tests. Tape tests need the VM, so `--release` refuses them.

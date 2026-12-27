@@ -1,0 +1,58 @@
+namespace worktree_tidy
+
+@derive(Eq, Show)
+pub enum Outcome {
+    Removed,
+    /// Something changed since it was listed.
+    Skipped { why: str },
+    Failed { why: str },
+}
+
+pub fn path_of(f: Facts) -> str {
+    if f.tree is .Some(t) { t.path.clone() } else { "" }
+}
+
+/// Removes the worktree and then the branch of `listed`, after checking everything again.
+pub fn remove(repo: Repo, base: Base, o: Options, listed: Facts, log: str) -> Outcome needs { std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    try { try_remove(repo, base, o, listed, log)? } catch {
+        GitFailed.GitFailed { what, why } => .Failed { why: "$what: $why" },
+        std.sys.IoError { kind, path } => .Failed { why: "$path: ${std.sys.IoKind.message(kind)}" },
+    }
+}
+
+priv fn try_remove(repo: Repo, base: Base, o: Options, listed: Facts, log: str) -> Outcome needs { std.sys.Process, std.sys.Fs, std.sys.Clock } fails { GitFailed, std.sys.IoError } {
+    let path = path_of(listed)
+    let s = scan(repo)?
+    let current: Option<Facts> = .None
+    for c in s.candidates {
+        let here = if c.entry is .Some(e) { e.path.clone() } else { "" }
+        if c.branch == listed.branch && here == path { current = .Some(facts(repo, base, o, s, c)) }
+    }
+    let .Some(now) = current else { return .Skipped { why: "it is no longer there" } }
+    if now.tip != listed.tip { return .Skipped { why: "it moved to another commit" } }
+    match decide(now) {
+        .Remove { .. } => {},
+        .Held { why } | .Maybe { why } | .Keep { why } => { return .Skipped { why } },
+    }
+    write_log(repo, listed, log)?
+    if !path.is_empty() { read(repo, ["worktree", "remove", "--", path])? }
+    if listed.branch.is_empty() { return .Removed }
+    delete_branch(repo, listed.branch, listed.tip)?
+}
+
+/// Deletes the branch only while it still points at `tip`.
+pub fn delete_branch(repo: Repo, branch: str, tip: str) -> Outcome needs { std.sys.Process } fails { GitFailed } {
+    let now = read(repo, ["rev-parse", "--verify", "refs/heads/$branch"])?.trim().clone()
+    if now != tip { return .Skipped { why: "the branch moved while its worktree was being removed" } }
+    read(repo, ["branch", "-D", "--", branch.clone()])?
+    .Removed
+}
+
+/// Records the tip first, so `git branch NAME SHA` can bring a branch back until git prunes it.
+priv fn write_log(repo: Repo, f: Facts, log: str) needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    if (try std.path.parent(log)) is .Ok(dir) { std.sys.Fs.make_dir_all(dir)? }
+    let fd = std.sys.Fs.open(log, std.sys.OpenHow.Append)?
+    defer std.sys.Fs.close(move fd)?
+    let at = std.time.format_rfc3339(std.sys.Clock.wall())
+    std.sys.Fs.write_all(fd, "$at\t${repo.dir}\t${f.branch}\t${path_of(f)}\t${f.tip}\n")?
+}

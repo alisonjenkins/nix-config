@@ -1,0 +1,6 @@
+Package {
+    name: "worktree_tidy"
+    version: "0.1.0"
+    entry: "worktree_tidy.main"
+    caps: [.Scheduler, .Fs, .Process, .Env, .Stdio, .Clock]
+}

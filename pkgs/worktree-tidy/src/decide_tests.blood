@@ -1,0 +1,127 @@
+namespace worktree_tidy
+
+priv fn idle_tree() -> Tree {
+    Tree {
+        path: "/w", is_main: false, locked: false, missing: false, holds_worktree: false,
+        operation: .No, changed: .No, hidden_edits: .No, idle: .Yes, in_use: .No,
+    }
+}
+
+priv fn landed(tree: Option<Tree>) -> Facts {
+    Facts { branch: "b", tip: "1", proof: .Contained, tree: tree.clone() }
+}
+
+priv fn verdict_name(f: Facts) -> str {
+    match decide(f) { .Remove { .. } => "remove", .Held { .. } => "held", .Maybe { .. } => "maybe", .Keep { .. } => "keep" }
+}
+
+test "only proven commits lead to removal" {
+    let f = landed(.None)
+    assert verdict_name(f) == "remove"
+    f.proof = .SamePatches
+    assert verdict_name(f) == "remove"
+    f.proof = .Unstarted
+    assert verdict_name(f) == "maybe"
+    f.proof = .SameSubjects
+    assert verdict_name(f) == "maybe"
+    f.proof = .Unmerged { commits: 1 }
+    assert verdict_name(f) == "keep"
+    f.proof = .Unproven { why: "git failed" }
+    assert verdict_name(f) == "keep"
+}
+
+test "the default branch and protected names stay" {
+    let f = landed(.None)
+    f.protected = true
+    assert verdict_name(f) == "held"
+    f.is_default = true
+    assert verdict_name(f) == "keep"
+}
+
+test "a clean idle worktree goes" {
+    assert verdict_name(landed(.Some(idle_tree()))) == "remove"
+}
+
+test "a worktree nobody looked at stays" {
+    assert verdict_name(landed(.Some(Tree { path: "/w" }))) == "held"
+}
+
+test "each worktree guard holds on its own" {
+    let trees = Vec.new<Tree>()
+    let a = idle_tree()
+    a.is_main = true
+    trees.push(move a)
+    let b = idle_tree()
+    b.locked = true
+    trees.push(move b)
+    let c = idle_tree()
+    c.missing = true
+    trees.push(move c)
+    let d = idle_tree()
+    d.holds_worktree = true
+    trees.push(move d)
+    let e = idle_tree()
+    e.precious = .Some(".env")
+    trees.push(move e)
+    for answer in [Answer.Yes, Answer.Unknown] {
+        let o = idle_tree()
+        o.operation = answer
+        trees.push(move o)
+        let ch = idle_tree()
+        ch.changed = answer
+        trees.push(move ch)
+        let h = idle_tree()
+        h.hidden_edits = answer
+        trees.push(move h)
+        let u = idle_tree()
+        u.in_use = answer
+        trees.push(move u)
+    }
+    for answer in [Answer.No, Answer.Unknown] {
+        let i = idle_tree()
+        i.idle = answer
+        trees.push(move i)
+    }
+    assert trees.len() == 15
+    for t in trees {
+        let got = "${verdict_name(landed(.Some(t.clone())))} $t"
+        assert got.starts_with("held ")
+    }
+}
+
+test "worktree records parse" {
+    let text = "worktree /r\0HEAD aa\0branch refs/heads/main\0\0worktree /r x\0HEAD bb\0detached\0locked on a stick\0\0worktree /gone\0HEAD cc\0branch refs/heads/feat/a\0prunable gitdir\0\0"
+    let got = parse_worktrees(text)
+    assert got == [
+        Entry { path: "/r", head: "aa", branch: "main", is_main: true },
+        Entry { path: "/r x", head: "bb", locked: true },
+        Entry { path: "/gone", head: "cc", branch: "feat/a", missing: true },
+    ]
+}
+
+test "a sibling with the same prefix is not inside" {
+    assert is_inside("/a/b", "/a/b")
+    assert is_inside("/a/b/c", "/a/b")
+    assert !is_inside("/a/bc", "/a/b")
+}
+
+test "only build directories are rebuildable" {
+    assert is_rebuildable("target/")
+    assert is_rebuildable("x/node_modules/")
+    assert is_rebuildable("x/__pycache__/a.pyc")
+    assert !is_rebuildable(".env")
+    assert !is_rebuildable("target")
+    assert !is_rebuildable("my-target/")
+    assert !is_rebuildable("notes/")
+}
+
+test "globs match whole names" {
+    assert glob("main", "main")
+    assert !glob("main", "maintain")
+    assert glob("spike/*", "spike/a/b")
+    assert !glob("spike/*", "a/spike/b")
+    assert glob("*mut*", "cargo-mutants")
+    assert glob("a*b*c", "axxbxxc")
+    assert !glob("a*b*c", "axxcxxb")
+    assert !glob("ab*ba", "aba")
+}

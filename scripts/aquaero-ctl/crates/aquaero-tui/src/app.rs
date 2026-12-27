@@ -23,6 +23,8 @@ pub enum Action {
     Confirm,
     Back,
     Reload,
+    Controller,
+    Mode,
     Quit,
 }
 
@@ -95,6 +97,11 @@ impl App {
         self.session.draft_problem()
     }
 
+    /// Which other fans the draft would move too.
+    pub fn draft_sharing(&self) -> Option<String> {
+        self.session.draft_sharing()
+    }
+
     pub fn update(&mut self, action: Action, backend: &mut dyn Backend) {
         if action == Action::Quit {
             self.quit = true;
@@ -138,6 +145,11 @@ impl App {
     }
 
     fn on_edit(&mut self, action: Action, backend: &mut dyn Backend) {
+        match action {
+            Action::Controller => return self.session.next_controller(),
+            Action::Mode => return self.session.toggle_mode(),
+            _ => {}
+        }
         let column = self.column;
         let Some(draft) = self.session.draft_mut() else {
             return;

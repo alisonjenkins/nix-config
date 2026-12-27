@@ -71,6 +71,42 @@ invented. The installed compiler is the only reliable reference.
   semaphore or latch wait inside cancellable work.
 - `Mutex` re-entry traps. Do not call out to unknown code while holding one.
 
+## Finding a library
+Look before writing one. There is no central registry and `blood pkg` has no
+search, so check these in order (tried 2026-12-27, all days old):
+1. **`std` and Blood's own packages**: `blood map --sig 'std.*'` (inside a
+   package), then the package list at the end of `blood guide packages`.
+2. **Cells**, a community index of tagged packages
+   ([site](https://r3diance.github.io/cells/)):
+   ```sh
+   curl -fsSL https://r3diance.github.io/cells/data/index.json |
+     jq -r --arg q sqlite '.packages[] | select("\(.id) \(.description)" | test($q; "i"))
+       | "\(.id) \(.version) \(.source) caps=\(.caps) \(.description)"'
+   ```
+3. **GitHub**, which also finds tools and untagged code the indexes miss:
+   `gh search repos --topic blood-lang WORD` and
+   `gh search code --filename package.blood WORD`.
+
+Add a community package with `blood pkg add github:owner/repo@TAG`. A listing
+is not a review: read the source, pin a tag, and set `caps`.
+
+## C libraries
+Read `blood guide ffi` first. Blood links to the C ABI only, so C++ and Rust
+libraries need an `extern "C"` layer.
+- **Do not write a bindings generator: one exists.**
+  [blood-bindgen](https://github.com/DiegoCraft26/blood-bindgen) (Python, MIT)
+  reads a C header and writes the `extern service`, structs and manifest
+  (`generate`). It also compares hand-written bindings with the C header
+  (`check`). Send gaps upstream instead of starting another.
+- It worked here on zlib and SQLite. Read
+  [blood-c-libraries.md](blood-c-libraries.md) before using it: steps, how to
+  read its results, passing values, and a Nix shell that works.
+- As of 0.4.0 (2026-12-27) `generate` takes C headers only. `check` also reads
+  the `extern "C"` functions in a C++ or Objective-C file. Windows and Intel
+  Macs are not supported. Check its README for the Blood versions it supports.
+- Its `verify` command compiles and runs C built from the header. Use it only
+  on headers you trust.
+
 ## Testing
 See `../../testing/languages/blood.md`.
 

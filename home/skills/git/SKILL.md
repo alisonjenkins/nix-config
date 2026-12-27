@@ -1,9 +1,9 @@
 ---
 name: git
 description: >-
-  Use when committing, amending, splitting or reordering changes, opening/updating/merging a PR, stacked PRs (gh stack), merge strategy, branching, or worktree setup ("commit this", "push it", "open a PR"). Also: responding to review on your PR (threads, resolve, Copilot re-review, auto-merge), ship this, fixup commits, merge/rebase conflicts, .gitignore vs .git/info/exclude, jj (Jujutsu) in a colocated repo. Not for judging someone else's diff or PR (see review).
+  Use when committing, amending, splitting or reordering changes, opening/updating/merging a PR, stacked PRs (gh stack), merge strategy, branching, worktree setup, or cleaning up merged branches and stale worktrees ("commit this", "push it", "open a PR"). Also: responding to review on your PR (threads, resolve, Copilot re-review, auto-merge), ship this, fixup commits, merge/rebase conflicts, .gitignore vs .git/info/exclude, jj (Jujutsu) in a colocated repo. Not for judging someone else's diff or PR (see review).
 metadata:
-  summary: "Use for commit, push, PR, stacked PRs, merge, rebase, branches, worktrees, review threads on your PR, .gitignore, fixup commits, jj."
+  summary: "Use for commit, push, PR, stacked PRs, merge, rebase, branches, worktrees and cleaning up merged ones, review threads on your PR, .gitignore, fixup commits, jj."
 ---
 
 # Git
@@ -94,6 +94,7 @@ cost, and add-then-commit is most of its calls.
 | Triaging a GitHub Copilot review specifically | [copilot-reviews.md](copilot-reviews.md) |
 | Running commit → branch → PR → review loop → auto-merge unattended | [auto-ship.md](auto-ship.md) |
 | Isolating feature work from the current checkout | [worktrees.md](worktrees.md) |
+| Finding and removing landed branches and leftover worktrees (`worktree-tidy`) | [worktrees.md](worktrees.md#cleaning-up-landed-branches) |
 | Resolving a merge or rebase conflict | [merge-conflicts.md](merge-conflicts.md) |
 | Working in a repo with `.jj/`, or colocating one | [jj.md](jj.md) |
 | Keeping a fix to someone else's project on your fork and building from it | [carry-a-patch.md](carry-a-patch.md) |

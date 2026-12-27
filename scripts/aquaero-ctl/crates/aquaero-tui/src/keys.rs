@@ -26,6 +26,8 @@ pub fn action(key: KeyEvent) -> Option<Action> {
         KeyCode::Char('y') => Action::Confirm,
         KeyCode::Esc => Action::Back,
         KeyCode::Char('r') => Action::Reload,
+        KeyCode::Char('c') => Action::Controller,
+        KeyCode::Char('m') => Action::Mode,
         _ => return None,
     })
 }
@@ -33,6 +35,6 @@ pub fn action(key: KeyEvent) -> Option<Action> {
 /// The keys each screen offers, for the help line.
 pub const OVERVIEW_HELP: &str = "↑↓ fan  enter edit  r reload  q quit";
 pub const EDIT_HELP: &str =
-    "↑↓ row  ←→ column  +/- step  [/] ten steps  p review the change  esc back  q quit";
+    "↑↓ row  ←→ column  +/- step  [/] ten steps  c controller  m mode  p review  esc back  q quit";
 pub const REVIEW_HELP: &str = "y write this change  esc back to editing  q quit";
 pub const PICKER_HELP: &str = "↑↓ device  enter open  q quit";
