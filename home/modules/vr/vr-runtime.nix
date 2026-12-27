@@ -161,7 +161,9 @@ EOF
             ln -sfn "$(realpath "$STEAMVR_ROOT/steamxr_linux32.json")" "$OPENXR_I686_FILE.new"
             mv -fT "$OPENXR_I686_FILE.new" "$OPENXR_I686_FILE"
           fi
-          write_openvrpaths "$STEAMVR_ROOT" "$OPENCOMPOSITE_ROOT"
+          # Real path: through a symlink, SteamVR quits at launch whenever any
+          # process named vrserver exists.
+          write_openvrpaths "$(realpath -m "$STEAMVR_ROOT")" "$OPENCOMPOSITE_ROOT"
           echo "vr-runtime: now steamvr"
           ;;
         status)
