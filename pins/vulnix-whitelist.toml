@@ -13,8 +13,8 @@
 
 ["brotli-1.2.1"]
 cve = ["CVE-2026-111497"]
-until = "2026-12-26"
-comment = "False positive. NVD's own CPE ranges (re-analysed 2026-11-27) end before 1.2.1, and the advisory names 1.2.1 as the fixed release. vulnix's NVD data still matched 1.2.1 on 2026-11-28, probably from before that re-analysis; short expiry so a fresh scan re-checks it. Only this exact version is excused; 1.1.0 and 1.2.0 still fail. Renewed 2026-12-12 for 14 days by Alison: vulnix still matched 1.2.1 on the 2026-12-12 scan."
+until = "2027-02-25"
+comment = "False positive. 1.2.1 is the release that fixes it, and NVD lists 1.2.0 as the last affected version, but vulnix still matched 1.2.1 on 2026-12-26. Checked in the source that day: the decoder we build (c/dec/decode.c) is identical to upstream's v1.2.1 tag and has the fix. Only this exact version is excused; 1.1.0 and 1.2.0 still fail."
 
 ["polkit-1.pam"]
 cve = ["CVE-2021-4034"]
@@ -28,13 +28,13 @@ comment = "False positive. navigator-1.1-tex is the TeX Live 'navigator' package
 
 ["inetutils-2.7"]
 cve = ["CVE-2026-24061", "CVE-2026-32746", "CVE-2026-28372"]
-until = "2026-12-29"
-comment = "False positive. nixpkgs 26.11 applies CVE-2026-24061_1.patch, CVE-2026-24061_2.patch, CVE-2026-32746.patch and CVE-2026-28372.patch, but 26.11 derivations keep `patches` under __structuredAttrs, where vulnix does not look. All three are telnetd bugs, and no host enables telnetd or inetd. It reaches the desktops through xen's ifconfig (virt-manager -> libvirt -> xen) and solaar's test dependencies."
+until = "2027-02-25"
+comment = "False positive. nixpkgs 26.11 applies CVE-2026-24061_1.patch, CVE-2026-24061_2.patch, CVE-2026-32746.patch and CVE-2026-28372.patch, but 26.11 derivations keep `patches` under __structuredAttrs, where vulnix does not look. Read again on 2026-12-26: all four are in the derivation and contain the telnetd fixes. No host enables telnetd or inetd. It reaches the desktops through xen's ifconfig (virt-manager -> libvirt -> xen) and solaar's test dependencies."
 
 ["duckdb-1.5.5"]
 cve = ["CVE-2026-111497"]
-until = "2026-12-29"
-comment = "Build-only. duckdb is a test dependency (nativeBuildInputs) of python narwhals, reached through qemu -> ceph -> python3-env. Its vendored brotli 1.1.0 is never in a runtime closure."
+until = "2027-02-25"
+comment = "Fixed here, but vulnix matches on the version. The duckdb-brotli-cve overlay patches the vendored brotli 1.1.0 with upstream's fix (duckdb/duckdb#27791), for python3Packages.duckdb too. duckdb is also build-only: a test dependency of python narwhals, reached through qemu -> ceph -> python3-env. Drop this once nixpkgs has duckdb 2.0.1; a 1.5.5 with the fix backported still needs it."
 
 ["snappy-1.2.1"]
 cve = ["CVE-2023-28115", "CVE-2023-41330"]
