@@ -22,6 +22,7 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 - Iris, Complementary Reimagined, Euphoria Patches and Noble are included.
 - Euphoria Patcher builds a patched copy of Complementary on first launch.
 - Complementary Reimagined is the default. To use Noble, pick it in the `Shader Packs` list.
+- Noble draws distant (Distant Horizons) terrain in plain colours. Leave its `DH Textures` option off: Iris for 1.21.1 does not support it, and Noble fails to load with it on.
 - Shaders start off. Turn them on in `Options` → `Video Settings` → `Shader Packs`.
 - Shaders cost a lot of frame time in VR. Try them on desktop first.
 
@@ -33,6 +34,7 @@ Pack updates never overwrite your own settings.
 - `servers.dat`: the multiplayer list starts with Magic VR Pack (`magic.alison-jenkins.com`).
 - `options.txt`: render distance 8, simulation distance 6, GUI scale 3, first-run tutorial screens skipped.
 - `extra/config/iris.properties`: Complementary Reimagined selected, shaders off.
+- `extra/shaderpacks/Noble v1.9.9.zip.txt`: Noble's `DH Textures` off.
 - `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
