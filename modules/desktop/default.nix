@@ -456,10 +456,13 @@ let
 
       record="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gamemode-config"
       have_config=$(cat "$record" 2>/dev/null || true)
-      printf '%s\n' "$want_config" > "$record" || true
+      # Only once the daemon has the config, so a failed restart is retried
+      # on the next switch.
+      record_config() { printf '%s\n' "$want_config" > "$record" || true; }
 
       pid=$(systemctl --user show --property=MainPID --value gamemoded.service 2>/dev/null || true)
       if [ -z "$pid" ] || [ "$pid" = 0 ]; then
+        record_config
         exit 0 # not running; the next start uses the current unit
       fi
       # gamemoded holds CAP_SYS_NICE, so it is not dumpable and
@@ -475,16 +478,21 @@ let
 
       if gamemoded -s 2>/dev/null | grep -q 'is active'; then
         echo "gamemode-restart-stale: gamemoded has an old build or config ($have) and a game is running; restarting it once the game ends" >&2
+        # shellcheck disable=SC2016 # expanded by the inner sh
         systemd-run --user --collect --quiet --unit=gamemoded-restart-after-game \
-          --property=Type=oneshot -- sh -c \
-          'while gamemoded -s 2>/dev/null | grep -q "is active"; do sleep 30; done; systemctl --user restart gamemoded.service' \
+          --property=Type=oneshot --expand-environment=no -- sh -c \
+          'while gamemoded -s 2>/dev/null | grep -q "is active"; do sleep 30; done; systemctl --user restart gamemoded.service && printf "%s\n" "$1" > "$2"' \
+          sh "$want_config" "$record" \
           || echo "gamemode-restart-stale: could not queue the restart; run: systemctl --user restart gamemoded" >&2
         exit 0
       fi
 
       echo "gamemode-restart-stale: restarting gamemoded, which has an old build or config ($have)" >&2
-      systemctl --user restart gamemoded.service \
-        || echo "gamemode-restart-stale: restart failed; run: systemctl --user restart gamemoded" >&2
+      if systemctl --user restart gamemoded.service; then
+        record_config
+      else
+        echo "gamemode-restart-stale: restart failed; run: systemctl --user restart gamemoded" >&2
+      fi
     '';
   };
 in

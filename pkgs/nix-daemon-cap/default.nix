@@ -46,8 +46,10 @@ writeShellApplication {
     lowest_held() {
       local f q
       for f in "$dir"/holder-*; do
-        # Only a plain file counts: a symlink could point root at anything.
-        [ -f "$f" ] && [ ! -L "$f" ] || continue
+        # Only our own (root's) plain file counts: a symlink could point root
+        # at anything, and holders from before the directory was root's can
+        # still be written by the user who made them.
+        [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] || continue
         q="$(head -n 1 "$f" 2>/dev/null)" || continue
         if valid_quota "$q"; then printf '%s\n' "''${q%\%}"; fi
       done | sort -n | head -n 1

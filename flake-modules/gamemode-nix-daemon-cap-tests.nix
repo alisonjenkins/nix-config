@@ -69,7 +69,20 @@ in
               machine.succeed("nix-daemon-cap release steamvr 200%")
               assert quota() == "2s", quota()
 
+          with subtest("a holder left by a user is ignored"):
+              machine.succeed(
+                  "echo 1% > /run/nix-daemon-cap/holder-extra",
+                  "chown alice /run/nix-daemon-cap/holder-extra",
+              )
+              machine.succeed(as_user("alice", start))
+              assert quota() == "800ms", quota()
+              machine.succeed(as_user("alice", end))
+              assert quota() == "2s", quota()
+
+          # The cap is on throughout, so `kill` has a running unit to refuse.
+          # Each refusal must be the authorization one, not some other error.
           with subtest("a gamemode member can do nothing else"):
+              machine.succeed(as_user("alice", start))
               for command in [
                   "systemctl --no-ask-password set-property --runtime nix-daemon.service CPUQuota=10%",
                   f"systemctl --no-ask-password set-property --runtime {unit} CPUQuota=10%",
@@ -77,15 +90,20 @@ in
                   f"systemctl --no-ask-password kill {unit}",
                   "systemctl --no-ask-password stop nix-daemon.service",
                   "systemctl --no-ask-password start rescue.target",
-                  f"systemd-run --no-ask-password --unit={unit} true",
-                  "touch /run/nix-daemon-cap/holder-alice",
+                  "systemd-run --no-ask-password --unit=alice-transient true",
               ]:
-                  machine.fail(as_user("alice", command))
-              machine.succeed("systemctl is-active nix-daemon.service")
+                  output = machine.fail(as_user("alice", command) + " 2>&1")
+                  assert "interactive authentication" in output, output
+              output = machine.fail(as_user("alice", "touch /run/nix-daemon-cap/holder-alice") + " 2>&1")
+              assert "Permission denied" in output, output
+              machine.succeed(f"systemctl is-active nix-daemon.service {unit}")
+              assert quota() == "800ms", quota()
+              machine.succeed(as_user("alice", end))
               assert quota() == "2s", quota()
 
           with subtest("a user outside the gamemode group is refused"):
-              machine.fail(as_user("bob", start))
+              output = machine.fail(as_user("bob", start) + " 2>&1")
+              assert "interactive authentication" in output, output
               assert quota() == "2s", quota()
         '';
       };
