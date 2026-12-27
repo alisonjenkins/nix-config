@@ -50,6 +50,9 @@ in
         # Webcam fan-out daemon for ali-desktop; Linux-only (V4L2).
         camera-fanout = (pkgsFor system).camera-fanout;
 
+        # Runs blood new/test/run at build time.
+        blood-lang = (pkgsFor system).blood-lang;
+
         # Pinned upstream llama.cpp (compiles from source); exposed so a bump
         # that breaks the override's patch/npm-deps assumptions shows up in CI.
         llama-cpp-upstream = (pkgsFor system).llama-cpp-upstream;
