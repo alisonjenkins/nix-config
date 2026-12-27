@@ -435,34 +435,16 @@ let
     })
   ];
 
-  # GameMode's [custom] start/end hooks. gamemoded reads gamemode.ini with
-  # inih, whose lines stop at 200 bytes, so a hook written inline (two store
-  # paths plus arguments) lost its tail: the end hook ended in an unclosed
-  # quote, sh failed on it, and nix-daemon's cap was never released. Each
-  # hook is one store path here, well under the limit.
-  # Through nix-daemon-cap, which shares the cap with the SteamVR session
-  # watcher (modules/vr) and sets it with --runtime. A plain set-property
-  # writes /etc/systemd/system.control, which outranks the unit's drop-ins,
-  # so the old `CPUQuota=` at the end removed the host's declared cap for
-  # good.
-  nixDaemonQuota = config.systemd.services.nix-daemon.serviceConfig.CPUQuota or "";
-  gamemodeStartHook = pkgs.writeShellScript "gamemode-start-hook" ''
-    ${pkgs.libnotify}/bin/notify-send 'GameMode started' || true
-    exec ${lib.getExe pkgs.nix-daemon-cap} hold gamemode 80% ${lib.escapeShellArg nixDaemonQuota}
-  '';
-  gamemodeEndHook = pkgs.writeShellScript "gamemode-end-hook" ''
-    ${pkgs.libnotify}/bin/notify-send 'GameMode ended' || true
-    exec ${lib.getExe pkgs.nix-daemon-cap} release gamemode ${lib.escapeShellArg nixDaemonQuota}
-  '';
-
   # gamemoded is a user service, and switch-to-configuration does not
   # restart user services, so after a switch that rebuilds GameMode the old
   # daemon keeps calling `pkexec <old store path>/libexec/cpugovctl`. The
   # polkit policy now names only the new store path, so pkexec falls back to
   # org.freedesktop.policykit.exec and asks for the admin password at every
-  # game start and end. This runs from system.userActivationScripts (as the
-  # user, on every switch) and restarts a daemon whose binary is not the
-  # current one. Mid-game it waits for the game to end first, so the game
+  # game start and end. It also keeps the gamemode.ini it read at startup, so
+  # it would go on running the old hooks. This runs from
+  # system.userActivationScripts (as the user, on every switch) and restarts a
+  # daemon whose binary or config is not the current one. The config it has
+  # can't be read back, so the one from the last switch is recorded instead. Mid-game it waits for the game to end first, so the game
   # keeps its GameMode session.
   gamemodePackage = config.programs.gamemode.package;
   gamemodeRestartStale = pkgs.writeShellApplication {
@@ -470,6 +452,11 @@ let
     runtimeInputs = [ pkgs.systemd pkgs.coreutils pkgs.gnugrep gamemodePackage ];
     text = ''
       want=${lib.escapeShellArg "${gamemodePackage}/bin/gamemoded"}
+      want_config=${lib.escapeShellArg "${config.environment.etc."gamemode.ini".source}"}
+
+      record="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/gamemode-config"
+      have_config=$(cat "$record" 2>/dev/null || true)
+      printf '%s\n' "$want_config" > "$record" || true
 
       pid=$(systemctl --user show --property=MainPID --value gamemoded.service 2>/dev/null || true)
       if [ -z "$pid" ] || [ "$pid" = 0 ]; then
@@ -479,12 +466,15 @@ let
       # /proc/<pid>/exe is unreadable; argv[0] is the store path the
       # security wrapper exec'd.
       have=$(tr '\0' '\n' < "/proc/$pid/cmdline" 2>/dev/null | head -n 1 || true)
-      if [ -z "$have" ] || [ "$have" = "$want" ]; then
+      if [ -z "$have" ]; then
+        exit 0
+      fi
+      if [ "$have" = "$want" ] && [ "$have_config" = "$want_config" ]; then
         exit 0
       fi
 
       if gamemoded -s 2>/dev/null | grep -q 'is active'; then
-        echo "gamemode-restart-stale: gamemoded is from an old build ($have) and a game is running; restarting it once the game ends" >&2
+        echo "gamemode-restart-stale: gamemoded has an old build or config ($have) and a game is running; restarting it once the game ends" >&2
         systemd-run --user --collect --quiet --unit=gamemoded-restart-after-game \
           --property=Type=oneshot -- sh -c \
           'while gamemoded -s 2>/dev/null | grep -q "is active"; do sleep 30; done; systemctl --user restart gamemoded.service' \
@@ -492,7 +482,7 @@ let
         exit 0
       fi
 
-      echo "gamemode-restart-stale: restarting gamemoded from an old build ($have)" >&2
+      echo "gamemode-restart-stale: restarting gamemoded, which has an old build or config ($have)" >&2
       systemctl --user restart gamemoded.service \
         || echo "gamemode-restart-stale: restart failed; run: systemctl --user restart gamemoded" >&2
     '';
@@ -504,6 +494,7 @@ in
     inputs.stylix.nixosModules.stylix
     ./craft-apps.nix
     ./flicker-free-boot.nix
+    ./gamemode-nix-daemon-cap.nix
   ] ++ romModules;
 
   options.modules.desktop = {
@@ -1597,16 +1588,8 @@ in
       rm -f /etc/systemd/system.control/nix-daemon.service.d/50-CPUQuota.conf
     '';
 
-    # nix-daemon-cap's holder directory. GameMode's hooks run as the user, so
-    # the gamemode group may write it (sticky, so no one removes another's
-    # holder). Not world-writable: the root-run SteamVR watcher applies the
-    # lowest quota held, so anyone who can add a holder sets nix-daemon's cap.
-    # modules/vr declares the same entry for root alone.
-    systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d = mkIf cfg.gaming.enable {
-      mode = "1770";
-      user = "root";
-      group = "gamemode";
-    };
+    # Throttle nix-daemon while a game runs.
+    modules.gamemodeNixDaemonCap.enable = mkIf cfg.gaming.enable true;
 
     # Create shader cache directories automatically
     systemd.tmpfiles.rules = mkIf cfg.gaming.enable ([
@@ -1935,13 +1918,6 @@ in
 
             cpu = {
               pin_cores = "yes";
-            };
-
-            custom = {
-              # Throttle nix-daemon to 80% CPU when gaming, restore when done.
-              # See gamemodeStartHook for why these are script paths.
-              start = "${gamemodeStartHook}";
-              end = "${gamemodeEndHook}";
             };
           }
 

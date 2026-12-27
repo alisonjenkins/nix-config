@@ -43,6 +43,7 @@ something is wrong.
 | [0069](0069-headset-launches-before-its-stream.md) | Take the game workspace when a client connects, and read a Frame's stated resolution | Accepted, pending live test |
 | [0070](0070-free-the-pc-for-a-vr-session.md) | Free the GPU and CPU for a SteamVR session, from one session watcher | Accepted, pending live test |
 | [0078](0078-follow-the-output-steamvr-captures.md) | Follow the output Steam captures for a Steam Link VR stream, giving up `steam` when it is a monitor | Accepted, pending live test |
+| [0079](0079-start-a-root-unit-from-gamemode-hooks.md) | Cap nix-daemon from GameMode through a root unit, not set-property | Accepted |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)

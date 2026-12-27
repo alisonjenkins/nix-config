@@ -17,10 +17,10 @@
 #
 # <declared> is nix-daemon's own CPUQuota, empty for none. Always set with
 # --runtime: the persistent form outranks the unit's drop-ins and outlives a
-# reboot. The directory comes from systemd-tmpfiles. With GameMode on it is
-# sticky and writable by the gamemode group, since GameMode's hooks run as
-# the user; otherwise only root writes it. Holders are trusted, so it is
-# never writable by everyone.
+# reboot. Runs as root only, from GameMode's unit
+# (modules/desktop/gamemode-nix-daemon-cap.nix) and the SteamVR watcher
+# (modules/vr). The directory comes from systemd-tmpfiles and is root's:
+# holders are trusted, so nobody else may write it.
 writeShellApplication {
   name = "nix-daemon-cap";
   runtimeInputs = [ coreutils systemd util-linux ];
@@ -46,8 +46,7 @@ writeShellApplication {
     lowest_held() {
       local f q
       for f in "$dir"/holder-*; do
-        # Holders come from gamemode members, so only a plain file counts:
-        # a symlink could point root at anything.
+        # Only a plain file counts: a symlink could point root at anything.
         [ -f "$f" ] && [ ! -L "$f" ] || continue
         q="$(head -n 1 "$f" 2>/dev/null)" || continue
         if valid_quota "$q"; then printf '%s\n' "''${q%\%}"; fi
@@ -77,14 +76,13 @@ writeShellApplication {
       */* | "") echo "nix-daemon-cap: bad holder name: $holder" >&2; exit 2 ;;
     esac
 
-    # Locked on the directory itself: a lock file made by root could not be
-    # opened for writing by GameMode's hooks, which run as the user.
+    # Locked on the directory itself, so there is no lock file to manage.
     exec 9<"$dir"
     flock 9
     if [ "$action" = hold ]; then
       valid_quota "$2" || { echo "nix-daemon-cap: bad quota: $2" >&2; exit 2; }
-      # Written beside it and renamed into place, which replaces a symlink a
-      # gamemode member left at that name, where a plain > would write through it.
+      # Written beside it and renamed into place, which replaces a symlink at
+      # that name, where a plain > would write through it.
       tmp="$(mktemp "$dir/.new-XXXXXX")"
       printf '%s\n' "$2" > "$tmp"
       chmod 644 "$tmp"
