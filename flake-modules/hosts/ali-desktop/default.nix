@@ -156,6 +156,7 @@ in {
 
           home.packages = [
             pkgs.lmstudio
+            pkgs.blood-lang
             # Required by home/skills/delegation/scripts/switch-local-profile.sh
             # and list-local-profiles.sh (mikefarah/yq, parses profiles.toml).
             pkgs.yq-go
