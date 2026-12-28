@@ -1330,6 +1330,23 @@
     };
   }
   {
+    slug      = "crafting-tweaks";
+    title     = "Crafting Tweaks";
+    source    = "modrinth";
+    projectID = "DMu0oBKf";
+    versionID = "IhkQpEve";
+    version   = "21.1.11+neoforge-1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "craftingtweaks-neoforge-1.21.1-21.1.11.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/DMu0oBKf/versions/IhkQpEve/craftingtweaks-neoforge-1.21.1-21.1.11.jar";
+      name   = "craftingtweaks-neoforge-1.21.1-21.1.11.jar";
+      sha512 = "e1869211c2e037bdaadbe9b9f592d4ccfb7ab94d7ba6803629d6525945edc05db973db6bd7568f2af4550ae4616ae6cbb832e1684412ba439d37f523b564d9a7";
+    };
+  }
+  {
     slug      = "default-options";
     title     = "Default Options";
     source    = "modrinth";

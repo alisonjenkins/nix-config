@@ -481,6 +481,10 @@ group = "qol"
 modrinth = "more-overlays-updated"
 group = "qol"
 
+[[mod]]
+modrinth = "crafting-tweaks"
+group = "qol"
+
 # --- quests-teams-map ---
 [[mod]]
 modrinth = "xaeros-minimap"
