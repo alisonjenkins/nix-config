@@ -7,7 +7,7 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.8";
+  version = "0.2.9";
   minecraftVersion = "1.21.1";
   neoforgeVersion = "21.1.269";
   minJavaVersion = "21.0.13.1";
