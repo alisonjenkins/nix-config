@@ -1279,6 +1279,23 @@
     };
   }
   {
+    slug      = "charm-of-undying";
+    title     = "Charm of Undying";
+    source    = "modrinth";
+    projectID = "b5GyyYkp";
+    versionID = "bfg1ghkD";
+    version   = "9.1.0+1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "charmofundying-neoforge-9.1.0+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/b5GyyYkp/versions/bfg1ghkD/charmofundying-neoforge-9.1.0%2B1.21.1.jar";
+      name   = "charmofundying-neoforge-9.1.0+1.21.1.jar";
+      sha512 = "645ac2932458a2af489e679d3a244a76d8776f72390c692e56951c069782e34e1327057f72e63132aee3ab471042765425ecc73d0c2dc1959ae649e25c55ba43";
+    };
+  }
+  {
     slug      = "controlling";
     title     = "Controlling";
     source    = "modrinth";

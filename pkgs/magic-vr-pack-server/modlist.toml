@@ -457,6 +457,10 @@ group = "qol"
 modrinth = "rightclickharvest"
 group = "qol"
 
+[[mod]]
+modrinth = "charm-of-undying"
+group = "qol"
+
 # --- quests-teams-map ---
 [[mod]]
 modrinth = "xaeros-minimap"
