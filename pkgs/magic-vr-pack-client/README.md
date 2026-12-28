@@ -8,6 +8,30 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 2. Set the JVM arguments in `JVM-ARGS.md`. Java 21.0.13.1+ is required.
 3. Launch once without VR to check the pack loads.
 
+## Updating in Prism Launcher
+
+Update the instance you already have. A new instance starts with no map, waypoints or distant terrain.
+
+1. Close the game. If you have changed the instance's settings in Prism, note them down.
+2. Choose `Add Instance` → `Import` and paste the link to the new `magic-vr-pack-client.zip` from the release page. Leave the name as it is.
+3. Choose `Update existing instance`.
+4. Tick the trust box and press `OK`.
+5. Set the Java options in `JVM-ARGS.md` again. Prism 12.0.0 resets the instance's own settings on every update.
+
+If Prism does not offer `Update existing instance`, cancel the import. It finds the instance by the zip's file name, so a second download named `magic-vr-pack-client(1).zip` does not match.
+
+Prism 12.0.0 may ask you to trust the pack a second time, with a warning that the `overrides` folder is missing. The update has already finished by then. Press `Cancel`. Prism closes, and you can open it again.
+
+An update keeps your map, waypoints, distant terrain, single-player worlds, screenshots, options and any mods you added. Because it keeps your options, new default keys do not appear by themselves. See [Keys](#keys).
+
+### First update from an instance with a version in its name
+
+Versions up to 0.2.12 made instances named like `magic-vr-pack-client-0.2.12`. Do this once, before step 2:
+
+1. Select the instance you play on and press `F2`.
+2. Name it `magic-vr-pack-client`.
+3. Say yes when Prism offers to rename the folder too.
+
 ## VR
 
 1. Start SteamVR, or another OpenVR-compatible runtime, before the game.
@@ -33,13 +57,47 @@ Pack updates never overwrite your own settings.
 
 - `servers.dat`: the multiplayer list starts with Magic VR Pack (`magic.alison-jenkins.com`).
 - `options.txt`: render distance 8, simulation distance 6, GUI scale 3, first-run tutorial screens skipped.
+- `keybindings.txt`: default keys chosen to avoid clashes. See [Keys](#keys).
 - `extra/config/iris.properties`: Complementary Reimagined selected, shaders off.
 - `extra/shaderpacks/Noble v1.9.9.zip.txt`: Noble's `DH Textures` off.
 - `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
+- `extra/config/inventoryprofilesnext/inventoryprofiles.json`: Inventory Profiles Next's purple Auto Refill arrows hidden. Auto Refill still works.
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
+
+An instance from before 0.2.11 still shows the arrows. To hide them, open the Inventory Profiles Next settings, go to `Auto Refill`, and turn off `Show Icons on Enabled Slots` and `Also Show Icons in the Hotbar`.
+
+### Keys
+
+The mods ship with many keys bound twice. `keybindings.txt` gives almost every in-world action its own key.
+The exceptions are shared on purpose or are held keys: `F` swaps hands and changes Thaumaturge focus, and left `Alt` is a held key for Iron's Spells and the L2 mods.
+Vivecraft presses these same keys, so the layout applies in VR too.
+
+| Key | Action |
+|---|---|
+| `R` / `V` | Iron's Spells: spell wheel / cast |
+| `Z` / `X` / `C` | Ars Nouveau: previous spell / next spell / spell book |
+| `G` | Goety: focus wheel |
+| `N` / `H` / `Y` | Thaumaturge: Thaumonomicon / hover / caster toggle |
+| `` ` `` | Dodge roll |
+| `B` / `Alt`+`B` | Sophisticated backpack / Traveler's backpack |
+| `I` / `O` | Curios slots / Accessories slots |
+| `M` / `U` / `'` | Xaero: world map / new waypoint / waypoint list |
+| `F9` | FTB Chunks: claim map |
+| `\` | Effortless Building menu |
+| `K` | Shaders on or off |
+| Mouse button 4, the back side button (hold) | FTB Ultimine: mine the whole vein or shape; up and down arrows change the shape |
+| `Alt`+`Y` / `Alt`+`G` | More Overlays: light levels / chunk borders |
+| `Alt`+key | Armour, form and mount abilities, terminals and building undo |
+
+Rarely used actions have no key. To find or change one, open `Options` → `Controls` → `Key Binds` and use the search box.
+
+A new instance gets these keys by itself. An instance that already has an `options.txt` keeps its old keys.
+To switch it over, use `Reset Keys` on the same screen. This also resets any keys you changed yourself.
+
+In 0.2.11 the FTB Ultimine key was `Caps Lock`. If your mouse has no side buttons, search for `Ultimine` on that screen and pick another key.
 
 ### Distant Horizons: turn off the update pop-up
 

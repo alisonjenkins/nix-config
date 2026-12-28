@@ -404,6 +404,10 @@ modrinth = "mouse-tweaks"
 group = "qol"
 
 [[mod]]
+modrinth = "controlling"   # search box and conflict filter in the Controls screen
+group = "qol"
+
+[[mod]]
 modrinth = "no-chat-restrictions"   # chat on accounts Microsoft has flagged (e.g. UK age checks)
 group = "qol"
 version = "8rgi2fn1"   # 1.21-1.21.11 build; 1.0.0 (Arkana's pin) did not work on NeoForge
@@ -442,6 +446,47 @@ group = "qol"
 
 [[mod]]
 modrinth = "rapid-leaf-decay"   # server logic only; ships to clients for single player
+group = "qol"
+
+# FTB Ultimine
+[[mod]]
+curseforge = 386134
+group = "qol"
+
+[[mod]]
+modrinth = "rightclickharvest"
+group = "qol"
+
+[[mod]]
+modrinth = "charm-of-undying"
+group = "qol"
+
+[[mod]]
+modrinth = "elytra-slot"
+group = "qol"
+
+[[mod]]
+modrinth = "sodium-dynamic-lights"
+group = "qol"
+
+[[mod]]
+modrinth = "trade-cycling"
+group = "qol"
+
+[[mod]]
+modrinth = "torchmaster"
+group = "qol"
+
+[[mod]]
+modrinth = "more-overlays-updated"
+group = "qol"
+
+[[mod]]
+modrinth = "crafting-tweaks"
+group = "qol"
+
+[[mod]]
+modrinth = "jade-addons-forge"
 group = "qol"
 
 # --- quests-teams-map ---

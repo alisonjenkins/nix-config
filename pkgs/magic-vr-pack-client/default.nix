@@ -87,8 +87,10 @@ stdenvNoCC.mkDerivation {
     python3 -I ${./servers-dat.py} ${lib.escapeShellArg serverName} ${lib.escapeShellArg serverAddress} \
       overrides/config/defaultoptions/servers.dat
     # Vanilla render distance 8 because Distant Horizons draws beyond it;
-    # VR needs the frame time. Key lines are ignored here by Default Options.
+    # VR needs the frame time. Default Options ignores key lines
+    # here and reads them from keybindings.txt.
     install -m644 ${./options.txt} overrides/config/defaultoptions/options.txt
+    install -m644 ${./keybindings.txt} overrides/config/defaultoptions/keybindings.txt
     # extra/ mirrors the game directory. Shaders cost too much frame time in
     # VR to start on, so the pack is selected but disabled.
     mkdir -p overrides/config/defaultoptions/extra/config
@@ -99,6 +101,8 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./vivecraft-client-config.json} overrides/config/defaultoptions/extra/config/vivecraft-client-config.json
     # File name matches the mod's own typo ("colered").
     install -m644 ${./colered-crosshair.json} overrides/config/defaultoptions/extra/config/colered-crosshair.json
+    # Hides the Auto Refill arrows; refill itself stays on.
+    install -Dm644 ${./inventoryprofiles.json} overrides/config/defaultoptions/extra/config/inventoryprofilesnext/inventoryprofiles.json
     printf 'shaderPack=%s\nenableShaders=false\n' ${lib.escapeShellArg defaultShaderpack.filename} \
       > overrides/config/defaultoptions/extra/config/iris.properties
     # No Iris for 1.21.1 has the dh_hasTexture() that Noble's LOD textures call,
@@ -111,7 +115,9 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./README.md} README.md
 
     mkdir -p $out
-    zip -qr "$out/magic-vr-pack-client-${version}.zip" \
+    # No version in the name: Prism finds the instance to update by zip name,
+    # so a versioned one makes a new instance without the player's maps.
+    zip -qr "$out/magic-vr-pack-client.zip" \
       manifest.json modlist.html JVM-ARGS.md README.md overrides
 
     runHook postInstall

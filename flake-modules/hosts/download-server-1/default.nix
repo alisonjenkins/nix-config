@@ -1072,31 +1072,29 @@ in {
         # (LUKS unlock + 20-disk import) doesn't start them against an empty
         # /media/storage — which would flap the *arr root-folder health checks and
         # deny qbt its download dir. Touching the path triggers the automount; the
-        # hard mount then blocks until storage serves. 5 min timeout + Wants (not
-        # Requires) on the consumers: a genuinely dead storage lets the UIs come
-        # up degraded rather than hang forever.
+        # hard mount then blocks until storage serves.
+        #
+        # No start timeout: Wants + After releases the consumers as soon as this
+        # unit fails, so a timeout starts them without storage. On 2026-12-28 a
+        # 5 min timeout did that, and qBittorrent marked torrents missingFiles
+        # whose data was intact. To bring the UIs up without storage, run
+        # `systemctl stop media-storage-ready`, which releases the consumers.
         systemd.services.media-storage-ready = {
           description = "Wait until /media/storage (NFS) is mounted and readable";
           after = [ "network-online.target" "media-storage.automount" ];
           wants = [ "network-online.target" "media-storage.automount" ];
 
-          # Keep retrying after the 5 min timeout instead of staying failed
-          # forever. On 2026-07-21 this unit timed out at boot (storage-server-1
-          # was still 3 h from serving) and then sat in 'failed' for 11 days: the
-          # consumers had long since started degraded and nothing ever re-ran the
-          # gate. Wants (not Requires) on the consumers means a retrying gate does
-          # not hold the UIs down; it just re-establishes the ordering fact once
-          # storage really is up. No start-rate limit — a storage server that
-          # takes hours should be waited out, and the probe costs nothing.
+          # If the probe itself is killed, keep retrying: a storage server that
+          # takes hours should be waited out.
           startLimitIntervalSec = 0;
 
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
-            TimeoutStartSec = "300";
+            TimeoutStartSec = "infinity";
             Restart = "on-failure";
             RestartSec = "30s";
-            ExecStart = "+${pkgs.bash}/bin/bash -c 'until ${pkgs.coreutils}/bin/test -e /media/storage/downloads; do echo \"waiting for /media/storage (storage server booting?)\"; sleep 3; done'";
+            ExecStart = "+${pkgs.bash}/bin/bash -c 'until ${pkgs.coreutils}/bin/ls /media/storage >/dev/null && ${pkgs.coreutils}/bin/test -e /media/storage/downloads; do echo \"waiting for /media/storage (storage server booting?)\"; sleep 3; done'";
           };
         };
 
@@ -1170,6 +1168,8 @@ in {
 
             echo "[$(date -Is)] $MOUNT is ESTALE — stopping consumers and cycling the mount"
             systemctl stop "''${CONSUMERS[@]}"
+            # Re-arm the gate, or the consumers would start on its old result.
+            systemctl stop media-storage-ready.service || true
 
             systemctl stop media-storage.automount media-storage.mount || true
             # The stale superblock can outlive the unit stop if anything still
@@ -1181,13 +1181,11 @@ in {
             ${pkgs.coreutils}/bin/timeout 60 ${pkgs.coreutils}/bin/ls "$MOUNT" >/dev/null 2>&1
 
             if ! ${pkgs.coreutils}/bin/timeout 20 ${pkgs.coreutils}/bin/ls "$MOUNT" >/dev/null 2>&1; then
-              echo "[$(date -Is)] remount did NOT clear the stale handle — starting consumers anyway so the UIs come back"
-              systemctl start "''${CONSUMERS[@]}"
+              echo "[$(date -Is)] remount did NOT clear the stale handle — consumers stay queued behind media-storage-ready"
+              systemctl start --no-block "''${CONSUMERS[@]}"
               exit 1
             fi
 
-            systemctl reset-failed media-storage-ready.service || true
-            systemctl start media-storage-ready.service || true
             systemctl start "''${CONSUMERS[@]}"
 
             echo "[$(date -Is)] $MOUNT remounted cleanly; consumers restarted."
@@ -1223,9 +1221,9 @@ in {
         # failure — storage-server-1 still on its LUKS prompt when download boots
         # first — into a terminal 'dependency' failure that Restart= never
         # retries, leaving the whole download stack dead until started by hand.
-        # media-storage-ready blocks until storage is actually readable; Wants
-        # (not Requires) means a genuinely dead storage still lets qbt come up
-        # after the gate's timeout. Restart=always + the stable export fsid cover
+        # media-storage-ready blocks until storage is actually readable, however
+        # long that takes; Wants (not Requires) lets a manual stop of the gate
+        # release qbt. Restart=always + the stable export fsid cover
         # stale-handle recovery if the NFS server later bounces.
         systemd.services.qbittorrent = {
           # wg-quick-primary-vpn brings up the primary-vpn interface that
