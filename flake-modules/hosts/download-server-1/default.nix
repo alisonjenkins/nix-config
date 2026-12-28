@@ -955,6 +955,15 @@ in {
                 | ${pkgs.jq}/bin/jq -er .listen_port
             }
 
+            # nft deletes rules by handle only, not by matching their text.
+            close_port() {
+              ${pkgs.nftables}/bin/nft -a list chain inet filter input \
+                | sed -nE "s/^[[:space:]]*(tcp|udp) dport $1 accept # handle ([0-9]+)$/\2/p" \
+                | while read -r handle; do
+                    ${pkgs.nftables}/bin/nft delete rule inet filter input handle "$handle"
+                  done
+            }
+
             # Request port forwarding via NAT-PMP
             echo "[$(date)] Requesting port forward from ProtonVPN..."
 
@@ -979,15 +988,12 @@ in {
                 if [ "$OLD_PORT" != "$FORWARDED_PORT" ]; then
                   echo "[$(date)] Port changed from $OLD_PORT to $FORWARDED_PORT. Updating firewall (nftables)..."
 
-                  # Remove old rules (loop to handle duplicates)
                   if [ "$OLD_PORT" != "0" ] && [ "$OLD_PORT" != "" ]; then
-                    while ${pkgs.nftables}/bin/nft delete rule inet filter input tcp dport "$OLD_PORT" accept 2>/dev/null; do :; done
-                    while ${pkgs.nftables}/bin/nft delete rule inet filter input udp dport "$OLD_PORT" accept 2>/dev/null; do :; done
+                    close_port "$OLD_PORT"
                   fi
 
                   # Remove existing rules for the NEW port (to avoid duplicates if script runs again)
-                  while ${pkgs.nftables}/bin/nft delete rule inet filter input tcp dport "$FORWARDED_PORT" accept 2>/dev/null; do :; done
-                  while ${pkgs.nftables}/bin/nft delete rule inet filter input udp dport "$FORWARDED_PORT" accept 2>/dev/null; do :; done
+                  close_port "$FORWARDED_PORT"
 
                   # Insert new rules at the TOP of the chain
                   ${pkgs.nftables}/bin/nft insert rule inet filter input tcp dport "$FORWARDED_PORT" accept

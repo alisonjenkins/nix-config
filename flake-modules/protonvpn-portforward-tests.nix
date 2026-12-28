@@ -102,7 +102,7 @@ in
               assert saved_port() == "51000", saved_port()
               assert before == machine.succeed("systemctl show -P InvocationID qbittorrent")
               rules = machine.succeed("nft list chain inet filter input")
-              assert "dport 51000" in rules, rules
+              assert "dport 51000" in rules and "dport 47626" not in rules, rules
         '';
       };
     };
