@@ -556,8 +556,7 @@ in
       wait "$sleeper"
     '';
   in {
-    # Root-only unless modules.desktop's GameMode opens it to the gamemode
-    # group, whose hooks share the cap.
+    # Same entry as modules/desktop/gamemode-nix-daemon-cap.nix.
     systemd.tmpfiles.settings."10-nix-daemon-cap"."/run/nix-daemon-cap".d = {
       mode = lib.mkDefault "0755";
       user = lib.mkDefault "root";
