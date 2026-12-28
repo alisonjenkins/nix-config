@@ -64,7 +64,7 @@ Vivecraft presses these same keys, so the layout applies in VR too.
 | `F9` | FTB Chunks: claim map |
 | `\` | Effortless Building menu |
 | `K` | Shaders on or off |
-| `Caps Lock` (hold) | FTB Ultimine: mine the whole vein or shape; up and down arrows change the shape |
+| Mouse button 4, the back side button (hold) | FTB Ultimine: mine the whole vein or shape; up and down arrows change the shape |
 | `Alt`+`Y` / `Alt`+`G` | More Overlays: light levels / chunk borders |
 | `Alt`+key | Armour, form and mount abilities, terminals and building undo |
 
@@ -72,6 +72,8 @@ Rarely used actions have no key. To find or change one, open `Options` → `Cont
 
 A new instance gets these keys by itself. An instance that already has an `options.txt` keeps its old keys.
 To switch it over, use `Reset Keys` on the same screen. This also resets any keys you changed yourself.
+
+In 0.2.11 the FTB Ultimine key was `Caps Lock`. If your mouse has no side buttons, search for `Ultimine` on that screen and pick another key.
 
 ### Distant Horizons: turn off the update pop-up
 
