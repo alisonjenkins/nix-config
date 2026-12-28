@@ -427,15 +427,6 @@ in {
                     definition = pkgs.writeText "download-server-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/download-server-1.xml.nix") {inherit pkgs;});
                   }
                   {
-                    # Re-enabled after the EPYC/ROMED8-2T board swap. The GPU
-                    # (1002:164e) was the previous CPU's iGPU and no longer exists on
-                    # EPYC, so the GPU <hostdev> is commented out in the domain XML and
-                    # this runs headless (Jellyfin software transcode) until a discrete
-                    # GPU is fitted.
-                    active = true;
-                    definition = pkgs.writeText "home-k8s-master-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-k8s-master-1.xml.nix") {inherit pkgs;});
-                  }
-                  {
                     # Re-enabled after the board swap. Passes through the SAS3008 HBA
                     # (1000:0097); on the new board the one dual-controller card sits at
                     # host 84:00.0 + 86:00.0 (both are in the domain XML). vfio-pci binds
@@ -450,6 +441,17 @@ in {
                     # home-k8s-master-1). Re-enable by flipping back to true.
                     active = false;
                     definition = pkgs.writeText "home-vpn-gateway-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-vpn-gateway-1.xml.nix") {inherit pkgs;});
+                  }
+                  {
+                    # Keep last: NixVirt starts domains in list order and stops at the
+                    # first failure, so a dead master-1 drive must not hold back storage.
+                    # Re-enabled after the EPYC/ROMED8-2T board swap. The GPU
+                    # (1002:164e) was the previous CPU's iGPU and no longer exists on
+                    # EPYC, so the GPU <hostdev> is commented out in the domain XML and
+                    # this runs headless (Jellyfin software transcode) until a discrete
+                    # GPU is fitted.
+                    active = true;
+                    definition = pkgs.writeText "home-k8s-master-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-k8s-master-1.xml.nix") {inherit pkgs;});
                   }
                 ];
 
