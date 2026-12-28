@@ -31,6 +31,15 @@ in
           environment.systemPackages = [ pkgs.curl pkgs.jq ];
           environment.etc."protonvpn-portforward.sh".text =
             host.environment.etc."protonvpn-portforward.sh".text;
+          environment.etc."qbittorrent/config-merger.sh".text =
+            host.environment.etc."qbittorrent/config-merger.sh".text;
+
+          # The host's start-up script gives the config file to this user.
+          users.users.qbittorrent = {
+            isSystemUser = true;
+            group = "qbittorrent";
+          };
+          users.groups.qbittorrent = { };
 
           systemd.services.qbittorrent = {
             wantedBy = [ "multi-user.target" ];
@@ -43,6 +52,7 @@ in
                   '[LegalNotice]' 'Accepted=true' \
                   '[Preferences]' 'WebUI\LocalHostAuth=false' > "$conf"
               fi
+              ${pkgs.bash}/bin/bash /etc/qbittorrent/config-merger.sh
             '';
             serviceConfig.ExecStart =
               "${host.services.qbittorrent.package}/bin/qbittorrent-nox --profile=/var/lib/qBittorrent/ --webui-port=8080";
@@ -64,6 +74,14 @@ in
           def saved_port():
               return machine.succeed("cat /var/lib/qBittorrent/saved-port").strip()
 
+          def block_api():
+              machine.succeed("nft insert rule inet filter input tcp dport 8080 reject with tcp reset")
+
+          unblock_api = (
+              "handle=$(nft -a list chain inet filter input | grep 'dport 8080' | grep -oE '[0-9]+$')"
+              " && nft delete rule inet filter input handle $handle"
+          )
+
           machine.succeed(
               "sed 's#[^ (]*/bin/natpmpc#/tmp/natpmpc#g' /etc/protonvpn-portforward.sh > /tmp/portforward.sh",
               "grep -q /tmp/natpmpc /tmp/portforward.sh",
@@ -74,17 +92,14 @@ in
 
           with subtest("an unanswered update is a failure, and the port is kept for a restart"):
               grant(47626)
-              machine.succeed("nft insert rule inet filter input tcp dport 8080 reject with tcp reset")
+              block_api()
               status, output = machine.execute(run)
               assert status != 0, output
               assert "Successfully updated" not in output, output
               assert saved_port() == "47626", saved_port()
 
           with subtest("the next run repairs the port once qBittorrent answers"):
-              machine.succeed(
-                  "handle=$(nft -a list chain inet filter input | grep 'dport 8080' | grep -oE '[0-9]+$')"
-                  " && nft delete rule inet filter input handle $handle"
-              )
+              machine.succeed(unblock_api)
               assert live_port() == "50405", live_port()
               machine.succeed(run)
               assert live_port() == "47626", live_port()
@@ -103,6 +118,23 @@ in
               assert before == machine.succeed("systemctl show -P InvocationID qbittorrent")
               rules = machine.succeed("nft list chain inet filter input")
               assert "dport 51000" in rules and "dport 47626" not in rules, rules
+
+          with subtest("a run waits for a WebUI that is slow to answer"):
+              grant(52000)
+              block_api()
+              machine.succeed(f"(sleep 4; {unblock_api}) >/dev/null 2>&1 &")
+              machine.succeed(run)
+              assert live_port() == "52000", live_port()
+
+          with subtest("a restart picks up a port that could not be applied"):
+              grant(53000)
+              block_api()
+              machine.fail(run)
+              machine.succeed(unblock_api)
+              assert live_port() == "52000", live_port()
+              machine.succeed("systemctl restart qbittorrent")
+              machine.wait_until_succeeds(f"curl -fsS {api}")
+              assert live_port() == "53000", live_port()
         '';
       };
     };
