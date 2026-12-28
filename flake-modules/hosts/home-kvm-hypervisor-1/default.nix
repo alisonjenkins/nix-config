@@ -215,9 +215,8 @@ in {
         environment = {
           pathsToLink = [ "/share/zsh" ];
 
-          # 2 TB NVMe for home-k8s-master-1's build scratch (and, later, CSI
-          # cache volumes). LUKS on a GPT partition named k8s-master-1-data, so
-          # this needs no drive serial. The keyfile lives on this host's own
+          # 2 TB NVMe holding all of home-k8s-master-1's disks. LUKS on a GPT
+          # partition named k8s-master-1-data, so this needs no drive serial. The keyfile lives on this host's own
           # encrypted root, so it opens after the usual remote unlock with no
           # second prompt. nofail: a missing or broken drive must not drop the
           # host into emergency mode; only the master-1 domain fails to start.
@@ -276,35 +275,14 @@ in {
           # The drive opens late (nofail). wants, not requires: without the
           # drive this gives up at the device timeout and the other VMs start.
           services.nixvirt = let
-            lvUnits = [ "dev-k8s_master_1_data-nix\\x2dbuilds.device" ];
+            lvUnits = [
+              "dev-k8s_master_1_data-root.device"
+              "dev-k8s_master_1_data-nix\\x2dbuilds.device"
+              "dev-k8s_master_1_data-nix\\x2dstore.device"
+            ];
           in {
             wants = lvUnits;
             after = lvUnits;
-          };
-
-          # Sparse qcow2 for home-k8s-master-1's /nix (vdc, serial nix-store).
-          # The nix-builds disk above only took build scratch; finished build
-          # outputs still landed in /nix/store on master-1's root, and the
-          # daily build-desktops job adds 60-75 GB there in 15-30 min, which
-          # tainted the node and evicted pods every day from 2026-12-07 to
-          # 2026-12-12. 300G covers one such run plus nix's 50/100 GiB
-          # min-free/max-free headroom. Sparse: only grows as /nix uses it.
-          # Created once, before NixVirt starts the domain; never resized or
-          # replaced here. Migration: docs/home-k8s-master-1-nix-disk.md.
-          services.home-k8s-master-1-nix-store-image = {
-            description = "Create home-k8s-master-1 /nix image";
-            wantedBy = [ "multi-user.target" ];
-            before = [ "nixvirt.service" ];
-            requiredBy = [ "nixvirt.service" ];
-            unitConfig.ConditionPathExists = "!/var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2";
-            serviceConfig = {
-              Type = "oneshot";
-              RemainAfterExit = true;
-            };
-            script = ''
-              ${pkgs.qemu-utils}/bin/qemu-img create -f qcow2 \
-                /var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2 300G
-            '';
           };
 
           network = {
