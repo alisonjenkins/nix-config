@@ -1449,6 +1449,23 @@
     };
   }
   {
+    slug      = "jade-addons-forge";
+    title     = "Jade Addons (Neo/Forge)";
+    source    = "modrinth";
+    projectID = "xuDOzCLy";
+    versionID = "O3F6Dkle";
+    version   = "6.1.2+neoforge";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "JadeAddons-1.21.1-NeoForge-6.1.2.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/xuDOzCLy/versions/O3F6Dkle/JadeAddons-1.21.1-NeoForge-6.1.2.jar";
+      name   = "JadeAddons-1.21.1-NeoForge-6.1.2.jar";
+      sha512 = "7fc0f413a73e11af6463cc246d9390e0cbe14ff46d0778d9893be59bb1dbbf300a745cc50731412ab4a940f7fe06e5433fa61a423a38ff64b6c6742c5ee62c7b";
+    };
+  }
+  {
     slug      = "jei";
     title     = "Just Enough Items (JEI)";
     source    = "modrinth";
