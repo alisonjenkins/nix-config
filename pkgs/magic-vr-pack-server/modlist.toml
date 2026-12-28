@@ -465,6 +465,10 @@ group = "qol"
 modrinth = "elytra-slot"
 group = "qol"
 
+[[mod]]
+modrinth = "sodium-dynamic-lights"
+group = "qol"
+
 # --- quests-teams-map ---
 [[mod]]
 modrinth = "xaeros-minimap"

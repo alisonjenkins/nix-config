@@ -1551,6 +1551,23 @@
     };
   }
   {
+    slug      = "sodium-dynamic-lights";
+    title     = "Sodium Dynamic Lights";
+    source    = "modrinth";
+    projectID = "PxQSWIcD";
+    versionID = "4cI3bWuZ";
+    version   = "2.0.2+1.21.1-neoforge";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "client";
+    filename  = "sodium_dynamic_lights-2.0.2+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/PxQSWIcD/versions/4cI3bWuZ/sodium_dynamic_lights-2.0.2%2B1.21.1-neoforge.jar";
+      name   = "sodium_dynamic_lights-2.0.2+1.21.1-neoforge.jar";
+      sha512 = "84f8b6246d91f69f7dd8c2b4a84566a4d9873e914be13cc3a45c0728c17f70c345de54f2b13a6bbd53e706dcb39e06c825c3d914a7a915aa838f1daaa0c0ce80";
+    };
+  }
+  {
     slug      = "travelersbackpack";
     title     = "Traveler's Backpack";
     source    = "modrinth";
@@ -2660,6 +2677,23 @@
     };
   }
   {
+    slug      = "sodium-options-api";
+    title     = "Sodium Options API";
+    source    = "modrinth";
+    projectID = "Es5v4eyq";
+    versionID = "flCfuOlo";
+    version   = "2.2.0+1.21.1-neoforge";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "client";
+    filename  = "sodium_options_api-2.2.0+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Es5v4eyq/versions/flCfuOlo/sodium_options_api-2.2.0%2B1.21.1-neoforge.jar";
+      name   = "sodium_options_api-2.2.0+1.21.1-neoforge.jar";
+      sha512 = "b917b6dd8e997c8547eb1226b434665f0ebac6b7dbf0de8d05976fad7cfc8c2c0f5f44e8a294a11f93d8d24f169183811ab62fb486ac44fe27cdf339390b0688";
+    };
+  }
+  {
     slug      = "sophisticated-core";
     title     = "Sophisticated Core";
     source    = "modrinth";
@@ -2742,6 +2776,23 @@
       url    = "https://cdn.modrinth.com/data/kkmrDlKT/versions/6e8GCrLb/TerraBlender-neoforge-1.21.1-4.1.0.8.jar";
       name   = "TerraBlender-neoforge-1.21.1-4.1.0.8.jar";
       sha512 = "9d4b2a1be5139c0fb2fad92ed21805b17d9e83b6ea48e637e018bb14063c1823a206390755dbfe8d025c20fd62ac11cdd84db53ddb956dabaeda01bff57bac50";
+    };
+  }
+  {
+    slug      = "txnilib";
+    title     = "TxniLib";
+    source    = "modrinth";
+    projectID = "vBbPDuOs";
+    versionID = "fqFbbxlH";
+    version   = "2.1.0+1.21.1-neoforge";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "txnilib-2.1.0+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/vBbPDuOs/versions/fqFbbxlH/txnilib-2.1.0%2B1.21.1-neoforge.jar";
+      name   = "txnilib-2.1.0+1.21.1-neoforge.jar";
+      sha512 = "7aaa18856b781e50339fd407795d1b42aa2fa78308bb3db1ad7ffd259cfa2f71564372474cf9d3f07f9697d8b37a174bc838c3054728f57a99f5518dec15c413";
     };
   }
   {
