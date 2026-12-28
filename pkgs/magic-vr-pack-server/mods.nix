@@ -1279,6 +1279,23 @@
     };
   }
   {
+    slug      = "charm-of-undying";
+    title     = "Charm of Undying";
+    source    = "modrinth";
+    projectID = "b5GyyYkp";
+    versionID = "bfg1ghkD";
+    version   = "9.1.0+1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "charmofundying-neoforge-9.1.0+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/b5GyyYkp/versions/bfg1ghkD/charmofundying-neoforge-9.1.0%2B1.21.1.jar";
+      name   = "charmofundying-neoforge-9.1.0+1.21.1.jar";
+      sha512 = "645ac2932458a2af489e679d3a244a76d8776f72390c692e56951c069782e34e1327057f72e63132aee3ab471042765425ecc73d0c2dc1959ae649e25c55ba43";
+    };
+  }
+  {
     slug      = "controlling";
     title     = "Controlling";
     source    = "modrinth";
@@ -1313,6 +1330,23 @@
     };
   }
   {
+    slug      = "crafting-tweaks";
+    title     = "Crafting Tweaks";
+    source    = "modrinth";
+    projectID = "DMu0oBKf";
+    versionID = "IhkQpEve";
+    version   = "21.1.11+neoforge-1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "craftingtweaks-neoforge-1.21.1-21.1.11.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/DMu0oBKf/versions/IhkQpEve/craftingtweaks-neoforge-1.21.1-21.1.11.jar";
+      name   = "craftingtweaks-neoforge-1.21.1-21.1.11.jar";
+      sha512 = "e1869211c2e037bdaadbe9b9f592d4ccfb7ab94d7ba6803629d6525945edc05db973db6bd7568f2af4550ae4616ae6cbb832e1684412ba439d37f523b564d9a7";
+    };
+  }
+  {
     slug      = "default-options";
     title     = "Default Options";
     source    = "modrinth";
@@ -1330,6 +1364,23 @@
     };
   }
   {
+    slug      = "elytra-slot";
+    title     = "Elytra Slot";
+    source    = "modrinth";
+    projectID = "mSQF1NpT";
+    versionID = "RX6A02W1";
+    version   = "9.0.2+1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "elytraslot-neoforge-9.0.2+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/mSQF1NpT/versions/RX6A02W1/elytraslot-neoforge-9.0.2%2B1.21.1.jar";
+      name   = "elytraslot-neoforge-9.0.2+1.21.1.jar";
+      sha512 = "257af1e8de11634c561e617ac64ce2c452aebd86bd0a6ba2c4d164cee9746a30c093aa5e913d553b34ae4c235d5b17b40e5f95db18f2fea8f6e6361bd405d819";
+    };
+  }
+  {
     slug      = "farmers-delight";
     title     = "Farmer's Delight";
     source    = "modrinth";
@@ -1344,6 +1395,23 @@
       url    = "https://cdn.modrinth.com/data/R2OftAxM/versions/XTVZDOol/FarmersDelight-1.21.1-1.3.4.jar";
       name   = "FarmersDelight-1.21.1-1.3.4.jar";
       sha512 = "1f6f8796469f747cff36f477b4f589a3d69613882399f9ee7f86db36c7bca9aa4828731f43db15dc6c7f5a4c1bbe3d4092a232e8cef010b09cec0581848fda90";
+    };
+  }
+  {
+    slug      = "ftb-ultimine-forge";
+    title     = "FTB Ultimine (NeoForge)";
+    source    = "curseforge";
+    projectID = 386134;
+    fileID    = 10522236;
+    version   = "[NEOFORGE][1.21.1] FTB Ultimine 2101.1.17";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "ftb-ultimine-neoforge-2101.1.17.jar";
+    jar = fetchurl {
+      url    = "https://mediafilez.forgecdn.net/files/10522/236/ftb-ultimine-neoforge-2101.1.17.jar";
+      name   = "ftb-ultimine-neoforge-2101.1.17.jar";
+      sha256 = "0hjwin9ivsfhdm1zinsz8rgx0ynlsj323drwc4vbnvwpxnsms4id";
     };
   }
   {
@@ -1381,6 +1449,23 @@
     };
   }
   {
+    slug      = "jade-addons-forge";
+    title     = "Jade Addons (Neo/Forge)";
+    source    = "modrinth";
+    projectID = "xuDOzCLy";
+    versionID = "O3F6Dkle";
+    version   = "6.1.2+neoforge";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "JadeAddons-1.21.1-NeoForge-6.1.2.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/xuDOzCLy/versions/O3F6Dkle/JadeAddons-1.21.1-NeoForge-6.1.2.jar";
+      name   = "JadeAddons-1.21.1-NeoForge-6.1.2.jar";
+      sha512 = "7fc0f413a73e11af6463cc246d9390e0cbe14ff46d0778d9893be59bb1dbbf300a745cc50731412ab4a940f7fe06e5433fa61a423a38ff64b6c6742c5ee62c7b";
+    };
+  }
+  {
     slug      = "jei";
     title     = "Just Enough Items (JEI)";
     source    = "modrinth";
@@ -1412,6 +1497,23 @@
       url    = "https://cdn.modrinth.com/data/umyGl7zF/versions/GDXCpKlp/kubejs-neoforge-2101.7.2-build.381.jar";
       name   = "kubejs-neoforge-2101.7.2-build.381.jar";
       sha512 = "f8286f9f371d0c1fb2b37e56b1dbb359dcfc5a9064a7384cbf6722450f5b5a77f05f55688d7a338b500a6f49590d51e3d3541664dfc0296e50fe573a34e5a529";
+    };
+  }
+  {
+    slug      = "more-overlays-updated";
+    title     = "More Overlays Updated";
+    source    = "modrinth";
+    projectID = "Thy5Pqut";
+    versionID = "Kq8xaqKi";
+    version   = "1.24.2-mc1.21.1-neoforge";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "client";
+    filename  = "moreoverlays-1.24.2-mc1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Thy5Pqut/versions/Kq8xaqKi/moreoverlays-1.24.2-mc1.21.1-neoforge.jar";
+      name   = "moreoverlays-1.24.2-mc1.21.1-neoforge.jar";
+      sha512 = "6e590a05107b2c49579fa619de93029b3c858079c4baedd52ebbe0f8b18edf82c70c2ea841040610178b764848690e8806d11a532bfa12c28d9a9452b8254cea";
     };
   }
   {
@@ -1480,6 +1582,74 @@
       url    = "https://cdn.modrinth.com/data/jSQXzmcf/versions/5jGrYR7B/RapidLeafDecay-1.21.1-3.0.1.jar";
       name   = "RapidLeafDecay-1.21.1-3.0.1.jar";
       sha512 = "2259dfcc3a3e04817bf7f9e9c636c5c0553676ecc0c81e89372b617d41202f3b163a13ea0af7ba1249cf02f0208c1ef48f5c83651cb9aa6b8adcbfcb592a9c62";
+    };
+  }
+  {
+    slug      = "rightclickharvest";
+    title     = "RightClickHarvest";
+    source    = "modrinth";
+    projectID = "Cnejf5xM";
+    versionID = "HyE2GtVg";
+    version   = "4.7.2+1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "rightclickharvest-neoforge-4.7.2-1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Cnejf5xM/versions/HyE2GtVg/rightclickharvest-neoforge-4.7.2-1.21.1.jar";
+      name   = "rightclickharvest-neoforge-4.7.2-1.21.1.jar";
+      sha512 = "3179d1677baef40328ad3c46be047b6e00a0b3f8cb0a2ea3fd398642ad37d58b985b58463a5ef9cb90a26c76a1ac4dcf2707e05ac55baa1f332a208fa29ca632";
+    };
+  }
+  {
+    slug      = "sodium-dynamic-lights";
+    title     = "Sodium Dynamic Lights";
+    source    = "modrinth";
+    projectID = "PxQSWIcD";
+    versionID = "4cI3bWuZ";
+    version   = "2.0.2+1.21.1-neoforge";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "client";
+    filename  = "sodium_dynamic_lights-2.0.2+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/PxQSWIcD/versions/4cI3bWuZ/sodium_dynamic_lights-2.0.2%2B1.21.1-neoforge.jar";
+      name   = "sodium_dynamic_lights-2.0.2+1.21.1-neoforge.jar";
+      sha512 = "84f8b6246d91f69f7dd8c2b4a84566a4d9873e914be13cc3a45c0728c17f70c345de54f2b13a6bbd53e706dcb39e06c825c3d914a7a915aa838f1daaa0c0ce80";
+    };
+  }
+  {
+    slug      = "torchmaster";
+    title     = "TorchMaster";
+    source    = "modrinth";
+    projectID = "Tl8ESrhX";
+    versionID = "JmlakQNo";
+    version   = "21.1.13-release";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "torchmaster-neoforge-1.21.1-21.1.13.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Tl8ESrhX/versions/JmlakQNo/torchmaster-neoforge-1.21.1-21.1.13.jar";
+      name   = "torchmaster-neoforge-1.21.1-21.1.13.jar";
+      sha512 = "bfd009d48bef914c200b37395773372cec9bd2686eb8c726d2071d9799a13382f0c588c06caadfd5fce165eb9c34ddc38c91c890463e2dd9ae42b40b82feeeda";
+    };
+  }
+  {
+    slug      = "trade-cycling";
+    title     = "Trade Cycling";
+    source    = "modrinth";
+    projectID = "qpPoAL6m";
+    versionID = "9dxmi65z";
+    version   = "neoforge-1.21.1-1.0.23";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "trade-cycling-neoforge-1.21.1-1.0.23.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/qpPoAL6m/versions/9dxmi65z/trade-cycling-neoforge-1.21.1-1.0.23.jar";
+      name   = "trade-cycling-neoforge-1.21.1-1.0.23.jar";
+      sha512 = "0a9b440da43f6946299fe69627969e5403a79a3d7b5ce8da3effde905d3acb179da4c2d86d32f2eeda33df2574cc908323c4f884e1e762956bbfd66d153a48bc";
     };
   }
   {
@@ -2167,6 +2337,23 @@
     };
   }
   {
+    slug      = "caelus";
+    title     = "Caelus API";
+    source    = "modrinth";
+    projectID = "40FYwb4z";
+    versionID = "KsfI4QsR";
+    version   = "7.0.1+1.21.1";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "caelus-neoforge-7.0.1+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/40FYwb4z/versions/KsfI4QsR/caelus-neoforge-7.0.1%2B1.21.1.jar";
+      name   = "caelus-neoforge-7.0.1+1.21.1.jar";
+      sha512 = "3763f95304ade2bacb217828c74eeef7905a114f71d41537d56121af58c182c2685467a5afb7e03ddb3997ec3d7496bdfdf71a9946a9f33e3470393e7a13306d";
+    };
+  }
+  {
     slug      = "cloth-config";
     title     = "Cloth Config API";
     source    = "modrinth";
@@ -2266,6 +2453,23 @@
       url    = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/k7D9pAsm/geckolib-neoforge-1.21.1-4.9.6.jar";
       name   = "geckolib-neoforge-1.21.1-4.9.6.jar";
       sha512 = "71c0a40068fcaeae30d22aae098de107a50d3584aac38f38e0479bd299e7bc1529c8bbdcf1176a7b92ed95fb841e636f07afeb41ab205a5e9ee857231409cf33";
+    };
+  }
+  {
+    slug      = "jamlib";
+    title     = "JamLib";
+    source    = "modrinth";
+    projectID = "IYY9Siz8";
+    versionID = "n6UM6TcS";
+    version   = "1.3.6+1.21.1";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "jamlib-neoforge-1.3.6+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/IYY9Siz8/versions/n6UM6TcS/jamlib-neoforge-1.3.6%2B1.21.1.jar";
+      name   = "jamlib-neoforge-1.3.6+1.21.1.jar";
+      sha512 = "c544322a31b5f3fe045cf80eb39e6bd59f91f209a0e510731daa0a6403a273f582769bb26277ef767b4c1ca6438316959d31a6a08e5aa4b1b5a9184a370e5135";
     };
   }
   {
@@ -2558,6 +2762,23 @@
     };
   }
   {
+    slug      = "sodium-options-api";
+    title     = "Sodium Options API";
+    source    = "modrinth";
+    projectID = "Es5v4eyq";
+    versionID = "flCfuOlo";
+    version   = "2.2.0+1.21.1-neoforge";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "client";
+    filename  = "sodium_options_api-2.2.0+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Es5v4eyq/versions/flCfuOlo/sodium_options_api-2.2.0%2B1.21.1-neoforge.jar";
+      name   = "sodium_options_api-2.2.0+1.21.1-neoforge.jar";
+      sha512 = "b917b6dd8e997c8547eb1226b434665f0ebac6b7dbf0de8d05976fad7cfc8c2c0f5f44e8a294a11f93d8d24f169183811ab62fb486ac44fe27cdf339390b0688";
+    };
+  }
+  {
     slug      = "sophisticated-core";
     title     = "Sophisticated Core";
     source    = "modrinth";
@@ -2640,6 +2861,23 @@
       url    = "https://cdn.modrinth.com/data/kkmrDlKT/versions/6e8GCrLb/TerraBlender-neoforge-1.21.1-4.1.0.8.jar";
       name   = "TerraBlender-neoforge-1.21.1-4.1.0.8.jar";
       sha512 = "9d4b2a1be5139c0fb2fad92ed21805b17d9e83b6ea48e637e018bb14063c1823a206390755dbfe8d025c20fd62ac11cdd84db53ddb956dabaeda01bff57bac50";
+    };
+  }
+  {
+    slug      = "txnilib";
+    title     = "TxniLib";
+    source    = "modrinth";
+    projectID = "vBbPDuOs";
+    versionID = "fqFbbxlH";
+    version   = "2.1.0+1.21.1-neoforge";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "txnilib-2.1.0+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/vBbPDuOs/versions/fqFbbxlH/txnilib-2.1.0%2B1.21.1-neoforge.jar";
+      name   = "txnilib-2.1.0+1.21.1-neoforge.jar";
+      sha512 = "7aaa18856b781e50339fd407795d1b42aa2fa78308bb3db1ad7ffd259cfa2f71564372474cf9d3f07f9697d8b37a174bc838c3054728f57a99f5518dec15c413";
     };
   }
   {

@@ -39,8 +39,11 @@ Pack updates never overwrite your own settings.
 - `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
+- `extra/config/inventoryprofilesnext/inventoryprofiles.json`: Inventory Profiles Next's purple Auto Refill arrows hidden. Auto Refill still works.
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
+
+An instance from before 0.2.11 still shows the arrows. To hide them, open the Inventory Profiles Next settings, go to `Auto Refill`, and turn off `Show Icons on Enabled Slots` and `Also Show Icons in the Hotbar`.
 
 ### Keys
 
@@ -61,6 +64,8 @@ Vivecraft presses these same keys, so the layout applies in VR too.
 | `F9` | FTB Chunks: claim map |
 | `\` | Effortless Building menu |
 | `K` | Shaders on or off |
+| `Caps Lock` (hold) | FTB Ultimine: mine the whole vein or shape; up and down arrows change the shape |
+| `Alt`+`Y` / `Alt`+`G` | More Overlays: light levels / chunk borders |
 | `Alt`+key | Armour, form and mount abilities, terminals and building undo |
 
 Rarely used actions have no key. To find or change one, open `Options` → `Controls` → `Key Binds` and use the search box.

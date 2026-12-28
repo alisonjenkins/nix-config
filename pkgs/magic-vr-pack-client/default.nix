@@ -101,6 +101,8 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./vivecraft-client-config.json} overrides/config/defaultoptions/extra/config/vivecraft-client-config.json
     # File name matches the mod's own typo ("colered").
     install -m644 ${./colered-crosshair.json} overrides/config/defaultoptions/extra/config/colered-crosshair.json
+    # Hides the Auto Refill arrows; refill itself stays on.
+    install -Dm644 ${./inventoryprofiles.json} overrides/config/defaultoptions/extra/config/inventoryprofilesnext/inventoryprofiles.json
     printf 'shaderPack=%s\nenableShaders=false\n' ${lib.escapeShellArg defaultShaderpack.filename} \
       > overrides/config/defaultoptions/extra/config/iris.properties
     # No Iris for 1.21.1 has the dh_hasTexture() that Noble's LOD textures call,
