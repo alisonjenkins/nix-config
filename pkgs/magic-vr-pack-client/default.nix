@@ -115,7 +115,9 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./README.md} README.md
 
     mkdir -p $out
-    zip -qr "$out/magic-vr-pack-client-${version}.zip" \
+    # No version in the name: Prism finds the instance to update by zip name,
+    # so a versioned one makes a new instance without the player's maps.
+    zip -qr "$out/magic-vr-pack-client.zip" \
       manifest.json modlist.html JVM-ARGS.md README.md overrides
 
     runHook postInstall

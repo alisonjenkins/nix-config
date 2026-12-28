@@ -1,7 +1,8 @@
 # JVM arguments
 
 Launcher pack formats carry no JVM arguments.
-Set them once in your launcher after import.
+Set them in your launcher after import.
+Prism Launcher 12.0.0 resets them when you update the pack, so set them again after each update.
 
 ## Security: Java 21.0.13.1 or newer is required
 
