@@ -1568,6 +1568,23 @@
     };
   }
   {
+    slug      = "torchmaster";
+    title     = "TorchMaster";
+    source    = "modrinth";
+    projectID = "Tl8ESrhX";
+    versionID = "JmlakQNo";
+    version   = "21.1.13-release";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "torchmaster-neoforge-1.21.1-21.1.13.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Tl8ESrhX/versions/JmlakQNo/torchmaster-neoforge-1.21.1-21.1.13.jar";
+      name   = "torchmaster-neoforge-1.21.1-21.1.13.jar";
+      sha512 = "bfd009d48bef914c200b37395773372cec9bd2686eb8c726d2071d9799a13382f0c588c06caadfd5fce165eb9c34ddc38c91c890463e2dd9ae42b40b82feeeda";
+    };
+  }
+  {
     slug      = "trade-cycling";
     title     = "Trade Cycling";
     source    = "modrinth";
