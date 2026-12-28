@@ -40,6 +40,7 @@ history.
 |---|---|---|
 | [0001](programming/adr/0001-derive-the-dev-shell-from-the-package.md) | Derive the dev shell from the package, not a second input list | Accepted |
 | [0002](programming/adr/0002-keep-the-blood-entry-thin.md) | Keep the Blood entries thin and send readers to `blood guide` | Accepted |
+| [0003](programming/adr/0003-prefer-the-mold-linker.md) | Prefer the mold linker | Accepted |
 
 ## testing
 

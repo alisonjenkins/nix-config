@@ -1,7 +1,7 @@
 ---
 name: programming
 description: >-
-  Use when writing, changing, fixing, debugging or refactoring code in any language, including a one-line fix, a config value, or a shell snippet embedded in another file. Covers .nix, .rs, .py, .ts, .tsx, .js, .sh, .go, .cs, .blood. Routes to per-language guidance (Rust, Python, Nix, TypeScript/JavaScript, shell, Go, C#/.NET, Blood; Android apps in Rust: APK, JNI, Android Auto), plus assertions, thread-safety, input validation/secrets, observability, performance/profiling, and navigating code with the LSP tool (definitions, references, callers, rename).
+  Use when writing, changing, fixing, debugging or refactoring code in any language, including a one-line fix, a config value, or a shell snippet embedded in another file. Covers .nix, .rs, .py, .ts, .tsx, .js, .sh, .go, .cs, .blood. Routes to per-language guidance (Rust, Python, Nix, TypeScript/JavaScript, shell, Go, C#/.NET, Blood; Android apps in Rust: APK, JNI, Android Auto), plus assertions, thread-safety, input validation/secrets, observability, performance/profiling, linker choice (mold), and navigating code with the LSP tool (definitions, references, callers, rename).
 metadata:
   summary: "Use when writing, fixing, debugging, refactoring or renaming any code: Rust, Python, Nix, TypeScript, shell, Go, C#, Blood, Android; secrets, concurrency."
 ---
@@ -63,6 +63,7 @@ Independent of language. Read the one that matches what the change involves.
 | Untrusted input, a query or command built from data, permissions, tokens or secrets, a dependency bump | [security.md](security.md) |
 | Any new code path, log line, error, retry, or state transition — anything that should be answerable from output later instead of re-derived by guessing | [observability.md](observability.md) |
 | Making something faster, profiling, benchmarking, or a SIMD/vectorization change | [performance.md](performance.md) |
+| Choosing or configuring a linker, slow links, `-fuse-ld`, mold/lld | [linking.md](linking.md) |
 | Finding a definition, callers or references, a type, a rename or signature change; an LSP answer that came back empty | [lsp.md](lsp.md) |
 | Adding or editing a comment; the full reasoning behind the general rules | [general-rules-detail.md](general-rules-detail.md) |
 

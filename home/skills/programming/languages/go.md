@@ -10,6 +10,8 @@
 - Module-aware (`go.mod`) by default; do not vendor unless the project
   already does. `go mod tidy` after adding or removing an import, not as a
   separate untracked step.
+- Prefer mold when cgo needs an external linker; pure Go never calls one. See
+  `../linking.md`.
 
 ## Guard rails (mandatory)
 - `errcheck` (via `golangci-lint`, or standalone) enabled and clean. Go's

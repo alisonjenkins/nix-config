@@ -9,6 +9,8 @@
   `flake.nix`, run `nix develop` before `cargo`.
 - `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are the
   bar; run both before claiming a change is done.
+- Prefer the mold linker on Linux and macOS (beta there); config and traps
+  in `../linking.md`.
 - Profiling/benchmarking/SIMD/zero-copy tools: see `../performance.md`'s
   tool table first.
 - rust-analyzer only analyses crates it finds from the session's working
