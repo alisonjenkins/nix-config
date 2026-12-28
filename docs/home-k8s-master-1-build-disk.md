@@ -59,69 +59,66 @@ master-1, and the cluster with it, is down from step 3 until step 6. Everything 
 
 ### 2. Set up the drive
 
-**This erases the Samsung 9100 PRO.** Check that it is the right drive and that it is empty. The first command must show 1.8T, `Samsung SSD 9100 PRO 2TB`, serial `S7YFNJ0L222462A`, and no partitions. The second must print nothing.
+The layout is in `flake-modules/hosts/home-kvm-hypervisor-1/k8s-master-1-data-disk.nix`, as a disko config for this one drive. It is separate from the host's own disko config, which covers the boot drives.
 
-```bash
-lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS /dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YFNJ0L222462A
-sudo wipefs --no-act /dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YFNJ0L222462A
-```
+1. **This claims the whole Samsung 9100 PRO.** Check that it is the right drive and that it is empty. The first command must show 1.8T, `Samsung SSD 9100 PRO 2TB`, serial `S7YFNJ0L222462A`, and no partitions. The second must print nothing:
 
-Partition it. `CA7D7CCB-…` is the GPT type for LUKS:
+   ```bash
+   lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS /dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YFNJ0L222462A
+   sudo wipefs --no-act /dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YFNJ0L222462A
+   ```
 
-```bash
-echo 'type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=k8s-master-1-data' | sudo sfdisk --label gpt /dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YFNJ0L222462A
-sudo udevadm settle
-lsblk -o NAME,SIZE,PARTLABEL /dev/disk/by-partlabel/k8s-master-1-data
-```
+2. On ali-desktop, send the formatter's build instructions over. The hypervisor refuses unsigned packages, so it fetches or builds the formatter itself. The first command prints a `.drv` path for the last one, which prints the formatter's path:
 
-Make the keyfile. Skip this if the file already exists, because a new key cannot open an old LUKS partition:
+   ```bash
+   nix path-info --derivation .#format-k8s-master-1-data
+   nix copy --derivation --to ssh-ng://home-kvm-hypervisor-1.lan .#format-k8s-master-1-data
+   ssh home-kvm-hypervisor-1.lan nix-store -r <printed .drv path>
+   ```
 
-```bash
-sudo install -d -m 0700 /etc/luks
-sudo dd if=/dev/urandom of=/etc/luks/k8s-master-1-data.key bs=64 count=1
-sudo chmod 0400 /etc/luks/k8s-master-1-data.key
-```
+3. On the hypervisor, run it. It makes the keyfile, the partition, LUKS, the VG, the three LVs and the filesystem for build scratch:
 
-Format LUKS, then add a recovery passphrase from the password manager:
+   ```bash
+   sudo <printed path>/bin/format-k8s-master-1-data
+   ```
 
-```bash
-sudo cryptsetup luksFormat --type luks2 --sector-size 512 --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data
-sudo cryptsetup luksAddKey --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data
-```
+   It refuses a drive that holds anything else, and it never replaces a key. If it stops half way, run it again: it only creates what is missing.
 
-Back up the header, copy the file off the host to somewhere private, then delete it here. Anyone with the header and a key can open the disk:
+   One case needs a hand. If it stopped before it made the partition, the drive has an empty partition table and the next run says "is not empty". Check that `lsblk` shows no partitions on the drive and that `wipefs` lists only `gpt` and `PMBR`. Then clear the table and run the formatter again:
 
-```bash
-sudo cryptsetup luksHeaderBackup /dev/disk/by-partlabel/k8s-master-1-data --header-backup-file /root/k8s-master-1-data.luks-header
-```
+   ```bash
+   sudo wipefs --all /dev/disk/by-id/nvme-Samsung_SSD_9100_PRO_2TB_S7YFNJ0L222462A
+   ```
 
-Open it with the options that crypttab uses, and make the LVs:
+4. Add a recovery passphrase from the password manager:
 
-```bash
-sudo cryptsetup open --allow-discards --perf-no_read_workqueue --perf-no_write_workqueue --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data k8s_master_1_data_crypt
-sudo pvcreate /dev/mapper/k8s_master_1_data_crypt
-sudo vgcreate k8s_master_1_data /dev/mapper/k8s_master_1_data_crypt
-sudo lvcreate -L 290G -n root k8s_master_1_data
-sudo lvcreate -L 300G -n nix-store k8s_master_1_data
-sudo lvcreate -L 400G -n nix-builds k8s_master_1_data
-sudo mkfs.ext4 -L nix-builds /dev/k8s_master_1_data/nix-builds
-```
+   ```bash
+   sudo cryptsetup luksAddKey --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data
+   ```
 
-The two copied LVs must match the old images exactly. This must print 311385128960 and 322122547200:
+5. Back up the header, copy the file off the host to somewhere private, then delete it here. Anyone with the header and a key can open the disk:
 
-```bash
-sudo blockdev --getsize64 /dev/k8s_master_1_data/root /dev/k8s_master_1_data/nix-store
-```
+   ```bash
+   sudo cryptsetup luksHeaderBackup /dev/disk/by-partlabel/k8s-master-1-data --header-backup-file /root/k8s-master-1-data.luks-header
+   ```
 
-Close the drive and open it again, as a boot would. All three LVs must come back without a `vgchange -ay`:
+6. The two copied LVs must match the old images exactly. This must print 311385128960 and 322122547200:
 
-```bash
-sudo vgchange -an k8s_master_1_data
-sudo cryptsetup close k8s_master_1_data_crypt
-sudo cryptsetup open --allow-discards --perf-no_read_workqueue --perf-no_write_workqueue --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data k8s_master_1_data_crypt
-sudo udevadm settle
-ls -l /dev/k8s_master_1_data/
-```
+   ```bash
+   sudo blockdev --getsize64 /dev/k8s_master_1_data/root /dev/k8s_master_1_data/nix-store
+   ```
+
+7. Close the drive and open it again, as a boot would. All three LVs must come back without a `vgchange -ay`:
+
+   ```bash
+   sudo vgchange -an k8s_master_1_data
+   sudo cryptsetup close k8s_master_1_data_crypt
+   sudo cryptsetup open --allow-discards --perf-no_read_workqueue --perf-no_write_workqueue --key-file /etc/luks/k8s-master-1-data.key /dev/disk/by-partlabel/k8s-master-1-data k8s_master_1_data_crypt
+   sudo udevadm settle
+   ls -l /dev/k8s_master_1_data/
+   ```
+
+`nix build .#k8s-master-1-data-disk` tests the formatter, growing an LV and unlocking at boot in a throwaway VM.
 
 ### 3. Shut master-1 down
 
@@ -134,14 +131,33 @@ Do not use `virsh destroy`. It is a power cut, and it would copy a dirty filesys
 
 ### 4. Copy
 
-Build scratch (vdb) is throwaway, so only vda and vdc are copied:
+Build scratch (vdb) is throwaway, so only vda and vdc are copied.
+
+`scripts/copy-disk-image.sh` copies in 4 GiB chunks and compares each one. If it stops part way, run the same command again: it skips the chunks that already match. It refuses to run while master-1 is on.
+
+On ali-desktop, put the script on the hypervisor:
 
 ```bash
-sudo qemu-img convert -p -n -t none -T none -f qcow2 -O raw /var/lib/libvirt/images/home-k8s-master-1.qcow2 /dev/k8s_master_1_data/root
-sudo qemu-img convert -p -n -t none -T none -f qcow2 -O raw /var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2 /dev/k8s_master_1_data/nix-store
+scp scripts/copy-disk-image.sh ali@192.168.1.10:/tmp/
 ```
 
-Compare. Both must say `Images are identical.`:
+On the hypervisor, start both copies as services, so that a dropped SSH session does not stop them:
+
+```bash
+sudo install -m 0755 /tmp/copy-disk-image.sh /root/copy-disk-image.sh
+sudo systemd-run --collect --unit=copy-m1-root --setenv=PATH=/run/current-system/sw/bin /root/copy-disk-image.sh home-k8s-master-1 /var/lib/libvirt/images/home-k8s-master-1.qcow2 /dev/k8s_master_1_data/root
+sudo systemd-run --collect --unit=copy-m1-nix-store --setenv=PATH=/run/current-system/sw/bin /root/copy-disk-image.sh home-k8s-master-1 /var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2 /dev/k8s_master_1_data/nix-store
+```
+
+Follow them until both say `DONE`. An `ERROR` line says what stopped a copy:
+
+```bash
+sudo journalctl -f -u copy-m1-root -u copy-m1-nix-store
+```
+
+After a hypervisor reboot, open the drive again (step 2, item 7) and shut master-1 down again (step 3) before you re-run the copies.
+
+Compare the whole disks. Both must say `Images are identical.`:
 
 ```bash
 sudo qemu-img compare -p -T none -f qcow2 -F raw /var/lib/libvirt/images/home-k8s-master-1.qcow2 /dev/k8s_master_1_data/root
@@ -156,7 +172,7 @@ sudo mv /var/lib/libvirt/images/home-k8s-master-1.qcow2 /var/lib/libvirt/images/
 
 Leave the old nix-store image where it is. The old config creates an empty one if it is missing.
 
-If master-1 started from the old files after the copy began, the copy is stale. Shut it down and repeat this step.
+If master-1 started from the old files after the copy began, the copy is stale. Shut it down and repeat this step; only the changed chunks are copied again.
 
 ### 5. Deploy the hypervisor
 
@@ -236,5 +252,7 @@ sudo virsh blockresize home-k8s-master-1 vdb <new size>G
 # master-1
 sudo resize2fs /dev/disk/by-id/virtio-nix-builds
 ```
+
+Then set the same size in `flake-modules/hosts/home-kvm-hypervisor-1/k8s-master-1-data-disk.nix`. disko only creates LVs and never resizes them, so that file is what a replacement drive would get.
 
 `/nix` is the same with `nix-store`, `vdc` and `virtio-nix-store`. For `root` the guest also has to grow its partition and its own LVM before the filesystem.
