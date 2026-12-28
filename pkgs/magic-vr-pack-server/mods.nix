@@ -1279,6 +1279,23 @@
     };
   }
   {
+    slug      = "controlling";
+    title     = "Controlling";
+    source    = "modrinth";
+    projectID = "xv94TkTM";
+    versionID = "oxEkNE0l";
+    version   = "19.0.7";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "client";
+    filename  = "Controlling-neoforge-1.21.1-19.0.7.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/xv94TkTM/versions/oxEkNE0l/Controlling-neoforge-1.21.1-19.0.7.jar";
+      name   = "Controlling-neoforge-1.21.1-19.0.7.jar";
+      sha512 = "b7d2cec22a40642db9669fedd054a0277fb1f5c7750a89b5fbb3fabeae33e2a21ef1d89d1e87892c0b46fdaa4bdd4e74087bf375bf1d3f22f1492efa5406f916";
+    };
+  }
+  {
     slug      = "corpse";
     title     = "Corpse";
     source    = "modrinth";
@@ -2504,6 +2521,23 @@
       url    = "https://cdn.modrinth.com/data/sk9knFPE/versions/cQ4POTah/rhino-2101.2.7-build.85.jar";
       name   = "rhino-2101.2.7-build.85.jar";
       sha512 = "0a6c7f4410281aeb03b815ec03487a8e80a4d3dae013d81282e447bf9c08144ef57318af614ea6d40b7d9a8c25031c557890ec792a5895a82467c1643116f693";
+    };
+  }
+  {
+    slug      = "searchables";
+    title     = "Searchables";
+    source    = "modrinth";
+    projectID = "fuuu3xnx";
+    versionID = "iEE85X0w";
+    version   = "1.0.2";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "client";
+    filename  = "Searchables-neoforge-1.21.1-1.0.2.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/fuuu3xnx/versions/iEE85X0w/Searchables-neoforge-1.21.1-1.0.2.jar";
+      name   = "Searchables-neoforge-1.21.1-1.0.2.jar";
+      sha512 = "d0824bac1900142ac9a53e68f7ec3b4c0d33d9366bbd3f1d0d93eed860e5eb6b5e6f5a215a69bfffa70bcb48573ff49b5a12bbaa96096ceac6636000d506027a";
     };
   }
   {
