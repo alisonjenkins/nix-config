@@ -1347,6 +1347,23 @@
     };
   }
   {
+    slug      = "elytra-slot";
+    title     = "Elytra Slot";
+    source    = "modrinth";
+    projectID = "mSQF1NpT";
+    versionID = "RX6A02W1";
+    version   = "9.0.2+1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "elytraslot-neoforge-9.0.2+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/mSQF1NpT/versions/RX6A02W1/elytraslot-neoforge-9.0.2%2B1.21.1.jar";
+      name   = "elytraslot-neoforge-9.0.2+1.21.1.jar";
+      sha512 = "257af1e8de11634c561e617ac64ce2c452aebd86bd0a6ba2c4d164cee9746a30c093aa5e913d553b34ae4c235d5b17b40e5f95db18f2fea8f6e6361bd405d819";
+    };
+  }
+  {
     slug      = "farmers-delight";
     title     = "Farmer's Delight";
     source    = "modrinth";
@@ -2215,6 +2232,23 @@
       url    = "https://cdn.modrinth.com/data/iHLDc0eo/versions/uPFbnD32/better-advanced-tooltips-2101.1.0-build.5.jar";
       name   = "better-advanced-tooltips-2101.1.0-build.5.jar";
       sha512 = "05b5cdad948d1735eab7a67a16aaf32814678c392014ec2ada61b8341c0ed1c1ac181cab1de9da3f2c4632592f4a1a5db254bd0543e6778897c8ccd260894142";
+    };
+  }
+  {
+    slug      = "caelus";
+    title     = "Caelus API";
+    source    = "modrinth";
+    projectID = "40FYwb4z";
+    versionID = "KsfI4QsR";
+    version   = "7.0.1+1.21.1";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "caelus-neoforge-7.0.1+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/40FYwb4z/versions/KsfI4QsR/caelus-neoforge-7.0.1%2B1.21.1.jar";
+      name   = "caelus-neoforge-7.0.1+1.21.1.jar";
+      sha512 = "3763f95304ade2bacb217828c74eeef7905a114f71d41537d56121af58c182c2685467a5afb7e03ddb3997ec3d7496bdfdf71a9946a9f33e3470393e7a13306d";
     };
   }
   {
