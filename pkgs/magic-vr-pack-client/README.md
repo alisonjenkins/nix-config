@@ -33,6 +33,7 @@ Pack updates never overwrite your own settings.
 
 - `servers.dat`: the multiplayer list starts with Magic VR Pack (`magic.alison-jenkins.com`).
 - `options.txt`: render distance 8, simulation distance 6, GUI scale 3, first-run tutorial screens skipped.
+- `keybindings.txt`: default keys chosen to avoid clashes. See [Keys](#keys).
 - `extra/config/iris.properties`: Complementary Reimagined selected, shaders off.
 - `extra/shaderpacks/Noble v1.9.9.zip.txt`: Noble's `DH Textures` off.
 - `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
@@ -40,6 +41,32 @@ Pack updates never overwrite your own settings.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
+
+### Keys
+
+The mods ship with many keys bound twice. `keybindings.txt` gives almost every in-world action its own key.
+The exceptions are shared on purpose or are held keys: `F` swaps hands and changes Thaumaturge focus, and left `Alt` is a held key for Iron's Spells and the L2 mods.
+Vivecraft presses these same keys, so the layout applies in VR too.
+
+| Key | Action |
+|---|---|
+| `R` / `V` | Iron's Spells: spell wheel / cast |
+| `Z` / `X` / `C` | Ars Nouveau: previous spell / next spell / spell book |
+| `G` | Goety: focus wheel |
+| `N` / `H` / `Y` | Thaumaturge: Thaumonomicon / hover / caster toggle |
+| `` ` `` | Dodge roll |
+| `B` / `Alt`+`B` | Sophisticated backpack / Traveler's backpack |
+| `I` / `O` | Curios slots / Accessories slots |
+| `M` / `U` / `'` | Xaero: world map / new waypoint / waypoint list |
+| `F9` | FTB Chunks: claim map |
+| `\` | Effortless Building menu |
+| `K` | Shaders on or off |
+| `Alt`+key | Armour, form and mount abilities, terminals and building undo |
+
+Rarely used actions have no key. To find or change one, open `Options` → `Controls` → `Key Binds` and use the search box.
+
+A new instance gets these keys by itself. An instance that already has an `options.txt` keeps its old keys.
+To switch it over, use `Reset Keys` on the same screen. This also resets any keys you changed yourself.
 
 ### Distant Horizons: turn off the update pop-up
 

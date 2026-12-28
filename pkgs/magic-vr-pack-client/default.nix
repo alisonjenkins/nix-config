@@ -87,8 +87,10 @@ stdenvNoCC.mkDerivation {
     python3 -I ${./servers-dat.py} ${lib.escapeShellArg serverName} ${lib.escapeShellArg serverAddress} \
       overrides/config/defaultoptions/servers.dat
     # Vanilla render distance 8 because Distant Horizons draws beyond it;
-    # VR needs the frame time. Key lines are ignored here by Default Options.
+    # VR needs the frame time. Default Options ignores key lines
+    # here and reads them from keybindings.txt.
     install -m644 ${./options.txt} overrides/config/defaultoptions/options.txt
+    install -m644 ${./keybindings.txt} overrides/config/defaultoptions/keybindings.txt
     # extra/ mirrors the game directory. Shaders cost too much frame time in
     # VR to start on, so the pack is selected but disabled.
     mkdir -p overrides/config/defaultoptions/extra/config
