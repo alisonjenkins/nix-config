@@ -46,22 +46,32 @@ if [ ! -e config ] && [ -e /opt/server/config ]; then
   chmod -R u+w config
 fi
 
-# Distant Horizons 3.4 resets a version 5 config to defaults, which loses the
-# thread limits and the server id. The settings carry over unchanged, so only
-# the version is edited. The image has no sed.
+# Distant Horizons 3.4 and later reset a version 5 config to defaults, which
+# loses the thread limits and the server id. The settings carry over unchanged,
+# so only the version is edited. The image has no sed.
 DH_CONFIG=config/DistantHorizons.toml
-if [ -f "$DH_CONFIG" ] && grep -q '^_version = 5$' "$DH_CONFIG"; then
-  cp -p "$DH_CONFIG" "$DH_CONFIG.v5.bak"
-  dh_config="$(<"$DH_CONFIG")"
-  printf '%s\n' "${dh_config/_version = 5/_version = 6}" >"$DH_CONFIG.tmp"
-  mv -f "$DH_CONFIG.tmp" "$DH_CONFIG"
-  echo "[entrypoint] Marked $DH_CONFIG as version 6 (old copy: $DH_CONFIG.v5.bak)"
+if [ -f "$DH_CONFIG" ]; then
+  # Lines keep their endings, so CRLF files survive. The class also matches \r.
+  mapfile dh_lines <"$DH_CONFIG"
+  dh_v5='^([[:space:]]*_version[[:space:]]*=[[:space:]]*)5([[:space:]]*(#.*)?)$'
+  for i in "${!dh_lines[@]}"; do
+    # The version is a top-level key, so it sits above the first table.
+    [[ "${dh_lines[i]}" =~ ^[[:space:]]*\[ ]] && break
+    if [[ "${dh_lines[i]}" =~ $dh_v5 ]]; then
+      cp -p "$DH_CONFIG" "$DH_CONFIG.v5.bak"
+      dh_lines[i]="${BASH_REMATCH[1]}6${BASH_REMATCH[2]}"
+      printf '%s' "${dh_lines[@]}" >"$DH_CONFIG.tmp"
+      mv -f "$DH_CONFIG.tmp" "$DH_CONFIG"
+      echo "[entrypoint] Marked $DH_CONFIG as version 6 (old copy: $DH_CONFIG.v5.bak)"
+      break
+    fi
+  done
 fi
 
 # Image-owned, overwritten every boot. fml.toml must keep
 # disableConfigWatcher=true (inotify budget with ~150 mods);
 # neovelocity-common.toml must keep reading the mounted forwarding secret.
-for f in fml.toml neovelocity-common.toml l2configs/l2hostility-server.toml; do
+for f in fml.toml neovelocity-common.toml l2configs/l2hostility-server.toml thaumaturge-common.toml; do
   dest="config/$f"
   mkdir -p "${dest%/*}"
   cp -f "/opt/server/config/$f" "config/$f"

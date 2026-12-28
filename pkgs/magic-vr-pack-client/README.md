@@ -19,8 +19,10 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 
 ## Shaders
 
-- Iris, Complementary Reimagined and Euphoria Patches are included.
+- Iris, Complementary Reimagined, Euphoria Patches and Noble are included.
 - Euphoria Patcher builds a patched copy of Complementary on first launch.
+- Complementary Reimagined is the default. To use Noble, pick it in the `Shader Packs` list.
+- Noble draws distant (Distant Horizons) terrain in plain colours. Leave its `DH Textures` option off: Iris for 1.21.1 does not support it, and Noble fails to load with it on.
 - Shaders start off. Turn them on in `Options` → `Video Settings` → `Shader Packs`.
 - Shaders cost a lot of frame time in VR. Try them on desktop first.
 
@@ -32,15 +34,24 @@ Pack updates never overwrite your own settings.
 - `servers.dat`: the multiplayer list starts with Magic VR Pack (`magic.alison-jenkins.com`).
 - `options.txt`: render distance 8, simulation distance 6, GUI scale 3, first-run tutorial screens skipped.
 - `extra/config/iris.properties`: Complementary Reimagined selected, shaders off.
-- `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings.
+- `extra/shaderpacks/Noble v1.9.9.zip.txt`: Noble's `DH Textures` off.
+- `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
 
-### Updating to 0.2.5: Distant Horizons settings
+### Distant Horizons: turn off the update pop-up
 
-Distant Horizons 3.4 resets settings saved by older versions. That also brings back terrain showing through cave ceilings. Before you first launch 0.2.5, open `config/DistantHorizons.toml` in the instance folder and do one of these:
+New installs have this off already. If you played an older version of the pack, open `config/DistantHorizons.toml` in the instance folder, find `enableAutoUpdater` under `[client.advanced.autoUpdater]` and set it to `false`.
+
+Do not use the pop-up to update. The pack picks the version, so that everyone matches the server.
+
+### Updating from 0.2.4 or older: Distant Horizons settings
+
+Skip this if you have already played 0.2.5.
+
+Distant Horizons 3.4 and later reset settings saved by older versions. That also brings back terrain showing through cave ceilings. Before you first launch the new version, open `config/DistantHorizons.toml` in the instance folder and do one of these:
 
 - Keep your settings: change `_version = 5` to `_version = 6`.
 - Start from the pack's defaults: delete the file.
@@ -51,6 +62,7 @@ Updates replace these.
 
 - `ftbquests/`: the quest book (Archmage Veyla's guide), the same one the server ships.
 - `l2configs/l2hostility-server.toml`: L2 Hostility with per-section difficulty off (`allowSectionDifficulty = false`), the same file the server ships.
+- `thaumaturge-common.toml`: Thaumaturge with no Crimson Cult patrols (`crimsonPatrolChance = 0.0`) and rare fixed Crimson portals in new land (`crimsonPortalRarity = 600`), the same file the server ships.
 
 ## L2 Hostility difficulty
 
@@ -60,9 +72,9 @@ Updates replace these.
 
 ### Existing worlds and servers
 
-The server overwrites this file and the quest book on its data volume at every start, so a server update applies them.
+The server overwrites these files and the quest book on its data volume at every start, so a server update applies them.
 
-For an existing single-player world, copy `overrides/config/l2configs/l2hostility-server.toml` from this zip over the same path in the instance folder, then restart the game.
+For an existing single-player world, copy `overrides/config/l2configs/l2hostility-server.toml` and `overrides/config/thaumaturge-common.toml` from this zip over the same paths in the instance folder, then restart the game.
 
 ## Chat on restricted accounts
 

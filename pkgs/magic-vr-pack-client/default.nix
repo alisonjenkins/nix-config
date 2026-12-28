@@ -18,6 +18,8 @@ let
   shaderpacks = lib.filter (m: m.kind == "shaderpack") clientEntries;
   defaultShaderpack = lib.findFirst (m: m.slug == "complementary-reimagined")
     (throw "magic-vr-pack-client: complementary-reimagined shaderpack missing") shaderpacks;
+  nobleShaderpack = lib.findFirst (m: m.slug == "noble")
+    (throw "magic-vr-pack-client: noble shaderpack missing") shaderpacks;
 
   manifest = builtins.toJSON {
     manifestType = "minecraftModpack";
@@ -77,6 +79,8 @@ stdenvNoCC.mkDerivation {
     chmod -R u+w overrides/config/ftbquests
     # Same L2 Hostility settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/l2configs/l2hostility-server.toml overrides/config/l2configs/l2hostility-server.toml
+    # Same Crimson Cult settings as the server, for single-player worlds.
+    install -Dm644 ${server}/config/thaumaturge-common.toml overrides/config/thaumaturge-common.toml
 
     # Default Options copies config/defaultoptions/* into place only where
     # the player has no file yet, so these survive pack updates.
@@ -97,6 +101,11 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./colered-crosshair.json} overrides/config/defaultoptions/extra/config/colered-crosshair.json
     printf 'shaderPack=%s\nenableShaders=false\n' ${lib.escapeShellArg defaultShaderpack.filename} \
       > overrides/config/defaultoptions/extra/config/iris.properties
+    # No Iris for 1.21.1 has the dh_hasTexture() that Noble's LOD textures call,
+    # so Noble fails to compile with them on.
+    mkdir -p overrides/config/defaultoptions/extra/shaderpacks
+    printf 'DH_TEXTURES=0\n' \
+      > overrides/config/defaultoptions/extra/shaderpacks/${lib.escapeShellArg "${nobleShaderpack.filename}.txt"}
 
     install -m644 ${./JVM-ARGS.md} JVM-ARGS.md
     install -m644 ${./README.md} README.md

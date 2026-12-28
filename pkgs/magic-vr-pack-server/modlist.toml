@@ -6,8 +6,9 @@
 modrinth = "ars-nouveau"
 group = "magic"
 
+# Ars Additions: 21.4.0 was only published on CurseForge
 [[mod]]
-modrinth = "ars-additions"
+curseforge = 974408
 group = "magic"
 
 [[mod]]
@@ -65,6 +66,11 @@ group = "magic"
 # Ars Elemental
 [[mod]]
 curseforge = 561470
+group = "magic"
+
+# Thaumaturge
+[[mod]]
+curseforge = 1628024
 group = "magic"
 
 # --- difficulty-bosses ---
@@ -236,8 +242,9 @@ group = "building"
 modrinth = "macaws-furniture"
 group = "building"
 
+# Dramatic Doors: 3.3.3 for 1.21.1 was only published on CurseForge
 [[mod]]
-modrinth = "dramatic-doors"
+curseforge = 380617
 group = "building"
 
 [[mod]]
@@ -433,6 +440,10 @@ group = "qol"
 modrinth = "farmers-delight"
 group = "qol"
 
+[[mod]]
+modrinth = "rapid-leaf-decay"   # server logic only; ships to clients for single player
+group = "qol"
+
 # --- quests-teams-map ---
 [[mod]]
 modrinth = "xaeros-minimap"
@@ -470,6 +481,12 @@ group = "quests-teams-map"
 # --- shaderpacks (client zip only) ---
 [[mod]]
 modrinth = "complementary-reimagined"
+group = "shaders-client"
+kind = "shaderpack"
+side = "client"
+
+[[mod]]
+modrinth = "noble"
 group = "shaders-client"
 kind = "shaderpack"
 side = "client"
