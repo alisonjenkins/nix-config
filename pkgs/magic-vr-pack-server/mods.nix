@@ -1347,6 +1347,23 @@
     };
   }
   {
+    slug      = "ftb-ultimine-forge";
+    title     = "FTB Ultimine (NeoForge)";
+    source    = "curseforge";
+    projectID = 386134;
+    fileID    = 10522236;
+    version   = "[NEOFORGE][1.21.1] FTB Ultimine 2101.1.17";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "ftb-ultimine-neoforge-2101.1.17.jar";
+    jar = fetchurl {
+      url    = "https://mediafilez.forgecdn.net/files/10522/236/ftb-ultimine-neoforge-2101.1.17.jar";
+      name   = "ftb-ultimine-neoforge-2101.1.17.jar";
+      sha256 = "0hjwin9ivsfhdm1zinsz8rgx0ynlsj323drwc4vbnvwpxnsms4id";
+    };
+  }
+  {
     slug      = "inventory-profiles-next";
     title     = "Inventory Profiles Next";
     source    = "modrinth";

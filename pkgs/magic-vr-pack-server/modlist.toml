@@ -448,6 +448,11 @@ group = "qol"
 modrinth = "rapid-leaf-decay"   # server logic only; ships to clients for single player
 group = "qol"
 
+# FTB Ultimine
+[[mod]]
+curseforge = 386134
+group = "qol"
+
 # --- quests-teams-map ---
 [[mod]]
 modrinth = "xaeros-minimap"

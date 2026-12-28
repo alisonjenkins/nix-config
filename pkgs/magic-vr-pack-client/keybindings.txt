@@ -103,3 +103,4 @@ key_key.dungeonconfig.open:key.keyboard.unknown:
 key_key.kubejs.kubedex:key.keyboard.unknown:
 key_key.incontrol.debug_mob:key.keyboard.unknown:
 key_framedblocks.key.update_cull:key.keyboard.unknown:
+key_key.ftbultimine:key.keyboard.caps.lock:
