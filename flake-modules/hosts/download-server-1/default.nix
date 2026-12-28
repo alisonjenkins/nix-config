@@ -1168,6 +1168,8 @@ in {
 
             echo "[$(date -Is)] $MOUNT is ESTALE — stopping consumers and cycling the mount"
             systemctl stop "''${CONSUMERS[@]}"
+            # Re-arm the gate, or the consumers would start on its old result.
+            systemctl stop media-storage-ready.service || true
 
             systemctl stop media-storage.automount media-storage.mount || true
             # The stale superblock can outlive the unit stop if anything still
@@ -1179,13 +1181,11 @@ in {
             ${pkgs.coreutils}/bin/timeout 60 ${pkgs.coreutils}/bin/ls "$MOUNT" >/dev/null 2>&1
 
             if ! ${pkgs.coreutils}/bin/timeout 20 ${pkgs.coreutils}/bin/ls "$MOUNT" >/dev/null 2>&1; then
-              echo "[$(date -Is)] remount did NOT clear the stale handle — starting consumers anyway so the UIs come back"
-              systemctl start "''${CONSUMERS[@]}"
+              echo "[$(date -Is)] remount did NOT clear the stale handle — consumers stay queued behind media-storage-ready"
+              systemctl start --no-block "''${CONSUMERS[@]}"
               exit 1
             fi
 
-            systemctl reset-failed media-storage-ready.service || true
-            systemctl start media-storage-ready.service || true
             systemctl start "''${CONSUMERS[@]}"
 
             echo "[$(date -Is)] $MOUNT remounted cleanly; consumers restarted."
