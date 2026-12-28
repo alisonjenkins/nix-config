@@ -1500,6 +1500,23 @@
     };
   }
   {
+    slug      = "rightclickharvest";
+    title     = "RightClickHarvest";
+    source    = "modrinth";
+    projectID = "Cnejf5xM";
+    versionID = "HyE2GtVg";
+    version   = "4.7.2+1.21.1";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "rightclickharvest-neoforge-4.7.2-1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Cnejf5xM/versions/HyE2GtVg/rightclickharvest-neoforge-4.7.2-1.21.1.jar";
+      name   = "rightclickharvest-neoforge-4.7.2-1.21.1.jar";
+      sha512 = "3179d1677baef40328ad3c46be047b6e00a0b3f8cb0a2ea3fd398642ad37d58b985b58463a5ef9cb90a26c76a1ac4dcf2707e05ac55baa1f332a208fa29ca632";
+    };
+  }
+  {
     slug      = "travelersbackpack";
     title     = "Traveler's Backpack";
     source    = "modrinth";
@@ -2283,6 +2300,23 @@
       url    = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/k7D9pAsm/geckolib-neoforge-1.21.1-4.9.6.jar";
       name   = "geckolib-neoforge-1.21.1-4.9.6.jar";
       sha512 = "71c0a40068fcaeae30d22aae098de107a50d3584aac38f38e0479bd299e7bc1529c8bbdcf1176a7b92ed95fb841e636f07afeb41ab205a5e9ee857231409cf33";
+    };
+  }
+  {
+    slug      = "jamlib";
+    title     = "JamLib";
+    source    = "modrinth";
+    projectID = "IYY9Siz8";
+    versionID = "n6UM6TcS";
+    version   = "1.3.6+1.21.1";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "jamlib-neoforge-1.3.6+1.21.1.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/IYY9Siz8/versions/n6UM6TcS/jamlib-neoforge-1.3.6%2B1.21.1.jar";
+      name   = "jamlib-neoforge-1.3.6+1.21.1.jar";
+      sha512 = "c544322a31b5f3fe045cf80eb39e6bd59f91f209a0e510731daa0a6403a273f582769bb26277ef767b4c1ca6438316959d31a6a08e5aa4b1b5a9184a370e5135";
     };
   }
   {
