@@ -72,22 +72,24 @@ the example in testing/0001, whose decision still stands.
 Blood 0.0.25, tested 2026-12-28 on x86_64 NixOS with clang and LLD 21.1.8 and
 mold 3.0.0. The limits come from its source
 (`compiler/drive_core/toolchain/`, `link_exec.blood` and `direct_ld.blood`).
-"Split wrapper" is a test-only clang wrapper that rewrites the
-`-dynamic-linker=PATH` token printed by `clang -###` as two tokens, the form
-Blood's probe reads. Nothing else changed, so that token is the cause:
+"Fixed wrapper" is a test-only clang wrapper that changes one flag in the
+linker line `clang -###` prints: `-dynamic-linker=PATH`, placed after the `-L`
+flags, becomes two tokens placed before them. Blood's parser needs both
+changes; either one alone still gave LLD.
 
 | Clang | `BLOOD_USE_MOLD` | Build | Linker used |
 |---|---|---|---|
 | nixpkgs wrapper | `1` | `--dev` | LLD |
-| split wrapper | unset | `--dev` | LLD |
-| split wrapper | `1` | `--dev`, `blood test` | mold |
-| split wrapper | `1` | `--release` | LLD |
-| split wrapper, no `ld.lld` | `1` | `--dev` | GNU ld |
+| fixed wrapper | unset | `--dev` | LLD |
+| fixed wrapper | `1` | `--dev`, `blood test` | mold |
+| fixed wrapper | `1` | `--release` | LLD |
+| fixed wrapper, no `ld.lld` | `1` | `--dev` | GNU ld |
 
 ## Revisit when
 
 - Blood reads the nixpkgs wrapper's linker line, or supports mold on macOS
-  (<https://github.com/anomalyco/blood/issues/8104>).
+  (<https://github.com/anomalyco/blood/issues/8104>). Issue 6005 fixed the
+  first problem only for links that do not use this route.
 - mold's macOS support leaves beta, or a Mac build with it goes wrong.
 - mold changes licence again, or stops being maintained.
 - Another linker is clearly faster on the same workloads.
