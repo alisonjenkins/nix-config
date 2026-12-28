@@ -1568,6 +1568,23 @@
     };
   }
   {
+    slug      = "trade-cycling";
+    title     = "Trade Cycling";
+    source    = "modrinth";
+    projectID = "qpPoAL6m";
+    versionID = "9dxmi65z";
+    version   = "neoforge-1.21.1-1.0.23";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "trade-cycling-neoforge-1.21.1-1.0.23.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/qpPoAL6m/versions/9dxmi65z/trade-cycling-neoforge-1.21.1-1.0.23.jar";
+      name   = "trade-cycling-neoforge-1.21.1-1.0.23.jar";
+      sha512 = "0a9b440da43f6946299fe69627969e5403a79a3d7b5ce8da3effde905d3acb179da4c2d86d32f2eeda33df2574cc908323c4f884e1e762956bbfd66d153a48bc";
+    };
+  }
+  {
     slug      = "travelersbackpack";
     title     = "Traveler's Backpack";
     source    = "modrinth";
