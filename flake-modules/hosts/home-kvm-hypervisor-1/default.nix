@@ -273,6 +273,15 @@ in {
         system.stateVersion = "24.05";
 
         systemd = {
+          # The drive opens late (nofail). wants, not requires: without the
+          # drive this gives up at the device timeout and the other VMs start.
+          services.nixvirt = let
+            lvUnits = [ "dev-k8s_master_1_data-nix\\x2dbuilds.device" ];
+          in {
+            wants = lvUnits;
+            after = lvUnits;
+          };
+
           # Sparse qcow2 for home-k8s-master-1's /nix (vdc, serial nix-store).
           # The nix-builds disk above only took build scratch; finished build
           # outputs still landed in /nix/store on master-1's root, and the
