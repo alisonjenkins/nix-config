@@ -62,6 +62,7 @@ Vivecraft presses these same keys, so the layout applies in VR too.
 | `\` | Effortless Building menu |
 | `K` | Shaders on or off |
 | `Caps Lock` (hold) | FTB Ultimine: mine the whole vein or shape; up and down arrows change the shape |
+| `Alt`+`Y` / `Alt`+`G` | More Overlays: light levels / chunk borders |
 | `Alt`+key | Armour, form and mount abilities, terminals and building undo |
 
 Rarely used actions have no key. To find or change one, open `Options` → `Controls` → `Key Binds` and use the search box.

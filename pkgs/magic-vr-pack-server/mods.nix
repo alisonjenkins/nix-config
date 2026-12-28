@@ -1466,6 +1466,23 @@
     };
   }
   {
+    slug      = "more-overlays-updated";
+    title     = "More Overlays Updated";
+    source    = "modrinth";
+    projectID = "Thy5Pqut";
+    versionID = "Kq8xaqKi";
+    version   = "1.24.2-mc1.21.1-neoforge";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "client";
+    filename  = "moreoverlays-1.24.2-mc1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/Thy5Pqut/versions/Kq8xaqKi/moreoverlays-1.24.2-mc1.21.1-neoforge.jar";
+      name   = "moreoverlays-1.24.2-mc1.21.1-neoforge.jar";
+      sha512 = "6e590a05107b2c49579fa619de93029b3c858079c4baedd52ebbe0f8b18edf82c70c2ea841040610178b764848690e8806d11a532bfa12c28d9a9452b8254cea";
+    };
+  }
+  {
     slug      = "mouse-tweaks";
     title     = "Mouse Tweaks";
     source    = "modrinth";
