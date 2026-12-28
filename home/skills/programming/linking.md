@@ -50,6 +50,17 @@ force external linking on pure Go just to use mold.
 Only `PublishAot` projects link natively. Set
 `<LinkerFlavor>mold</LinkerFlavor>`, conditioned on a Linux target.
 
+## Blood
+Set `BLOOD_USE_MOLD=1` in the environment (0.0.25; `blood guide` does not
+mention it). It covers small `--dev` and `blood test` links on Linux only.
+Release builds stay on `ld.lld` by design, so do not try to force them.
+
+- Put clang, `ld.lld` and mold 2.31 or later on `PATH`. Without `ld.lld`,
+  Blood ignores mold and uses the system linker.
+- It has no effect with nixpkgs' wrapped clang: Blood 0.0.25 cannot read the
+  wrapper's linker line and quietly keeps `ld.lld`. Leave it unset there.
+- Do not put `-fuse-ld=mold` in `ld_flags`, and do not set `BLOOD_LD` to mold.
+
 ## Nix
 Add `mold` to the dev shell when the repo's own config picks the linker. To
 switch a whole derivation or shell instead, use

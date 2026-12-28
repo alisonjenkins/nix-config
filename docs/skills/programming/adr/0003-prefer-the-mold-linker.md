@@ -16,9 +16,9 @@ fast linker, but two things stood against making it the default:
 ## Decision
 
 `home/skills/programming/linking.md` tells the agent to prefer mold for
-native Linux and macOS links in Rust, C, C++, cgo and .NET Native AOT, with
-the working setting for each. `SKILL.md` routes to it, and the Rust, Go and
-C# files point at it. It covers new setups and linker or build-speed work,
+native Linux and macOS links in Rust, C, C++, cgo and .NET Native AOT, and
+for Linux dev and test links in Blood, with the working setting for each.
+`SKILL.md` routes to it, and the Rust, Go, C# and Blood files point at it. It covers new setups and linker or build-speed work,
 not unrelated changes to an existing repo.
 
 For Rust, the wrapper form puts `-fuse-ld=mold` after `"$@"`. This refines
@@ -41,7 +41,8 @@ the example in testing/0001, whose decision still stands.
 ## Consequences
 
 - A repo that selects mold must also provide it in every build environment.
-- Blood is left out: `blood guide ffi` (0.0.25) lists no way to pick a linker.
+- Blood gains little for now. Its compiler limits mold to small dev and test
+  links on Linux, and with nixpkgs' clang wrapper the setting does nothing.
 - On macOS the advice rests on upstream's release notes, not on our own test.
 
 ## Evidence
@@ -68,8 +69,25 @@ the example in testing/0001, whose decision still stands.
 | Go with cgo | `-linkmode=external -extldflags=-fuse-ld=mold` | mold |
 | .NET 10 `PublishAot` | `LinkerFlavor=mold` | mold |
 
+Blood 0.0.25, tested 2026-12-28 on x86_64 NixOS with clang and LLD 21.1.8 and
+mold 3.0.0. The limits come from its source
+(`compiler/drive_core/toolchain/`, `link_exec.blood` and `direct_ld.blood`).
+"Split wrapper" is a test-only clang wrapper that rewrites the
+`-dynamic-linker=PATH` token printed by `clang -###` as two tokens, the form
+Blood's probe reads. Nothing else changed, so that token is the cause:
+
+| Clang | `BLOOD_USE_MOLD` | Build | Linker used |
+|---|---|---|---|
+| nixpkgs wrapper | `1` | `--dev` | LLD |
+| split wrapper | unset | `--dev` | LLD |
+| split wrapper | `1` | `--dev`, `blood test` | mold |
+| split wrapper | `1` | `--release` | LLD |
+| split wrapper, no `ld.lld` | `1` | `--dev` | GNU ld |
+
 ## Revisit when
 
+- Blood reads the nixpkgs wrapper's linker line, or supports mold on macOS
+  (<https://github.com/anomalyco/blood/issues/8104>).
 - mold's macOS support leaves beta, or a Mac build with it goes wrong.
 - mold changes licence again, or stops being maintained.
 - Another linker is clearly faster on the same workloads.
