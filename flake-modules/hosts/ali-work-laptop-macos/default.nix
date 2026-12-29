@@ -168,7 +168,7 @@ in {
             typst
             typst-live
             unstable.delve
-            unstable.devenv
+            devenv
             unstable.github-copilot-cli
             unstable.opentofu
             unstable.prek

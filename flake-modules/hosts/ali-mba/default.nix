@@ -167,7 +167,7 @@ in {
             typst
             typst-live
             unstable.delve
-            unstable.devenv
+            devenv
             unstable.opentofu
             unstable.prek
             unstable.teamtype
