@@ -314,6 +314,28 @@
         ],
         "timeout": 600
       }
+    },
+    {
+      "id": "prowlarr-dotnet-sdk",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "overlays/default.nix",
+        "match": "--replace-fail '\"10.0.405\"'"
+      },
+      "pinned": "prowlarr 3.2.1.5871 global.json: SDK 10.0.405 rewritten to the SDK nixpkgs has (10.0.404)",
+      "since": "2026-12-29",
+      "reviewed": "2026-12-29",
+      "review_by": "2027-02-12",
+      "reason": "The nightly lock of 2026-12-29 (#1527) moved nixpkgs (nixos-26.11) from 6aa7b2ce to c0e0185d, which updates prowlarr to 3.2.1.5871 and drops nixpkgs' own global.json substitution. Prowlarr's global.json asks for .NET SDK 10.0.405 and that rev ships 10.0.404, so the build stops with \"A compatible .NET SDK was not found. Requested SDK version: 10.0.405\" and download-server-1 does not build. release-26.11 (2b3e32f3, 2026-12-29) already has SDK 10.0.405; the nixos-26.11 channel had not caught up.",
+      "removal": "Delete the prowlarr-dotnet-sdk overlay in overlays/default.nix, its line in download-server-1's nixpkgs.overlays and this entry, then build .#nixosConfigurations.download-server-1.pkgs.prowlarr. The overlay already does nothing once the SDK is 10.0.405 or newer.",
+      "upstream": "https://github.com/NixOS/nixpkgs/tree/release-26.11/pkgs/development/compilers/dotnet/10.0/4xx",
+      "probe": {
+        "type": "version-at-least",
+        "input": "nixpkgs",
+        "attr": "dotnetCorePackages.sdk_10_0",
+        "version": "10.0.405"
+      }
     }
   ]
 }
