@@ -417,9 +417,10 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${username} = { config, ... }: {
-          imports = [ self.homeModules.home-macos self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.rootly ];
+          imports = [ self.homeModules.home-macos self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.rootly self.homeModules.strobes ];
 
           modules.rootly.enable = true;
+          modules.strobes.enable = true;
 
           # Local Loki, Tempo, Prometheus and Grafana for Claude Code token spend.
           # Design: specs/007-local-observability-stack.
