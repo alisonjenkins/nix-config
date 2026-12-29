@@ -142,6 +142,9 @@ in {
             # DMA remapping on every transfer. Passthrough domains keep their
             # own translation — does not affect the HBA passthrough.
             "iommu=pt"
+            # Keep idle passthrough devices awake: the SAS card slept in D3hot
+            # when the host reset at 2026-12-29T13:38Z with no VM using it.
+            "vfio-pci.disable_idle_d3=1"
             "systemd.gpt_auto=no"
           ];
 
