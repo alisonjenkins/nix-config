@@ -627,6 +627,26 @@ in
     });
   };
 
+  # Prowlarr 3.2.1's global.json asks for .NET SDK 10.0.405, but nixos-26.11
+  # still ships 10.0.404 (release-26.11 has 405, the channel has not caught
+  # up), so the build stops at "A compatible .NET SDK was not found". The
+  # same substitution nixpkgs carried for 3.1.0 (404 -> 403). A feature-band
+  # patch release is safe to build with. It switches itself off once the
+  # SDK reaches 405. Applied by download-server-1. See pins/registry.json.
+  prowlarr-dotnet-sdk = final: prev: {
+    prowlarr =
+      if final.lib.versionOlder final.dotnetCorePackages.sdk_10_0.version "10.0.405" then
+        prev.prowlarr.overrideAttrs (old: {
+          src = old.src.overrideAttrs (src: {
+            postPatch = (src.postPatch or "") + ''
+              substituteInPlace global.json \
+                --replace-fail '"10.0.405"' '"${final.dotnetCorePackages.sdk_10_0.version}"'
+            '';
+          });
+        })
+      else prev.prowlarr;
+  };
+
   # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
   # producing 0-byte files. This overlay used to pin a kernel.org snapshot
   # (20260514) for the AMD GC 12.0.1 (gfx1201, RX 9070 XT) firmware before a

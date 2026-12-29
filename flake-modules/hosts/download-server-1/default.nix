@@ -122,6 +122,7 @@ in {
       {
         nixpkgs.overlays = [
           self.overlays.additions
+          self.overlays.prowlarr-dotnet-sdk
         ];
       }
 
