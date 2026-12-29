@@ -12,7 +12,10 @@ name: PR check
 # 1000+ derivations; both are far too slow for a per-PR gate across ~15
 # hosts. Host config breakage still gets caught on push via
 # build-and-cache.yaml — this only needs to catch a broken module/package/
-# devShell before a dependency bump merges unattended. Packages whose pkgs/
+# devShell before a dependency bump merges unattended. The nightly
+# flake.lock PR is the exception: it also builds the servers (see the last
+# step of flake-check), because it merges unattended and nothing after the
+# merge can stop it. Packages whose pkgs/
 # directory the PR changes are built, not just evaluated: a stale dependency
 # hash only shows at build time. aarch64-linux hosts are the exception:
 # nothing else covers them since the arm64 build job is disabled, so they are
@@ -57,7 +60,9 @@ concurrency:
 jobs:
   flake-check:
     runs-on: ${{ github.head_ref == 'queue/train' && 'nix-config-train-amd64' || 'home-nix-builder-amd64' }}
-    timeout-minutes: 30
+    # The nightly lock PR also builds the servers (last step), which can take
+    # an hour or more when nixpkgs moved.
+    timeout-minutes: ${{ startsWith(github.head_ref, 'flake-update-') && 180 || 30 }}
     if: ${{ github.event.pull_request.head.repo.fork != true }}
     permissions:
       contents: read
@@ -82,6 +87,28 @@ jobs:
         run: nix run .#update-policy -- check
       - name: PR check (modules, overlays, devShells, packages, aarch64 hosts)
         run: .github/scripts/pr-check-x86_64-linux.sh
+      # The nightly flake.lock PR auto-merges on this job, and nothing above
+      # builds a host: a package that evaluates but no longer builds went
+      # straight to main (2026-12-29, #1527: prowlarr needed a newer .NET SDK,
+      # download-server-1 could not be deployed). build-and-cache.yaml builds
+      # hosts only after merging, so it cannot stop such a lock. Build the
+      # servers here, the same list as its build-servers job, so a lock that
+      # breaks one stays open and update-shepherd raises its stuck issue.
+      # Desktops are left out: they take hours to build and their own
+      # deploys are by hand. Only the nightly PR (opened by the updater App
+      # on a flake-update-* branch, inside the cheap-power window); every
+      # other PR skips this.
+      - name: Build the servers (nightly flake.lock PR only)
+        if: >-
+          startsWith(github.head_ref, 'flake-update-')
+          && github.event.pull_request.user.type == 'Bot'
+        run: |
+          nix build --no-link --keep-going --print-build-logs \
+            .#nixosConfigurations.download-server-1.config.system.build.toplevel \
+            .#nixosConfigurations.home-k8s-master-1.config.system.build.toplevel \
+            .#nixosConfigurations.home-k8s-server-1.config.system.build.toplevel \
+            .#nixosConfigurations.home-kvm-hypervisor-1.config.system.build.toplevel \
+            .#nixosConfigurations.home-storage-server-1.config.system.build.toplevel
 
   # Gate 4 of docs/update-policy.md: no new CVE in any NixOS host that is high
   # or critical, known exploited (CISA KEV) or likely to be (EPSS). Runs on
