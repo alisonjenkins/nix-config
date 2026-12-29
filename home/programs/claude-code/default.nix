@@ -202,6 +202,7 @@ let
 
   # modules.rootly, read by path because this module is imported where it may not be.
   rootly = lib.attrByPath [ "modules" "rootly" ] { enable = false; skills = null; } config;
+  strobes = lib.attrByPath [ "modules" "strobes" ] { enable = false; skills = null; } config;
   printing3d = lib.attrByPath [ "modules" "printing3d" ] { enable = false; skills = null; } config;
 
   # The remaining paths are *parents* of many skills, so merging contents is right.
@@ -215,6 +216,7 @@ let
       speckitInitSkill
     ] ++ lib.optional config.programs.rea.enable config.programs.rea.skills
       ++ lib.optional rootly.enable rootly.skills
+      ++ lib.optional strobes.enable strobes.skills
       ++ lib.optional printing3d.enable printing3d.skills;
   };
 
