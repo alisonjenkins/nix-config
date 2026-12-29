@@ -39,134 +39,49 @@ comment = "Fixed here, but vulnix matches on the version. The duckdb-brotli-cve 
 ["snappy-1.2.1"]
 cve = ["CVE-2023-28115", "CVE-2023-41330"]
 until = "2027-02-25"
-comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library, not Google's snappy compressor. Build-only here as well: pyarrow/arrow-cpp under the font tooling (noto-fonts-color-emoji -> nototools -> afdko)."
+comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library, not Google's snappy compressor. Build-only here as well: pyarrow/arrow-cpp under the font tooling (noto-fonts-color-emoji -> nototools -> afdko). Checked for a fix on 2026-12-29: none applies, since Google snappy is not affected, and its newest release (1.3.1) still falls inside NVD's knplabs range (< 1.4.3), so a bump would not stop the match."
 
 ["snappy-1.2.2"]
 cve = ["CVE-2023-28115", "CVE-2023-41330"]
 until = "2027-02-25"
-comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library, not Google's snappy compressor. Build-only here as well: pyarrow/arrow-cpp under the font tooling (noto-fonts-color-emoji -> nototools -> afdko)."
-
-["snappy-0.4.jar"]
-cve = ["CVE-2023-28115", "CVE-2023-41330"]
-until = "2027-02-25"
-comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library; this is a Java snappy jar fetched into a Gradle/Maven dependency cache."
-
-["snappy-0.4.pom"]
-cve = ["CVE-2023-28115", "CVE-2023-41330"]
-until = "2027-02-25"
-comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library; this is a Java snappy POM fetched into a Gradle/Maven dependency cache."
+comment = "False positive. Both CVEs are for knplabs/snappy, a PHP PDF library, not Google's snappy compressor. Build-only here as well: pyarrow/arrow-cpp under the font tooling (noto-fonts-color-emoji -> nototools -> afdko). Checked for a fix on 2026-12-29: none applies, since Google snappy is not affected, and its newest release (1.3.1) still falls inside NVD's knplabs range (< 1.4.3), so a bump would not stop the match."
 
 ["thrift-0.25.0"]
 cve = ["CVE-2021-24028"]
 until = "2027-02-25"
-comment = "False positive. CVE-2021-24028 is for Facebook's fbthrift, not Apache Thrift. Build-only as well: arrow-cpp under pyarrow, reached through font build tooling and test dependencies."
+comment = "False positive. CVE-2021-24028 is for Facebook's fbthrift, not Apache Thrift. Build-only as well: arrow-cpp under pyarrow, reached through font build tooling and test dependencies. Checked for a fix on 2026-12-29: 0.25.0 is Apache Thrift's newest release and is not affected."
 
 ["memcached-1.6.45"]
 cve = ["CVE-2022-26635"]
 until = "2027-02-25"
-comment = "False positive. CVE-2022-26635 is for php-memcached, not the memcached server. Build-only as well: a test-dependency chain (django -> pymemcache -> python-memcached) under akonadi's build inputs on the installer ISO."
+comment = "False positive. CVE-2022-26635 is for php-memcached, not the memcached server. Build-only as well: a test-dependency chain (django -> pymemcache -> python-memcached) under akonadi's build inputs on the installer ISO. Checked for a fix on 2026-12-29: the memcached server is not affected, so there is nothing to upgrade."
 
 ["avahi-0.8"]
 cve = ["CVE-2021-26720"]
 until = "2027-02-25"
-comment = "False positive. CVE-2021-26720 is in Debian's avahi-daemon-check-dns.sh packaging script, which nixpkgs does not ship. Build-only on the servers too: yazi -> ffmpeg-headless 9 -> rubberband -> openjdk -> cups -> avahi."
+comment = "False positive. CVE-2021-26720 is in Debian's avahi-daemon-check-dns.sh packaging script, which nixpkgs does not ship. Build-only on the servers too: yazi -> ffmpeg-headless 9 -> rubberband -> openjdk -> cups -> avahi. Checked for a fix on 2026-12-29: there is nothing to patch, and avahi has no newer release (0.9 is still at rc5)."
 
 ["libsndfile-1.2.2"]
 cve = ["CVE-2026-37555"]
 until = "2027-02-25"
-comment = "Patched. nixpkgs 26.11 applies CVE-2026-37555.patch, but the derivation uses __structuredAttrs, so its patches sit in __json where vulnix does not look. Drop once vulnix reads structured attrs or libsndfile ships a release with the fix."
-
-["opennlp-2.5.4.pom"]
-cve = ["CVE-2026-42027", "CVE-2026-42440", "CVE-2026-40682", "CVE-2026-82617", "CVE-2026-63317"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches opennlp-tools 2.5.4 for its AI plugin; the freeplane-hardened overlay deletes the jar from the installed package and fails the build if it is gone upstream, so nothing ships it. Drop with that overlay."
-
-["jackson-databind-2.18.3.jar"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches it for the script plugin; the freeplane-hardened overlay replaces the shipped jar with jackson-databind 2.18.12 and fails the build if the old jar is gone upstream. Drop with that overlay step."
-
-["jackson-databind-2.18.3.module"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches it for the script plugin; the freeplane-hardened overlay replaces the shipped jar with jackson-databind 2.18.12 and fails the build if the old jar is gone upstream. Drop with that overlay step."
-
-["jackson-databind-2.18.3.pom"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches it for the script plugin; the freeplane-hardened overlay replaces the shipped jar with jackson-databind 2.18.12 and fails the build if the old jar is gone upstream. Drop with that overlay step."
-
-["jackson-databind-2.20.1.jar"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches it for the AI plugin; the freeplane-hardened overlay replaces the shipped jar with jackson-databind 2.21.9 and fails the build if the old jar is gone upstream. Drop with that overlay step."
-
-["jackson-databind-2.20.1.module"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches it for the AI plugin; the freeplane-hardened overlay replaces the shipped jar with jackson-databind 2.21.9 and fails the build if the old jar is gone upstream. Drop with that overlay step."
-
-["jackson-databind-2.20.1.pom"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Freeplane's Gradle dependency cache fetches it for the AI plugin; the freeplane-hardened overlay replaces the shipped jar with jackson-databind 2.21.9 and fails the build if the old jar is gone upstream. Drop with that overlay step."
-
-["maven-3.1.1.pom"]
-cve = ["CVE-2021-26291"]
-until = "2027-02-25"
-comment = "Build-only. A Maven POM fetched into freeplane's Gradle dependency cache; no Maven jar is in the installed package."
-
-["plexus-archiver-4.2.3.jar"]
-cve = ["CVE-2023-37460"]
-until = "2027-02-25"
-comment = "Build-only. Fetched into freeplane's Gradle dependency cache; not in the installed package."
-
-["plexus-archiver-4.2.3.pom"]
-cve = ["CVE-2023-37460"]
-until = "2027-02-25"
-comment = "Build-only. Fetched into freeplane's Gradle dependency cache; not in the installed package."
-
-["gson-2.3.1.pom"]
-cve = ["CVE-2022-25647"]
-until = "2027-02-25"
-comment = "Build-only. Only this POM is fetched into freeplane's Gradle dependency cache. The installed codeexplorer plugin ships gson 2.13.1, past the 2.8.9 fix."
-
-["commons-compress-1.21.pom"]
-cve = ["CVE-2024-25710"]
-until = "2027-02-25"
-comment = "Build-only. Only this POM is fetched into freeplane's Gradle dependency cache; no commons-compress jar is installed."
-
-["jackson-databind-2.19.0.jar"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Fetched into freeplane's Gradle dependency cache; the installed plugins ship 2.18.12 and 2.21.9 (swapped in by the freeplane-hardened overlay), not 2.19.0."
-
-["jackson-databind-2.19.0.module"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Fetched into freeplane's Gradle dependency cache; the installed plugins ship 2.18.12 and 2.21.9 (swapped in by the freeplane-hardened overlay), not 2.19.0."
-
-["jackson-databind-2.19.0.pom"]
-cve = ["CVE-2026-54512", "CVE-2026-54513"]
-until = "2027-02-25"
-comment = "Build-only. Fetched into freeplane's Gradle dependency cache; the installed plugins ship 2.18.12 and 2.21.9 (swapped in by the freeplane-hardened overlay), not 2.19.0."
+comment = "Patched. nixpkgs 26.11 applies CVE-2026-37555.patch, but the derivation uses __structuredAttrs, so its patches sit in __json where vulnix does not look. Drop once vulnix reads structured attrs or libsndfile ships a release with the fix. Checked on 2026-12-29: download-server-1's derivation still applies CVE-2026-37555.patch, and upstream has no release after 1.2.2."
 
 ["framework-8.0.11.jar"]
 cve = ["CVE-2021-43617", "CVE-2024-52301", "CVE-2025-27515"]
 until = "2027-02-25"
-comment = "False positive. This is the Knopflerfish OSGi framework (org.knopflerfish.kf6:framework) that freeplane runs on; all three CVEs are for PHP Laravel's framework (cpe laravel:framework)."
+comment = "False positive. This is the Knopflerfish OSGi framework (org.knopflerfish.kf6:framework) that freeplane runs on; all three CVEs are for PHP Laravel's framework (cpe laravel:framework). Checked for a fix on 2026-12-29: Knopflerfish is not affected, and freeplane 1.13.5 still uses 8.0.11."
 
 ["framework-8.0.11.pom"]
 cve = ["CVE-2021-43617", "CVE-2024-52301", "CVE-2025-27515"]
 until = "2027-02-25"
-comment = "False positive. This is the Knopflerfish OSGi framework (org.knopflerfish.kf6:framework) that freeplane runs on; all three CVEs are for PHP Laravel's framework (cpe laravel:framework)."
+comment = "False positive. This is the Knopflerfish OSGi framework (org.knopflerfish.kf6:framework) that freeplane runs on; all three CVEs are for PHP Laravel's framework (cpe laravel:framework). Checked for a fix on 2026-12-29: Knopflerfish is not affected, and freeplane 1.13.5 still uses 8.0.11."
 
 ["jline-2.14.6.jar"]
 cve = ["CVE-2026-56740", "CVE-2026-56741"]
 until = "2027-02-25"
-comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes."
+comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes. Checked for a fix on 2026-12-29: it comes with groovy-all 4.0.27, which needs JLine 2 for groovysh, and freeplane 1.13.5 still uses that groovy."
 
 ["jline-2.14.6.pom"]
 cve = ["CVE-2026-56740", "CVE-2026-56741"]
 until = "2027-02-25"
-comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes."
+comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes. Checked for a fix on 2026-12-29: it comes with groovy-all 4.0.27, which needs JLine 2 for groovysh, and freeplane 1.13.5 still uses that groovy."
