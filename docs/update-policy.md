@@ -99,8 +99,11 @@ gate still applies.
 
 An update auto-merges only when all of these pass:
 
-1. **Evaluates and builds.** nix-config: `flake-check`, extended to evaluate
-   every host's toplevel. home-cluster: `flux build` of each Kustomization,
+1. **Evaluates and builds.** nix-config: `flake-check` evaluates the reusable
+   outputs and the aarch64 hosts, `cve-scan` evaluates every host, and on the
+   nightly flake.lock PR `flake-check` also builds the five servers (the
+   `build-servers` list in `build-and-cache.yaml`). Desktops are only built
+   after the merge. home-cluster: `flux build` of each Kustomization,
    `helm template` of each changed HelmRelease, and `kubeconform` against the
    schemas.
 2. **Workflow hygiene.** `actionlint` and `zizmor` pass on any changed

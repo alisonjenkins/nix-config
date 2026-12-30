@@ -638,6 +638,26 @@ in
     calibre = prev.calibre.overrideAttrs { doInstallCheck = false; };
   };
 
+  # Prowlarr 3.2.1's global.json asks for .NET SDK 10.0.405, but nixos-26.11
+  # still ships 10.0.404 (release-26.11 has 405, the channel has not caught
+  # up), so the build stops at "A compatible .NET SDK was not found". The
+  # same substitution nixpkgs carried for 3.1.0 (404 -> 403). A feature-band
+  # patch release is safe to build with. It switches itself off once the
+  # SDK reaches 405. Applied by download-server-1. See pins/registry.json.
+  prowlarr-dotnet-sdk = final: prev: {
+    prowlarr =
+      if final.lib.versionOlder final.dotnetCorePackages.sdk_10_0.version "10.0.405" then
+        prev.prowlarr.overrideAttrs (old: {
+          src = old.src.overrideAttrs (src: {
+            postPatch = (src.postPatch or "") + ''
+              substituteInPlace global.json \
+                --replace-fail '"10.0.405"' '"${final.dotnetCorePackages.sdk_10_0.version}"'
+            '';
+          });
+        })
+      else prev.prowlarr;
+  };
+
   # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
   # producing 0-byte files. This overlay used to pin a kernel.org snapshot
   # (20260514) for the AMD GC 12.0.1 (gfx1201, RX 9070 XT) firmware before a
@@ -780,96 +800,66 @@ in
     });
   };
 
-  # Freeplane 1.13.2 bundles Java libraries with open CVEs; this overlay fixes
-  # the installed plugins after the build. Each step fails the build when the
-  # jar it expects is gone, so the overlay cannot go stale silently.
+  # Freeplane 1.13.2 pulls Java libraries with open CVEs into its Gradle
+  # dependency cache (mitmCache), and vulnix scans that cache as part of the
+  # derivation closure. This overlay changes the Gradle build so they are
+  # never fetched, and regenerates the cache (freeplane-deps.json):
   #
-  # - The AI plugin's opennlp-tools 2.5.4 (CVE-2026-42027, -42440, -40682,
-  #   -82617) is deleted. Only langchain4j's DocumentBySentenceSplitter loads
-  #   opennlp classes and the plugin never uses it.
-  # - jackson-databind (CVE-2026-54512, -54513) is swapped for the fixed
-  #   release on the same minor line, with jackson-core, -annotations and
-  #   -dataformat-yaml moved alongside, since Jackson expects one version
-  #   across its modules: 2.18.3 -> 2.18.12 in the script plugin, 2.20.1 ->
-  #   2.21.9 in the AI plugin. Each plugin's OSGi Bundle-ClassPath names the
-  #   jar files, so the manifest is rewritten to match.
+  # - The ospackage (.deb), OWASP dependency-check, ben-manes versions and
+  #   use-latest-versions plugins are dropped. The Nix build never runs their
+  #   tasks, and they alone brought in maven 3.1.1, plexus-archiver 4.2.3,
+  #   commons-compress 1.21, gson 2.3.1 and jackson-databind 2.19.0.
+  # - opennlp-tools 2.5.4 (CVE-2026-42027, -42440, -40682, -82617, -63317) is
+  #   excluded. The AI plugin gets it only through langchain4j, whose
+  #   DocumentBySentenceSplitter is the one class that loads it, and the plugin
+  #   never uses that splitter.
+  # - jackson (CVE-2026-54512, -54513) is resolved to the fixed release on the
+  #   same minor line, every module together: 2.18.x -> 2.18.12 (the script
+  #   plugin, through groovy) and 2.20.x -> 2.21.9 (the AI plugin, through
+  #   langchain4j; jackson-annotations 2.20 -> 2.21).
   #
-  # The Gradle cache still fetches the old jars at build time, which is why
-  # pins/vulnix-whitelist.toml carries their poms and jars. Drop each step and
-  # its whitelist entries once freeplane ships a fixed version.
+  # postFixup fails the build if opennlp or an affected jackson jar is ever
+  # installed again. After a freeplane bump, regenerate freeplane-deps.json
+  # from the repo root with
+  #   $(nix build --no-link --print-out-paths \
+  #     .#nixosConfigurations.ali-desktop.pkgs.freeplane.mitmCache.updateScript)
+  # Drop each step once freeplane itself ships it.
   # postFixup, not postInstall: the package runs postInstall twice.
-  freeplane-hardened = _final: prev:
-    let
-      maven = path: artifact: version: hash:
-        prev.fetchurl {
-          url = "https://repo1.maven.org/maven2/com/fasterxml/jackson/${path}/${artifact}/${version}/${artifact}-${version}.jar";
-          inherit hash;
-        };
-      # Hashes checked against the .sha1 Maven Central publishes.
-      databind-2_18 = maven "core" "jackson-databind" "2.18.12" "sha256-ArYtZIGbwdutfxGVyAX5UKs9zu8aR50OnFXZm3oEwlU=";
-      core-2_18 = maven "core" "jackson-core" "2.18.12" "sha256-Nnr7S+PvqKFjYgC1+u+2fX0KG3MPZOxVqXEinLZzvCM=";
-      annotations-2_18 = maven "core" "jackson-annotations" "2.18.12" "sha256-FDuU3YyqPV60QXZy99AEcs7DNibLyw/TXwYW3g28yr8=";
-      yaml-2_18 = maven "dataformat" "jackson-dataformat-yaml" "2.18.12" "sha256-qayYrw4KPj8ulJGruLVaG0MUFTl85OXiFWInVaRQaHE=";
-      databind-2_21 = maven "core" "jackson-databind" "2.21.9" "sha256-q4DMH8pGNaC/wkBrCr4UfPJAf5T7up0tHgSCfJZyGQQ=";
-      core-2_21 = maven "core" "jackson-core" "2.21.9" "sha256-dVzn/gblSo1hzlL5HTkyTaF6hU/43ruwxVORKowwSgA=";
-      # From 2.20 on, jackson-annotations carries only the minor version.
-      annotations-2_21 = maven "core" "jackson-annotations" "2.21" "sha256-U8oIX0oVD3A/SeGqvZNb0DtD4eo9VdE1Q4KSryLO9Ws=";
-    in
-    {
-      freeplane = prev.freeplane.overrideAttrs (old: {
-        postFixup = (old.postFixup or "") + ''
-          plugins="$out/share/freeplane/plugins"
+  freeplane-hardened = final: prev: {
+    freeplane = prev.freeplane.overrideAttrs (finalAttrs: old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace build.gradle \
+          --replace-fail "id 'com.netflix.nebula.ospackage' version '11.11.2'" "" \
+          --replace-fail "id 'org.owasp.dependencycheck' version '12.1.2' apply false" "" \
+          --replace-fail "id 'se.patrikerdes.use-latest-versions' version '0.2.18'  apply false" "" \
+          --replace-fail "id 'com.github.ben-manes.versions' version '0.52.0'  apply false" "" \
+          --replace-fail "apply plugin: 'org.owasp.dependencycheck'" "" \
+          --replace-fail "apply plugin: 'com.github.ben-manes.versions'" "" \
+          --replace-fail "apply plugin: 'se.patrikerdes.use-latest-versions'" ""
+        substituteInPlace dist.gradle \
+          --replace-fail "apply from: './linux-packages.gradle'" "" \
+          --replace-fail "dependsOn freeplaneDeb" ""
+        cat ${./freeplane-pin-deps.gradle} >> build.gradle
+      '';
 
-          stale() {
-            echo "freeplane-hardened: $1; drop that step from this overlay and its vulnix-whitelist entries" >&2
-            exit 1
-          }
+      mitmCache = final.gradle_9.fetchDeps {
+        pkg = finalAttrs.finalPackage;
+        data = ./freeplane-deps.json;
+      };
 
-          ai_lib="$plugins/org.freeplane.plugin.ai/lib"
-          [ -e "$ai_lib/opennlp-tools-2.5.4.jar" ] \
-            || stale "the AI plugin no longer ships opennlp-tools-2.5.4.jar"
-          rm -- "$ai_lib/opennlp-tools-2.5.4.jar"
-
-          # swap <plugin> <old jar name> <new jar>: replaces the jar and
-          # renames it in that plugin's Bundle-ClassPath.
-          swap() {
-            local dir="$plugins/$1" new_name
-            new_name="$(stripHash "$3")"
-            [ -e "$dir/lib/$2" ] || stale "$1 no longer ships $2"
-            rm -- "$dir/lib/$2"
-            install -m 0444 -- "$3" "$dir/lib/$new_name"
-            # Manifest lines are folded at 72 bytes with a leading space on
-            # each continuation: unfold, rename, refold, keeping CRLF.
-            LC_ALL=C awk -v old="lib/$2" -v new="lib/$new_name" '
-              { sub(/\r$/, "") }
-              /^ / && NR > 1 { line = line substr($0, 2); next }
-              NR > 1 { emit(line) }
-              { line = $0 }
-              END { emit(line) }
-              function emit(l,  i) {
-                i = index(l, old)
-                if (i) l = substr(l, 1, i - 1) new substr(l, i + length(old))
-                printf "%s\r\n", substr(l, 1, 72)
-                for (l = substr(l, 73); l != ""; l = substr(l, 72))
-                  printf " %s\r\n", substr(l, 1, 71)
-              }
-            ' "$dir/META-INF/MANIFEST.MF" > manifest.tmp
-            grep -qF "lib/$new_name" <(tr -d '\r\n ' < manifest.tmp) \
-              || stale "$1's Bundle-ClassPath does not list $2"
-            install -m 0444 -- manifest.tmp "$dir/META-INF/MANIFEST.MF"
-            rm -- manifest.tmp
-          }
-
-          swap org.freeplane.plugin.script jackson-databind-2.18.3.jar ${databind-2_18}
-          swap org.freeplane.plugin.script jackson-core-2.18.3.jar ${core-2_18}
-          swap org.freeplane.plugin.script jackson-annotations-2.18.3.jar ${annotations-2_18}
-          swap org.freeplane.plugin.script jackson-dataformat-yaml-2.18.3.jar ${yaml-2_18}
-          swap org.freeplane.plugin.ai jackson-databind-2.20.1.jar ${databind-2_21}
-          swap org.freeplane.plugin.ai jackson-core-2.20.1.jar ${core-2_21}
-          swap org.freeplane.plugin.ai jackson-annotations-2.20.jar ${annotations-2_21}
-        '';
-      });
-    };
+      postFixup = (old.postFixup or "") + ''
+        bad=$(find "$out/share/freeplane" -name '*.jar' \( -name 'opennlp-*' \
+          -o -name 'jackson-*-2.18.[0-9].jar' -o -name 'jackson-*-2.18.1[01].jar' \
+          -o -name 'jackson-*-2.19*.jar' -o -name 'jackson-*-2.20*.jar' \
+          -o -name 'jackson-*-2.21.[0-8].jar' \))
+        if [ -n "$bad" ]; then
+          echo "freeplane-hardened: affected jars are installed again:" >&2
+          echo "$bad" >&2
+          exit 1
+        fi
+      '';
+    });
+  };
 
   snapper = final: _prev: {
     snapper = _prev.snapper.overrideAttrs (oldAttrs: {

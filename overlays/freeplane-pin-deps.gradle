@@ -1,0 +1,19 @@
+
+// Added by the freeplane-hardened overlay (overlays/default.nix).
+allprojects {
+  configurations.configureEach {
+    exclude group: 'org.apache.opennlp'
+    resolutionStrategy.eachDependency { d ->
+      if (d.requested.group.startsWith('com.fasterxml.jackson')) {
+        def v = d.requested.version ?: ''
+        if (v.startsWith('2.18.')) {
+          d.useVersion('2.18.12')
+        } else if (v == '2.20') {
+          d.useVersion('2.21')
+        } else if (v.startsWith('2.20.')) {
+          d.useVersion('2.21.9')
+        }
+      }
+    }
+  }
+}
