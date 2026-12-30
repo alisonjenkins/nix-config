@@ -303,7 +303,7 @@
       "reviewed": "2026-12-26",
       "review_by": "2027-02-09",
       "reason": "duckdb 1.5.5 vendors brotli 1.1.0, which has CVE-2026-111497 (out-of-bounds write in the decoder, in CISA's known exploited list). Fixed upstream in 2.0.1; the 1.5 backport, duckdb/duckdb#29389, and the nixpkgs update to 2.0.1, NixOS/nixpkgs#579495, were both open on 2026-12-26. duckdb is build-only here, a test dependency of python narwhals. The override makes ali-desktop build ceph and qemu itself instead of fetching them.",
-      "removal": "Delete the duckdb-brotli-cve overlay, its line in modules/base/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.python3Packages.duckdb. Delete the duckdb-1.5.5 entry in pins/vulnix-whitelist.toml only once nixpkgs has moved past 1.5.5: vulnix matches on the version, so it still flags a 1.5.5 with the fix backported.",
+      "removal": "Delete the duckdb-brotli-cve overlay (with it goes its calibre doInstallCheck override), its line in modules/base/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.python3Packages.duckdb. Delete the duckdb-1.5.5 entry in pins/vulnix-whitelist.toml only once nixpkgs has moved past 1.5.5: vulnix matches on the version, so it still flags a 1.5.5 with the fix backported.",
       "upstream": "https://github.com/NixOS/nixpkgs/pull/579495",
       "probe": {
         "type": "command",
