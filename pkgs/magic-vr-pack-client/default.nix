@@ -80,6 +80,8 @@ stdenvNoCC.mkDerivation {
     # Drawings for the Building School quests. KubeJS loads kubejs/assets as a
     # resource pack; gen.py's PICTURE_PATH must match this path.
     python3 -I ${../magic-vr-pack-server/quests/pictures.py} overrides/kubejs/assets/magic_vr_pack/textures/school
+    # Same data fixes as the server, for single-player worlds.
+    cp -r --no-preserve=mode ${server}/kubejs/data overrides/kubejs/
     # Same L2 Hostility settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/l2configs/l2hostility-server.toml overrides/config/l2configs/l2hostility-server.toml
     # Same Crimson Cult settings as the server, for single-player worlds.
