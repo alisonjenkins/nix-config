@@ -438,6 +438,8 @@ in {
       inputs.sops-nix.darwinModules.sops
       self.darwinModules.darwin-nix-maintenance
       self.darwinModules.niks3-cache-push
+      self.darwinModules.ncro
+      { modules.ncro.enable = true; }
       self.darwinModules.github-actions-runner
       ({ config, ... }: {
         sops = {

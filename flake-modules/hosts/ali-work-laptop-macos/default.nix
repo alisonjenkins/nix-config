@@ -51,6 +51,8 @@ in {
     system = darwinSystem;
     modules = [
       self.darwinModules.darwin-nix-maintenance
+      self.darwinModules.ncro
+      { modules.ncro.enable = true; }
       # Host-specific configuration (inlined from configuration.nix)
       ({ pkgs, inputs, username, hostname, ... }: {
         environment = {
