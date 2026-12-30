@@ -119,6 +119,8 @@ EPSS_BATCH = 50
 OSV_URL = "https://api.osv.dev/v1/query"
 OSV_TRIES = 3  # rides out a short outage; a lasting one only keeps findings
 OSV_PARALLEL = 8
+OSV_GIVE_UP = 5  # crates failing in a row: OSV is down, stop asking
+OSV_DEADLINE = 600  # seconds for all lookups; this is a required check
 FETCH_TIMEOUT = 60
 
 Key = tuple[str, str]
@@ -133,6 +135,15 @@ class Finding:
     drvs: tuple[str, ...] = ()
     hosts: tuple[str, ...] = ()
     runtime: str = ""  # "runtime", "build", "unknown", or "" without runtime data
+    crate: bool = False  # a Rust crate source: statically linked, so never named in a runtime closure
+    advisory: str = ""  # kind of an OSV advisory vulnix did not report; "" for a vulnix finding
+
+
+@dataclass(frozen=True)
+class Advisory:
+    id: str
+    ids: frozenset[str]  # the id and every alias
+    kind: str  # "vulnerability" fails the gate; unsound, unmaintained, notice, moderate, low do not
 
 
 @dataclass
@@ -152,6 +163,7 @@ def read_report(path: Path) -> list[dict]:
     return data
 
 
+CRATE_URL = re.compile(r"https://(?:crates\.io/api/v1|static\.crates\.io)/crates/([^/\"\\]+)/([^/\"\\]+)/download")
 DRV_NAME = re.compile(r"^[0-9a-z]{32}-(.+)\.drv$")
 
 
@@ -209,50 +221,168 @@ def _post_json(url: str, body: dict):
         return json.load(resp)
 
 
-def osv_ids(name: str, version: str) -> set[str] | None:
-    """Ids and aliases OSV lists for this crate version; None when it cannot say."""
+def advisories(vulns: list[dict]) -> list[Advisory]:
+    """OSV records as advisories: records sharing an id or alias are one."""
+    groups: list[tuple[set[str], list[dict]]] = []
+    for vuln in vulns:
+        if vuln.get("withdrawn"):
+            continue
+        ids, records = {vuln["id"], *(vuln.get("aliases") or [])}, [vuln]
+        for group in [g for g in groups if g[0] & ids]:
+            ids |= group[0]
+            records += group[1]
+            groups.remove(group)
+        groups.append((ids, records))
+    out = []
+    for ids, records in groups:
+        rank = {"CVE": 0, "RUSTSEC": 1}
+        ident = min(ids, key=lambda i: (rank.get(i.split("-")[0], 2), i))
+        info = sorted(
+            a["database_specific"]["informational"]
+            for r in records for a in r.get("affected", [])
+            if (a.get("database_specific") or {}).get("informational")
+        )
+        severity = {(r.get("database_specific") or {}).get("severity") for r in records} - {None}
+        if severity & {"HIGH", "CRITICAL"}:
+            kind = "vulnerability"
+        elif info:
+            kind = info[0]
+        elif severity:
+            kind = "moderate" if "MODERATE" in severity else "low"
+        else:
+            kind = "vulnerability"
+        out.append(Advisory(ident, frozenset(ids), kind))
+    return out
+
+
+def osv_query(name: str, version: str) -> list[Advisory] | None:
+    """What OSV lists for this crate version; None when it cannot say."""
     query = {"package": {"name": name, "ecosystem": "crates.io"}, "version": version}
-    ids: set[str] = set()
+    vulns: list[dict] = []
     token, failures = None, 0
     while True:
         try:
             data = _post_json(OSV_URL, query | ({"page_token": token} if token else {}))
-            for vuln in data.get("vulns", []):
-                ids.update([vuln["id"], *(vuln.get("aliases") or [])])
+            vulns += data.get("vulns", [])
             token = data.get("next_page_token")
+            if not token:
+                return advisories(vulns)
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
             failures += 1
             if failures >= OSV_TRIES:
-                print(f"notice: OSV did not answer for {name} {version} ({e!r}); its findings are kept")
+                print(f"notice: OSV did not answer for {name} {version} ({e!r})", file=sys.stderr)
                 return None
             time.sleep(2 ** failures)
-            continue
-        if not token:
-            return ids
 
 
-def fetch_osv(crates: set[tuple[str, str]]) -> dict[tuple[str, str], set[str]]:
+def fetch_osv(crates: set[tuple[str, str]]) -> dict[tuple[str, str], list[Advisory]]:
+    """Advisories per crate; a crate without an answer has no entry."""
+    deadline = time.monotonic() + OSV_DEADLINE
+    in_a_row = 0
+
+    def ask(crate):
+        nonlocal in_a_row
+        if in_a_row >= OSV_GIVE_UP or time.monotonic() > deadline:
+            return None
+        answer = osv_query(*crate)
+        in_a_row = 0 if answer is not None else in_a_row + 1
+        return answer
+
     wanted = sorted(crates)
     with ThreadPoolExecutor(OSV_PARALLEL) as pool:
-        answers = pool.map(lambda c: osv_ids(*c), wanted)
-        return {c: ids for c, ids in zip(wanted, answers) if ids is not None}
+        return {c: a for c, a in zip(wanted, pool.map(ask, wanted)) if a is not None}
 
 
-def read_osv(path: Path) -> dict[tuple[str, str], set[str]]:
-    """The "osv" object of an --intel file: {"name version": [id or alias...]}."""
-    return {tuple(k.split(" ", 1)): set(v) for k, v in json.loads(path.read_text()).get("osv", {}).items()}
+def read_osv(path: Path) -> dict[tuple[str, str], list[Advisory]]:
+    """The "osv" object of an --intel file: {"name version": [advisory...]}.
+
+    An advisory is {"id", "ids", "kind"}, or just an id for a vulnerability.
+    """
+    def one(a) -> Advisory:
+        if isinstance(a, str):
+            return Advisory(a, frozenset([a]), "vulnerability")
+        return Advisory(a["id"], frozenset(a["ids"]), a["kind"])
+
+    osv = json.loads(path.read_text()).get("osv", {})
+    return {tuple(k.split(" ", 1)): [one(a) for a in v] for k, v in osv.items()}
+
+
+def crate_sources(closures: dict[str, set[str]]) -> tuple[dict[tuple[str, str], str], set[str]]:
+    """(name, version) -> tarball derivation, for every crates.io source in these closures,
+    and the tarball derivations that could not be read.
+
+    A vendored set (fetchCargoVendor's -vendor derivations) has no per-crate
+    derivation, so its crates are not seen.
+    """
+    out, unreadable = {}, set()
+    for path in sorted(set().union(*closures.values())):
+        name = drv_name(path)
+        if not name or not (name.startswith("crate-") and name.endswith(".tar.gz")):
+            continue
+        try:
+            text = Path(path).read_text(errors="replace")
+        except OSError:
+            unreadable.add(path)
+            continue
+        m = CRATE_URL.search(text)
+        if m:
+            out[m.group(1), m.group(2)] = path
+    return out, unreadable
+
+
+def accepted(path: Path | None, today: dt.date) -> list[tuple[str, set[str]]]:
+    """(selector, ids) of the whitelist entries still in date."""
+    if not path:
+        return []
+    out = []
+    for name, entry in read_whitelist(path).items():
+        until = as_date(entry.get("until"))
+        cves = entry.get("cve") or []
+        if until and until > today:
+            out.append((name, {cves} if isinstance(cves, str) else set(cves)))
+    return out
+
+
+def advisory_items(sources, osv, report: list[dict], whitelist) -> list[dict]:
+    """Report items, shaped like vulnix's, for the advisories the report lacks.
+
+    vulnix drops accepted CVEs itself; here the whitelist is applied by hand.
+    """
+    reported = {
+        (i.get("pname") or i["name"], i.get("version") or "", c)
+        for i in report for c in i.get("affected_by", [])
+    }
+    out = []
+    for (name, version), drv in sources.items():
+        for adv in osv.get((name, version), []):
+            if any((name, version, i) in reported for i in adv.ids):
+                continue
+            if any(sel in (name, f"{name}-{version}") and ids & adv.ids for sel, ids in whitelist):
+                continue
+            out.append({
+                "name": f"{name}-{version}", "pname": name, "version": version,
+                "affected_by": [adv.id], "derivation": drv, "advisory": adv.kind, "crate": True,
+            })
+    return out
 
 
 def drop_clashes(reports: list[list[dict]], crates, osv) -> list[str]:
-    """Remove from each report the CVEs OSV does not list for that crate version."""
+    """Remove from each report the CVEs OSV does not list for that crate version.
+
+    What stays on a crate is marked as one.
+    """
     dropped = set()
     for item in (i for report in reports for i in report):
         key = (item.get("pname") or item["name"], item.get("version") or "")
-        if key not in crates or key not in osv:
+        if key not in crates:
             continue
+        item["crate"] = True
+        if key not in osv:
+            continue
+        listed = set().union(*(a.ids for a in osv[key]))
         cves = item.get("affected_by", [])
-        item["affected_by"] = [c for c in cves if c in osv[key]]
-        dropped.update(f"{key[0]} {key[1]} {c}" for c in cves if c not in osv[key])
+        item["affected_by"] = [c for c in cves if c in listed]
+        dropped.update(f"{key[0]} {key[1]} {c}" for c in cves if c not in listed)
     return sorted(dropped)
 
 
@@ -276,12 +406,18 @@ def load(data: list[dict]) -> dict[Key, Finding]:
     versions: dict[Key, set[str]] = {}
     drvs: dict[Key, set[str]] = {}
     scores: dict[Key, float | None] = {}
+    advisory: dict[Key, str] = {}
+    packages: set[Key] = set()  # keys a non-crate derivation also carries
     for item in data:
         pname = item.get("pname") or item["name"]
         for cve in item.get("affected_by", []):
             key = (pname, cve)
             versions.setdefault(key, set()).add(item.get("version") or "")
             drvs.setdefault(key, set())
+            if not item.get("crate"):
+                packages.add(key)
+            if item.get("advisory"):
+                advisory[key] = item["advisory"]
             if item.get("derivation"):
                 drvs[key].add(item["derivation"])
             score = (item.get("cvssv3_basescore") or {}).get(cve)
@@ -290,7 +426,10 @@ def load(data: list[dict]) -> dict[Key, Finding]:
             else:
                 scores.setdefault(key, None)
     return {
-        key: Finding(key[0], key[1], scores[key], tuple(sorted(versions[key])), tuple(sorted(drvs[key])))
+        key: Finding(
+            key[0], key[1], scores[key], tuple(sorted(versions[key])), tuple(sorted(drvs[key])),
+            crate=key not in packages, advisory=advisory.get(key, ""),
+        )
         for key in versions
     }
 
@@ -352,7 +491,9 @@ def classify(findings: dict[Key, Finding], runtime: dict[str, set[str]]) -> dict
     out = {}
     for key, f in findings.items():
         known = [h for h in f.hosts if h in runtime]
-        if any(in_runtime(f.pname, runtime[h]) for h in known):
+        if f.crate:
+            where = "unknown"  # linked into a binary, under that binary's name
+        elif any(in_runtime(f.pname, runtime[h]) for h in known):
             where = "runtime"
         elif f.hosts and len(known) == len(f.hosts):
             where = "build"
@@ -424,7 +565,7 @@ def check_whitelist(path: Path, today: dt.date) -> list[str]:
         cves = entry.get("cve")
         if isinstance(cves, str):
             cves = [cves]
-        if not cves or not all(isinstance(c, str) and c.startswith("CVE-") for c in cves):
+        if not cves or not all(isinstance(c, str) and c.startswith(("CVE-", "RUSTSEC-", "GHSA-")) for c in cves):
             errors.append(f"{where}: needs a non-empty cve list")
         comment = entry.get("comment")
         if isinstance(comment, list):
@@ -492,6 +633,8 @@ class Gate:
             out.append(f"EPSS {epss:.0%}")
         if f.score is not None and f.score >= self.threshold:
             out.append(f"CVSS {f.score:.1f}")
+        if f.advisory == "vulnerability":
+            out.append("security advisory for this crate version")
         return out
 
     def fails(self, f: Finding) -> bool:
@@ -587,6 +730,12 @@ def compare(
     )
 
 
+def advisory_url(ident: str) -> str:
+    if ident.startswith("CVE-"):
+        return f"https://nvd.nist.gov/vuln/detail/{ident}"
+    return f"https://osv.dev/vulnerability/{ident}"
+
+
 def fmt_score(score: float | None) -> str:
     return "unscored" if score is None else f"{score:.1f}"
 
@@ -611,8 +760,8 @@ def table(findings: list[Finding], gate: Gate, all_hosts: list[str]) -> list[str
         row = [
             f.pname,
             ", ".join(f.versions),
-            f"[{f.cve}](https://nvd.nist.gov/vuln/detail/{f.cve})",
-            fmt_score(f.score),
+            f"[{f.cve}]({advisory_url(f.cve)})",
+            f.advisory if f.advisory and f.score is None else fmt_score(f.score),
         ]
         if gate.intel.used:
             epss = gate.intel.epss.get(f.cve)
@@ -643,12 +792,10 @@ def host_table(res: Result, base: dict[Key, Finding], head: dict[Key, Finding], 
 
 
 def criteria(gate: Gate) -> str:
+    scores = f"CVSSv3 {gate.threshold:.1f}+"
     if gate.intel.used and not gate.intel.error:
-        return (
-            f"CVSSv3 {gate.threshold:.1f}+, in CISA KEV, or EPSS "
-            f"{gate.epss_threshold:.0%}+"
-        )
-    return f"CVSSv3 {gate.threshold:.1f}+"
+        scores += f", in CISA KEV, or EPSS {gate.epss_threshold:.0%}+"
+    return f"{scores}, or a Rust crate advisory"
 
 
 def summary(res: Result, gate: Gate, base=None, head=None, all_hosts=(), lapsed=()) -> str:
@@ -712,7 +859,7 @@ def summary(res: Result, gate: Gate, base=None, head=None, all_hosts=(), lapsed=
             "",
         ]
     if res.unscored:
-        out += ["### New, not yet scored by NVD (not failing)", "", *tbl(res.unscored), ""]
+        out += ["### New, not scored (not failing)", "", *tbl(res.unscored), ""]
     if res.below:
         out += ["### New, below the gate (not failing)", "", *tbl(res.below), ""]
     if res.exploited_open:
@@ -740,16 +887,19 @@ def as_json(f: Finding, gate: Gate) -> dict:
         "drvs": list(f.drvs),
         "hosts": list(f.hosts),
         "runtime": f.runtime,
+        "crate": f.crate,
+        "advisory": f.advisory,
         "alert": gate.fails(f),
         "reasons": gate.reasons(f),
     }
 
 
-def write_json(path: Path, gate: Gate, all_hosts, sections: dict[str, list[Finding]]) -> None:
+def write_json(path: Path, gate: Gate, all_hosts, sections: dict[str, list[Finding]], osv_error=None) -> None:
     data = {
         "threshold": gate.threshold,
         "epss_threshold": gate.epss_threshold,
         "intel_error": gate.intel.error,
+        "osv_error": osv_error,
         "hosts": list(all_hosts),
         **{name: [as_json(f, gate) for f in fs] for name, fs in sections.items()},
     }
@@ -837,8 +987,22 @@ def main(argv: list[str] | None = None) -> int:
                 for host, paths in read_closures(directory).items():
                     closures.setdefault(host, set()).update(paths)
         crates = crate_items(reports, closures)
-        osv = read_osv(args.intel) if args.intel else fetch_osv(crates) if args.fetch_intel else {}
+        # One entry per report: its side's closures say which crates it has.
+        sides = [args.head_closures] if args.status else [args.base_closures, args.head_closures]
+        found = [crate_sources(read_closures(d)) if d else ({}, set()) for d in sides]
+        sources = [s for s, _ in found]
+        wanted = crates.union(*sources)
+        osv = read_osv(args.intel) if args.intel else fetch_osv(wanted) if args.fetch_intel else {}
         dropped = drop_clashes(reports, crates, osv)
+        whitelist = accepted(args.whitelist, args.today)
+        for report_, side in zip(reports, sources):
+            report_ += advisory_items(side, osv, report_, whitelist)
+        unanswered = len(wanted - osv.keys()) if args.intel or args.fetch_intel else 0
+        unanswered += len(set().union(*(u for _, u in found)))
+        osv_error = (
+            f"OSV advisories not checked for {unanswered} Rust crate(s); "
+            "an advisory on them would not show" if unanswered else None
+        )
         if args.status:
             base, head = {}, load(reports[0])
         else:
@@ -887,13 +1051,15 @@ def main(argv: list[str] | None = None) -> int:
             "open": sorted(head.values(), key=gate.order),
         }
         rc = 1 if res.failing or lapsed else 0
+    if osv_error:
+        report = f"> [!WARNING]\n> {osv_error}.\n\n{report}"
     report += clash_note(dropped)
     print(report)
     for path in args.summary:
         with path.open("a") as fh:
             fh.write(report + "\n")
     if args.json:
-        write_json(args.json, gate, all_hosts, sections)
+        write_json(args.json, gate, all_hosts, sections, osv_error)
     return rc
 
 
