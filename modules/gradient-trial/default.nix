@@ -217,10 +217,14 @@ in
           serviceConfig = {
             CPUWeight = 50;
             IOWeight = 50;
+            # Gradient lists the host's addresses over netlink before it
+            # allows any outgoing request. Appends to the module's list.
+            RestrictAddressFamilies = [ "AF_NETLINK" ];
           };
         };
 
         gradient-worker.serviceConfig = {
+          RestrictAddressFamilies = [ "AF_NETLINK" ];
           # Evaluation runs in this unit, outside the nix-daemon memory cap.
           MemoryHigh = "40G";
           MemoryMax = "48G";
