@@ -86,6 +86,7 @@ in {
       self.nixosModules.hardware-scarlett-mixer
       self.nixosModules.hardware-aquaero-ctl
       self.nixosModules.rocm
+      self.nixosModules.servers
       self.nixosModules.sunshine
       self.nixosModules.tts
       self.nixosModules.vr
@@ -473,6 +474,21 @@ in {
         # (load ~79, CPU PSI some avg60 ~51%) and made the neotest check flake.
         nix.settings.cores = 8;
         nix.settings.max-jobs = 4;
+
+        # SMART data for home-cluster's disk-health alerts, LAN only (the port
+        # is opened on enp16s0 below). The other exporters stay off.
+        modules.servers = {
+          enable = true;
+          openPrometheusFirewallPort = false;
+          prometheus = {
+            nodeExporter.enable = false;
+            systemdExporter.enable = false;
+            smartctlExporter.enable = true;
+          };
+        };
+        # NVMe only: every internal disk is one, and an unplugged USB stick
+        # would otherwise alert as a missing disk.
+        services.prometheus.exporters.smartctl.extraFlags = [ "--smartctl.device-include=^nvme" ];
 
         # Adds to the profiles that modules.desktop enables.
         modules.kernelTuning.profiles = [ "gaming" ];
@@ -1068,6 +1084,7 @@ in {
               22 # SSH over LAN and tailnet
               # 29087
             ];
+            interfaces.enp16s0.allowedTCPPorts = [ 9633 ]; # smartctl exporter
           };
 
           interfaces = {

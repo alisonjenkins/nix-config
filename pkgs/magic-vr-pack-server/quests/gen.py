@@ -850,9 +850,13 @@ def natural():
         deps="natural_start")
     c.q("witch_oven", "The Witch's Oven", "i:enchanted:witch_oven", "Craft a Witch's Oven.")
     c.q("distillery", "The Distillery", "i:enchanted:distillery", "Craft a Distillery.")
-    c.q("kettle", "The Kettle", "i:enchanted:kettle", "Craft a Kettle.", deps="witch_oven")
-    c.q("witch_cauldron", "The Witch's Cauldron", "i:enchanted:witch_cauldron", "Craft a Witch's Cauldron.",
-        deps="witch_oven")
+    c.q("kettle", "The Kettle", "i:enchanted:kettle",
+        "Craft a Kettle. All Enchanted brewing happens here: fill it with a bucket of water, put a fire, campfire or "
+        "lava underneath, then drop ingredients in one at a time, in recipe order.", deps="witch_oven")
+    c.q("witch_cauldron", "The Witch's Cauldron", "i:enchanted:witch_cauldron",
+        "Decoration only for now: Enchanted is reworking this block, so it holds no water and brews nothing. Use the "
+        "Kettle instead. To make one, use Anointing Paste on a normal cauldron, then pick it up with a pickaxe.",
+        deps="witch_oven", optional=True)
     c.q("ritual_chalk", "Ritual Chalk", "i:enchanted:ritual_chalk", "Craft ritual chalk.", deps="witch_altar")
     c.q("mutandis", "Mutandis", "i:enchanted:mutandis*4", "Brew four Mutandis.", deps="witch_oven")
     c.q("poppet", "A Poppet", "i:enchanted:poppet", "Craft a poppet.", deps="distillery")
