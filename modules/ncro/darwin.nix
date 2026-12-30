@@ -11,7 +11,7 @@ in
     services.ncro = {
       enable = true;
       # The upstream darwin module does not default to its own flake's package.
-      package = inputs.ncro.packages.${pkgs.stdenv.hostPlatform.system}.ncro;
+      package = import ./package.nix { inherit inputs pkgs; };
       # launchd appends to one log file that nothing rotates.
       settings = common.settings // {
         logging = common.settings.logging // { level = "warn"; };

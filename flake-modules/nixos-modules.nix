@@ -1,7 +1,7 @@
 { inputs, self, ... }: {
   flake.nixosModules = {
     ncro = {
-      imports = [ inputs.ncro.nixosModules.ncro ../modules/ncro ];
+      imports = [ inputs.ncro.nixosModules.ncro (import ../modules/ncro { inherit inputs; }) ];
     };
 
     # Core modules

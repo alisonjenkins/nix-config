@@ -1,4 +1,5 @@
-{ config, lib, ... }:
+{ inputs }:
+{ config, lib, pkgs, ... }:
 let
   cfg = config.modules.ncro;
   common = import ./common.nix { inherit lib cfg; };
@@ -15,6 +16,7 @@ in
 
     services.ncro = {
       enable = true;
+      package = import ./package.nix { inherit inputs pkgs; };
       inherit (common) settings;
       # The host already trusts these keys.
       addUpstreamPublicKeys = false;
