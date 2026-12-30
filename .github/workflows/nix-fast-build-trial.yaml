@@ -1,0 +1,48 @@
+# Side-by-side trial of nix-fast-build for the desktop closures. Manual only; the
+# nightly in build-and-cache.yaml is unchanged. `build` and `push` load the
+# runner that shares its disk with the media server, so do not start them while
+# the nightly or a watch party is running. docs/nix-fast-build-trial.md.
+name: nix-fast-build trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run evaluates only; build also builds; push also uploads to niks3
+        type: choice
+        options:
+          - dry-run
+          - build
+          - push
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  desktops:
+    runs-on: home-nix-builder-amd64
+    timeout-minutes: 360
+    if: ${{ github.event.pull_request.head.repo.fork != true }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          lfs: false
+
+      - name: Configure host Nix
+        uses: ./.github/actions/setup-host-nix
+
+      - name: Install niks3
+        if: inputs.mode == 'push'
+        run: .github/scripts/install-niks3.sh
+
+      - name: Run nix-fast-build
+        env:
+          MODE: ${{ inputs.mode }}
+          NIKS3_SERVER_URL: https://api.nixcache.org
+          NIKS3_TOKEN: ${{ inputs.mode == 'push' && secrets.NIKS3_TOKEN || '' }}
+        run: .github/scripts/nix-fast-build-desktops.sh "$MODE"
