@@ -19,6 +19,8 @@ import math
 import sys
 from pathlib import Path
 
+import pictures
+
 HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------- SNBT ----
@@ -240,6 +242,7 @@ class Chapter:
         self.crate, self.plain = crate, plain
         self.id = hid(f"chapter:{slug}")
         self.quests = []
+        self.images = []
         self.row = 0
         self.branch_rows = {}
         Chapter.all.append(self)
@@ -250,7 +253,8 @@ class Chapter:
         return self
 
     def q(self, slug, title, tasks, plain, deps=(), icon=None, rewards=(), shape=None,
-          size=None, any_dep=False, boss=False, optional=False):
+          size=None, any_dep=False, boss=False, optional=False, pos=None):
+        """plain is one line, or a list of description lines. pos places the quest by hand."""
         if isinstance(deps, str):
             deps = [deps]
         rewards = list(rewards)
@@ -260,7 +264,7 @@ class Chapter:
                 rewards.append(f"team:loot:{self.crate}")
         quest = Quest(self, slug, title, tasks if isinstance(tasks, list) else [tasks], plain,
                       list(deps), icon, rewards, shape, size, any_dep, optional)
-        quest.row = self.row
+        quest.row, quest.pos = self.row, pos
         self.quests.append(quest)
         return quest
 
@@ -339,8 +343,14 @@ def layout(ch):
     its row, takes the next column. Quests that share a dependency stack in
     the column after it. Quests then shift up, down or right to keep clear of
     each other, and to keep a dependency line from running through a quest
-    that has nothing to do with it.
+    that has nothing to do with it. A chapter placed by hand is left alone.
     """
+    if ch.quests and all(q.pos for q in ch.quests):
+        for q in ch.quests:
+            q.x, q.y = q.pos
+        return
+    if any(q.pos for q in ch.quests):
+        raise ValueError(f"{ch.slug}: give every quest a pos, or none")
     by_slug = {q.slug: q for q in ch.quests}
     radius = {q.slug: (q.size or 1) / 2 for q in ch.quests}
     inside = {q.slug: [s for s in q.deps if s in by_slug] for q in ch.quests}
@@ -515,7 +525,8 @@ def build(out):
                 d["rewards"].append(r)
             qs.append(d)
             lang[f"quest.{q.id}.title"] = q.title
-            lang[f"quest.{q.id}.quest_desc"] = ["&d&o" + lore[q.slug], "", q.plain]
+            plain = q.plain if isinstance(q.plain, list) else [q.plain]
+            lang[f"quest.{q.id}.quest_desc"] = ["&d&o" + lore[q.slug], "", *plain]
         chapter = {
             "default_hide_dependency_lines": False,
             "default_quest_shape": "",
@@ -527,6 +538,8 @@ def build(out):
             "quest_links": [],
             "quests": qs,
         }
+        if ch.images:
+            chapter["images"] = ch.images
         (root / "chapters" / f"{ch.slug}.snbt").write_text(snbt(chapter) + "\n", encoding="utf-8")
 
     (root / "lang" / "en_us.snbt").write_text(snbt(lang) + "\n", encoding="utf-8")
@@ -538,7 +551,8 @@ def dump_outline():
     for ch in Chapter.all:
         print(f"## {ch.slug} | {ch.title}")
         for q in ch.quests:
-            print(f"{q.slug}|{q.title}|{q.plain}")
+            plain = " ".join(q.plain) if isinstance(q.plain, list) else q.plain
+            print(f"{q.slug}|{q.title}|{plain}")
 
 
 # ------------------------------------------------------------- content ----
@@ -1194,6 +1208,307 @@ def builders_guild():
             optional=True, rewards=rewards)
 
 
+PICTURE_PATH = "magic_vr_pack:textures/school/{}.png"
+
+
+def picture(name):
+    """A description line that shows a drawing from pictures.py."""
+    w, h = pictures.size(name)
+    # 240 wide fits the quest window; a tall drawing is held to 130 high.
+    scale = min(240 / w, 130 / h)
+    return f"{{image:{PICTURE_PATH.format(name)} width:{round(w * scale)} height:{round(h * scale)} align:center}}"
+
+
+def building_school():
+    """Building lessons. Nothing here has a dependency: numbers show the order, not locks."""
+    pictures.check()
+    c = Chapter("guild_school", "Building School", GUILD, "minecraft:oak_stairs", "side",
+                plain="Learn to make pretty buildings. All optional, nothing locked, no wrong answers.")
+
+    def lesson(slug, title, icon, pos, why, steps, check, pic=None, caption=None, use=None, **kw):
+        text = []
+        if pic:
+            text += [picture(pic), "&7" + caption, ""]
+        text += ["&6&lWhy it works", why, "", "&6&lTry it"]
+        text += [f"{i}. {s}" for i, s in enumerate(steps, 1)]
+        text += ["", "&6&lCheck your work", check + " Then tick the box."]
+        if use:
+            text += ["", "&7Use it in the Builder's Guild: " + use]
+        c.q(slug, title, "c", text, icon=icon, pos=pos, optional=True, **kw)
+
+    c.q("school_start", "How the School Works", "c", [
+        "You will build one plain cottage, then make it prettier one lesson at a time.",
+        "",
+        "&6&lRound quests, 1 to 12&r are the main course. Follow the numbers, or jump to any lesson you like.",
+        "&6&lSquare quests&r are extra classes, in any order.",
+        "&6&lDiamond quests&r show what the pack's building mods are good for.",
+        "",
+        "Most lessons have a picture: before on the left, after on the right. "
+        "Any blocks will do, so swap in whatever you have.",
+        "",
+        "Nothing here is needed for the season's commissions or for any other chapter.",
+    ], icon="minecraft:writable_book", pos=(0, 0), shape="hexagon", size=1.5, optional=True)
+
+    # The main course runs along the top row, then back along the second.
+    def step(n):
+        return (2 + (n - 1) * 1.5, -0.75) if n <= 6 else (2 + (12 - n) * 1.5, 0.75)
+
+    lesson("school_box", "1. A Plain Box", "minecraft:oak_planks", step(1),
+           "Everyone's first house is a box. Build one on purpose, and you can see what each lesson changes.",
+           ["Pick a flat spot with room to walk all the way round.",
+            "Build a plank box 9 wide, 7 deep and 4 high, with a flat roof.",
+            "Put a door in the middle of a long side, and a window on each side of it.",
+            "Take a screenshot with F2. You will want it for lesson 12."],
+           "It should look a bit boring. That is the point.",
+           pic="box", caption="Your starting point.")
+    lesson("school_shape", "2. Break the Box", "minecraft:white_wool", step(2),
+           "People notice a building's outline before anything else. An L or T shape has corners, shadows "
+           "and more than one roof, so it looks interesting before you add any detail.",
+           ["Mark a small extra room on the ground with wool, about 5 wide and 3 deep.",
+            "Join it to one end of the back wall, not the middle.",
+            "Build it one block lower than the main house, so the roofs sit at two heights.",
+            "Open the wall between them."],
+           "Walk round it. At least two sides should no longer be one flat rectangle.",
+           pic="shape", caption="Seen from above. Left: a rectangle. Right: an L shape.",
+           use="Market Stalls, The Tavern.")
+    lesson("school_palette", "3. Choose Three Blocks", "minecraft:painting", step(3),
+           "Too many blocks look noisy, and a single block looks flat. Three that contrast gently look planned. "
+           "Aim for about 60% wall, 30% frame and 10% accent.",
+           ["Pick a wall block that is light and plain, such as calcite, birch planks or white terracotta.",
+            "Pick a darker frame block, such as spruce or dark oak logs.",
+            "Pick one accent for small things like shutters, such as blue or purple wood.",
+            "Place all three in a little pile and step back. Swap any that fight each other.",
+            "Rebuild your walls in the wall block."],
+           "Squint at the pile. You should still be able to tell wall from frame.",
+           pic="palette", caption="Left: a bit of everything. Right: light walls, dark frame, blue accent.",
+           rewards=["team:loot:guild"])
+    lesson("school_frame", "4. Posts and Beams", "minecraft:stripped_spruce_log", step(4),
+           "Real houses have a skeleton. Posts and beams cut a big blank wall into small panels, "
+           "and small panels are much easier to make pretty.",
+           ["Put a log post at every corner.",
+            "Put a post on each side of the door.",
+            "Lay logs sideways along the top of the walls as a beam.",
+            "On other long walls, add a post every 3 or 4 blocks."],
+           "No plain stretch of wall should be wider than 4 blocks.",
+           pic="frame", caption="Left: one blank wall. Right: the same wall in three panels.",
+           use="The Tavern, Stables.")
+    lesson("school_depth", "5. Add Depth", "minecraft:oak_trapdoor", step(5),
+           "This is the lesson that changes the most. A flat wall has no shadows. "
+           "Move parts of it one block in or out, and the light does the decorating for you.",
+           ["Move your posts and beams one block outwards, so they stand in front of the wall.",
+            "Leave the wall where it is. It now sits back in the shade.",
+            "Put a trapdoor on each side of a window, as shutters.",
+            "Under the window, add a flower box: a dirt block with trapdoors round it and a flower on top."],
+           "Look along the wall from the corner. You should see at least three layers.",
+           pic="depth", caption="Left: all in one layer. Right: frame out, wall back, window deeper still.",
+           use="every commission. Start here if you only do one lesson.", size=1.25)
+    lesson("school_base", "6. A Heavy Base", "minecraft:cobblestone", step(6),
+           "Buildings look right when the heavy materials are at the bottom and the light ones are on top. "
+           "A stone base also hides the hard line where the wall meets the grass.",
+           ["Swap the lowest row of the outer walls for stone or cobblestone.",
+            "Bring that row out level with your posts.",
+            "Put stone stairs against it in a few places.",
+            "On a slope, carry the stone down until it meets the ground everywhere."],
+           "Nothing should look as if it is floating or was dropped on the grass.",
+           pic="base", caption="Left: walls straight into the ground. Right: a stone base that sticks out.",
+           use="The Mage Tower, Lighthouse.", rewards=["team:loot:guild"])
+    lesson("school_roof", "7. A Proper Roof", "minecraft:dark_oak_stairs", step(7),
+           "The roof is often the biggest thing you see. A steep roof that hangs over the walls gives "
+           "a cottage its shape and throws a shadow on the wall below.",
+           ["Take off the flat roof.",
+            "Start with a row of stairs one block outside the left wall, and one outside the right wall.",
+            "Go up one and in one with each row until the two sides meet. Finish the ridge with slabs.",
+            "Fill the triangle above the door, and the one at the back, with your wall block. Add a small window.",
+            "Edge the roof with a second, darker wood.",
+            "Do the same for the small room, one block lower."],
+           "The roof should stick out past the wall on every side, and be at least as tall as the walls.",
+           pic="roof", caption="The front of the house. Left: a flat lid. Right: a steep roof with an overhang.",
+           use="Market Stalls, The Village Well.", size=1.25)
+    lesson("school_windows", "8. Windows and Doors", "minecraft:glass_pane", step(8),
+           "The eye likes a pattern. Windows that line up look calm, and scattered ones look like mistakes.",
+           ["Line up the tops of all the windows on one floor.",
+            "Put the same gap between them, and centre each one between two posts.",
+            "Use glass panes instead of glass blocks. They sit deeper in the wall.",
+            "Give every window a frame: shutters at the sides, a slab or stair above, or a flower box below.",
+            "Make the front door special with a step, a small roof over it and a light."],
+           "A visitor should know at once which door is the front door.",
+           pic="windows", caption="Left: scattered. Right: lined up, evenly spaced and framed.",
+           use="The Library, Greenhouse.")
+    lesson("school_texture", "9. Mix Your Textures", "minecraft:mossy_cobblestone", step(9),
+           "A big area of one block looks like wallpaper. A few near-matches make it look old and handmade. "
+           "Keep the colours close, or it turns into a chessboard.",
+           ["Find two blocks close in colour to your base, such as andesite and stone bricks.",
+            "Swap about one block in five.",
+            "Place them in uneven clumps of 2 to 4. Never use every other block.",
+            "Put the darker and mossier ones low down, and the cleaner ones higher up.",
+            "Leave most of the wall panels plain. The eye needs a rest."],
+           "From 20 blocks away you should notice a texture, not single blocks.",
+           pic="texture", caption="Left: every other block. Right: clumps that get darker towards the ground.",
+           use="The Mage Tower, A Bridge.", rewards=["team:loot:guild"])
+    lesson("school_light", "10. Light It Well", "minecraft:lantern", step(10),
+           "Torches all over a wall spoil the work you just did. A few warm lights in chosen places "
+           "make a house look lived in.",
+           ["Hang lanterns under the roof edge or on a fence post by the door.",
+            "Hide brighter blocks, such as glowstone, under carpet or behind stairs.",
+            "Light the inside so the windows glow at night.",
+            "Take down the torches you no longer need.",
+            "Visit at night and look for dark corners. Most monsters only appear in complete darkness."],
+           "It should look better at night than it does by day.",
+           pic="light", caption="Left: torches everywhere. Right: two lanterns under the roof edge.",
+           use="The Docks, Lighthouse.")
+    lesson("school_ground", "11. Settle It In", "minecraft:flowering_azalea", step(11),
+           "A house on a bare lawn looks like a toy on a table. "
+           "Paths and plants tie it to the land around it.",
+           ["Make a path to the door, 2 or 3 blocks wide. Let it curve, and leave the edges ragged.",
+            "Mix the path from path blocks, coarse dirt and gravel.",
+            "Put bushes at the corners of the house. Leaf blocks work well.",
+            "Group flowers in patches instead of rows.",
+            "Add one sign of life, such as a woodpile, a cart, a fence or a vegetable patch."],
+           "Look for long straight lines where the house meets the grass. Break up any you find.",
+           pic="ground", caption="Seen from above. Left: a bare lawn. Right: a path, bushes and flowers.",
+           use="Herb Garden, The Village Well.")
+    lesson("school_compare", "12. Stand Back", "minecraft:spyglass", step(12),
+           "Builders spend as much time looking as placing. "
+           "A short list of questions finds the weak spot faster than guessing.",
+           ["Walk 20 blocks away and look at the outline. Is it interesting?",
+            "Squint. Can you still tell base, wall and roof apart?",
+            "Find the biggest plain area. Add a window, a post or a bush there.",
+            "Find the busiest area. Take something away.",
+            "Take a screenshot from the same place as in lesson 1, and compare."],
+           "Pick the one thing you like most and the one you would change next time. "
+           "That is your next lesson.",
+           pic="final", caption="Left: lesson 1. Right: the same cottage, eleven lessons later.",
+           use="any commission you like. You are ready for all of them.",
+           shape="hexagon", size=1.5, rewards=["choice:guild_tools", title_tag("Guild Builder")])
+
+    def extra(n):
+        return (0.5 + n * 1.5, 2.75)
+
+    lesson("school_room", "Furnish a Room", "minecraft:red_bed", extra(0),
+           "Empty rooms feel wrong because they are usually too big. "
+           "Give each corner a job, and the room fills itself.",
+           ["Split the room into zones, such as sleeping, reading and cooking.",
+            "Put furniture against the walls and keep the middle for walking.",
+            "Lay a carpet to mark the main zone.",
+            "Keep ceilings 3 or 4 blocks high, and add beams across them.",
+            "Put something on the walls, such as shelves, paintings or a window with a plant."],
+           "Stand in the doorway. You should be able to guess what the room is for.",
+           pic="room", caption="Seen from above. Left: a bed in a box. Right: bed, books, rug and table.",
+           use="The Library, The Tavern.", shape="square")
+    lesson("school_details", "Small Details", "minecraft:flower_pot", extra(1),
+           "Small things tell a story about who lives here. "
+           "Many blocks make good props once you forget what they are for.",
+           ["Build a chimney from bricks or stone, with a campfire hidden in the top for smoke.",
+            "Try a trapdoor as a table edge, a shelf or a shutter.",
+            "Try a barrel as a cupboard, and a fence with a pressure plate as a small table.",
+            "Put stairs upside down under a roof edge or beam, as a bracket.",
+            "Use odd numbers. Three pots look better than four."],
+           "Each side of the house should have one thing worth a closer look. More than three is too many.",
+           use="Market Stalls, The Tavern.", shape="square")
+    lesson("school_circle", "Circles and Round Towers", "minecraft:stone_bricks", extra(2),
+           "A round tower is one flat circle, repeated upwards. Get the first ring right and the rest is easy.",
+           ["Mark a circle 9 blocks wide. Give it four straight sides of 5 blocks.",
+            "Join the sides with one block on each diagonal.",
+            "Build the ring straight up. Taller than it is wide looks best.",
+            "Make the roof a cone: start one block wider than the tower, then use smaller and smaller rings.",
+            "For other sizes, always use an odd width so there is a middle block."],
+           "Look down from the top. The four sides should match.",
+           pic="circle", caption="Left: the ring from above. Right: a tower built from it.",
+           use="The Mage Tower, Lighthouse, The Village Well.", shape="square")
+    lesson("school_arch", "Arches", "minecraft:stone_brick_stairs", extra(3),
+           "Curves are rare in a world of cubes, so even a small arch looks clever.",
+           ["Leave an opening with an odd width, such as 5 blocks.",
+            "Fill in the two top corners with a full block each.",
+            "Under each one, put an upside-down stair against the wall.",
+            "Mark the middle of the top row with a different block, as the keystone.",
+            "For a bridge, repeat the same arch and put a thick pillar between each pair."],
+           "Both halves should mirror each other around the keystone.",
+           pic="arch", caption="Left: a square hole. Right: the same hole with stepped corners.",
+           use="A Bridge, The Portal Hall.", shape="square")
+    lesson("school_village", "Make a Village Match", "minecraft:bell", extra(4),
+           "A town looks good when its buildings are related but not identical. "
+           "Share the materials, and change the shapes.",
+           ["Agree on two blocks that every building will use, such as the roof wood and the base stone.",
+            "Let each builder choose their own accent.",
+            "Vary the heights, and give the town one tall landmark.",
+            "Turn some houses sideways, and leave uneven gaps between them.",
+            "Join them with one path, and widen it somewhere into a square."],
+           "Look at the skyline from a hill. The roofs should go up and down.",
+           pic="village", caption="Left: four copies in a row. Right: shared roofs, different shapes, one landmark.",
+           use="Market Stalls, A Wonder.", shape="square")
+    lesson("school_magic", "Make It Look Magical", "minecraft:amethyst_cluster", extra(5),
+           "Magical buildings start with normal ones, then break one rule on purpose. "
+           "The normal parts make the strange part stand out.",
+           ["Make everything taller and thinner than it needs to be.",
+            "Let an upper floor stick out one block past the floor below.",
+            "Use a steep, pointed roof in a rich colour, such as purple or deep blue.",
+            "Pick one glowing accent, such as amethyst, sea lanterns or candles, and repeat it in a few places.",
+            "Break one rule: float a small island beside the tower, or hang crystals in the air."],
+           "Only one part should look impossible. If everything floats, nothing is special.",
+           pic="magic", caption="Left: a stone hut. Right: taller, wider at the top, with one floating piece.",
+           use="The Mage Tower, The Portal Hall, A Ship in the Sky.", shape="square")
+    lesson("school_copy", "Learn by Copying", "minecraft:filled_map", extra(6),
+           "Every good builder learns by copying. Rebuilding something you like teaches you why you like it.",
+           ["Find a building you like: a village house, a tavern in the wild or a picture online.",
+            "Count it. How wide, how tall, how far does the roof stick out?",
+            "Name its three main blocks.",
+            "Rebuild one wall of it, just one, near your cottage.",
+            "Change one thing to make it yours."],
+           "Say out loud one trick you will steal for your next build.",
+           use="A Statue, A Wonder.", shape="square")
+
+    def tool(n):
+        return (0.5 + n * 1.5, 4.5)
+
+    lesson("school_variants", "More Kinds of Block", "rechiseled:chisel", tool(0),
+           "Rechiseled and Chipped turn one block into many patterns of the same colour. "
+           "That makes textures easy to mix, because the colours already match.",
+           ["Craft a Rechiseled chisel and use it in your hand. Put a block in to see its patterns.",
+            "Look up Chipped's workbenches in JEI by typing @chipped. Each one handles a kind of block.",
+            "Pick two patterns of your base stone and mix them in, as in lesson 9."],
+           "You should have to look closely to see where one pattern ends.", shape="diamond")
+    lesson("school_ready", "Ready-Made Details", "minecraft:oak_door", tool(1),
+           "Sometimes the right window or roof already exists. "
+           "Macaw's mods, Handcrafted, Another Furniture and Supplementaries have hundreds.",
+           ["In JEI, type @mcwroofs, @mcwwindows or @mcwdoors and browse.",
+            "Try a Macaw's roof on the small room, and compare it with your stairs.",
+            "Add furniture from Handcrafted or Another Furniture to one room.",
+            "Choose one style and stay with it. Three styles of window on one wall is too many."],
+           "The new pieces should still match the three blocks from lesson 3.", shape="diamond")
+    lesson("school_framed", "Slopes and Odd Shapes", "framedblocks:framed_slope", tool(2),
+           "FramedBlocks are empty shapes that take the look of any full block. "
+           "Slopes, corners and thin panels let you round off edges that stairs leave jagged.",
+           ["Look up @framedblocks in JEI and craft a few framed slopes.",
+            "Place one, then use a normal block on it. It takes on that block's look.",
+            "Use slopes for the edge of a roof, or to soften the top of an arch."],
+           "The slope should look as if it is made of the block beside it.", shape="diamond")
+    lesson("school_bits", "Carve Tiny Details", "chiselsandbits:chisel_iron", tool(3),
+           "Chisels & Bits lets you carve one block into tiny pieces. "
+           "It is slow, so save it for places people see up close.",
+           ["Craft a chisel, and practise on a spare block.",
+            "Carve a rune, a crest or a shop sign.",
+            "Put it at eye level by a door."],
+           "One carved block by the door does more than ten on the roof.", shape="diamond")
+    lesson("school_effortless", "Build Faster", "effortlessbuilding:randomizer_tool", tool(4),
+           "Effortless Building places lines, walls and mirrored halves for you. "
+           "It saves time on big shapes, so you can spend it on details.",
+           ["Open Options, Controls and search for Effortless Building to find its menu key.",
+            "Open that menu and try placing a line, then a wall.",
+            "Turn on the mirror and build half of an arch. The other half appears by itself.",
+            "Turn the mirror off before you add plants and clutter. Those look best uneven."],
+           "Check that the mirror is off when you finish, or you will build surprises elsewhere.", shape="diamond")
+
+    # A painted trail joins the main course in reading order. It locks nothing.
+    def trail(x, y, w, h):
+        c.images.append({"x": D(x), "y": D(y), "width": D(w), "height": D(h), "rotation": D(0),
+                         "image": "color:#8A6A3F", "order": -1})
+
+    first, last = step(1)[0], step(6)[0]
+    trail((first + last) / 2, step(1)[1], last - first, 0.12)
+    trail(last, 0, 0.12, 1.5)
+    trail((first + last) / 2, step(7)[1], last - first, 0.12)
+
+
 def workshop():
     c = Chapter("workshop", "The Workshop", SIDE, "computercraft:computer_advanced", "side",
                 plain="CC: Tweaked computers, turtles and peripherals.")
@@ -1502,6 +1817,7 @@ def define():
     act3()
     finale()
     builders_guild()
+    building_school()
     workshop()
     atlas()
     bestiary()
