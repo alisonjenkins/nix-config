@@ -7,7 +7,7 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.13";
+  version = "0.2.14";
   minecraftVersion = "1.21.1";
   neoforgeVersion = "21.1.269";
   minJavaVersion = "21.0.13.1";
@@ -140,6 +140,8 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./l2hostility-server.toml} $out/config/l2configs/l2hostility-server.toml
     # Crimson Cult: rare fixed portals instead of patrols that start on day 5.
     install -Dm644 ${./thaumaturge-common.toml} $out/config/thaumaturge-common.toml
+    # Better Days: crops and block entities catch up while players sleep.
+    install -Dm644 ${./betterdays-common.toml} $out/config/betterdays-common.toml
 
     python3 ${./quests}/gen.py $out
     # Server-side jars only: a quest item the server lacks never loads.

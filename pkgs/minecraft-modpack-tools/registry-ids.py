@@ -42,6 +42,8 @@ ENTITY_LOOT = re.compile(r"^data/([a-z0-9_.-]+)/loot_tables?/entities/([a-z0-9_.
 ITEM_MODEL = re.compile(r"^assets/([a-z0-9_.-]+)/(?:models/item|blockstates)/([a-z0-9_./-]+)\.json$")
 LANG = re.compile(r"^assets/[a-z0-9_.-]+/lang/en_us\.json$")
 LANG_KEY = re.compile(r"^(item|block|entity)\.([a-z0-9_.-]+?)\.([a-z0-9_/.-]+)$")
+# Rechiseled names its keys rechiseled.item.chisel, namespace first.
+LANG_KEY_NS_FIRST = re.compile(r"^([a-z0-9_-]+)\.(?:item|block)\.([a-z0-9_/.-]+)$")
 
 
 def scan_zip(zf, ids, origin):
@@ -64,6 +66,8 @@ def scan_zip(zf, ids, origin):
                 if m := LANG_KEY.match(key):
                     kind = "entities" if m[1] == "entity" else "lang_items"
                     ids[kind].add(f"{m[2]}:{m[3]}")
+                elif m := LANG_KEY_NS_FIRST.match(key):
+                    ids["lang_items"].add(f"{m[1]}:{m[2]}")
         elif name.endswith(".jar") and name.startswith("META-INF/"):
             with zipfile.ZipFile(io.BytesIO(zf.read(name))) as inner:
                 scan_zip(inner, ids, f"{origin}!{name}")

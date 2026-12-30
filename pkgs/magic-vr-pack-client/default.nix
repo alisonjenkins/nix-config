@@ -77,10 +77,15 @@ stdenvNoCC.mkDerivation {
     # Same book as the server, so single-player worlds get it too.
     cp -r ${server}/config/ftbquests overrides/config/
     chmod -R u+w overrides/config/ftbquests
+    # Drawings for the Building School quests. KubeJS loads kubejs/assets as a
+    # resource pack; gen.py's PICTURE_PATH must match this path.
+    python3 -I ${../magic-vr-pack-server/quests/pictures.py} overrides/kubejs/assets/magic_vr_pack/textures/school
     # Same L2 Hostility settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/l2configs/l2hostility-server.toml overrides/config/l2configs/l2hostility-server.toml
     # Same Crimson Cult settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/thaumaturge-common.toml overrides/config/thaumaturge-common.toml
+    # Same sleep settings as the server, for single-player worlds.
+    install -Dm644 ${server}/config/betterdays-common.toml overrides/config/betterdays-common.toml
 
     # Default Options copies config/defaultoptions/* into place only where
     # the player has no file yet, so these survive pack updates.
@@ -103,6 +108,9 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./colered-crosshair.json} overrides/config/defaultoptions/extra/config/colered-crosshair.json
     # Hides the Auto Refill arrows; refill itself stays on.
     install -Dm644 ${./inventoryprofiles.json} overrides/config/defaultoptions/extra/config/inventoryprofilesnext/inventoryprofiles.json
+    # ImmersiveMC only while in VR. Keep both config versions: without them the
+    # mod runs its upgrade, fails on the missing colours and resets to defaults.
+    install -m644 ${./immersive_mc-client.json} overrides/config/defaultoptions/extra/config/immersive_mc-client.json
     printf 'shaderPack=%s\nenableShaders=false\n' ${lib.escapeShellArg defaultShaderpack.filename} \
       > overrides/config/defaultoptions/extra/config/iris.properties
     # No Iris for 1.21.1 has the dh_hasTexture() that Noble's LOD textures call,
