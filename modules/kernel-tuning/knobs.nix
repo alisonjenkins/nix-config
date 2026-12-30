@@ -149,7 +149,7 @@
     minKernel = "3.11"; # mm/zswap.c is absent at v3.10 and declares the enabled parameter at v3.11
     cost = "none";
     breaks = "no compressed cache in front of a disk swap device";
-    conflictsWith = [ "zswapOn" ];
+    conflictsWith = [ "zswapOn" "zswapShrinker" ];
   };
 
   # For hosts whose swap is a disk or LVM device and have no zram. The
