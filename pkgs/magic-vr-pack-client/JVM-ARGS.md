@@ -24,6 +24,7 @@ In Prism, the Java tab shows the version of each detected JDK.
 - Recommended: 10 GiB (10240 MiB) heap.
 - Prism sets 10240 MiB itself on a fresh import, capped at 90% of your RAM.
 - On a 16 GiB machine, use 8 GiB and close other apps.
+- On an 8 GB machine, follow [PCs with 8 GB of RAM](#pcs-with-8-gb-of-ram) instead of the rest of this page.
 - Set memory in the launcher, not with `-Xmx` in the arguments below.
 
 ## Arguments
@@ -37,6 +38,45 @@ Paste this line into your launcher:
 - ZGC keeps GC pauses short. Distant Horizons and VR both stutter on G1.
 - On Java 24, `-XX:+ZGenerational` only prints a deprecation warning.
 - On Java 25 and newer, drop `-XX:+ZGenerational`.
+
+## PCs with 8 GB of RAM
+
+Use these settings in place of the memory and arguments above.
+You still need Java 21.0.13.1 or newer.
+
+The game uses more than 2 GB on top of the heap you set.
+Prism's automatic setting is about 7.2 GB on an 8 GB machine, which leaves nothing for the rest of the game or for Windows.
+
+1. Set the maximum memory to **3584 MiB**.
+2. Use this line as the Java arguments, without the ZGC flags, which need more memory:
+
+   ```
+   -XX:-UseBASE64Intrinsics -Dmodernfix.config.mixin.perf.dynamic_resources=true
+   ```
+
+3. Keep shaders off and limit the frame rate to 60.
+4. Play on the server. Singleplayer needs more memory.
+5. Close browsers and other apps.
+
+The `dynamic_resources` option makes ModernFix load block models only when they are needed.
+Distant Horizons can stay on. Turning it off saved almost nothing.
+
+If something goes wrong:
+
+- The game freezes or runs out of memory: set the maximum memory to 4096 MiB.
+- Blocks or items look wrong: remove the `-Dmodernfix` argument and set the maximum memory to 5120 MiB. At 4096 MiB or less, the game runs badly or crashes without it.
+
+Highest total memory use, measured with client 0.2.13 on Linux in 12-minute multiplayer runs:
+
+| Heap | Without `dynamic_resources` | With it | Whole game |
+|---|---|---|---|
+| 6 GiB | Fine | Not tested | 8.4 GB |
+| 5 GiB | Fine | Not tested | 7.4 GB |
+| 4 GiB | Unplayable | Fine | 6.3 GB |
+| 3.5 GiB | Crashes | Just about comfortable | 5.8 GB |
+| 3 GiB | Not tested | Marginal | 5.3 GB |
+
+Windows, VR, large bases and long sessions are not tested.
 
 ## Prism Launcher
 
@@ -56,4 +96,4 @@ Paste this line into your launcher:
 ## Check it worked
 
 Load a world and press `F3`.
-The right-hand column should show `ZGC`.
+The right-hand column should show `ZGC`, unless you use the settings for 8 GB PCs.
