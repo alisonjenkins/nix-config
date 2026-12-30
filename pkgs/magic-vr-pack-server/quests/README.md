@@ -29,6 +29,23 @@ Each quest description is Veyla's line first, then the plain instruction.
 `python3 gen.py --dump-outline` prints `slug|title|instruction` for every
 quest, which is handy for writing lore lines.
 
+## Dependencies
+
+The book signposts and challenges; it does not gate. Give a quest a
+dependency only when the player cannot finish it without the earlier step:
+a recipe needs the item, a station makes it, or the game itself blocks the
+way (the Twilight Forest does, boss by boss). "Do this first" advice goes in
+the text. `q()` therefore adds no dependency unless you pass `deps`. The
+final quest of a path or chapter may ask for its challenge quests.
+
+Check a recipe in the mod's jar, not from memory. Some items exist in the
+registry but have no recipe and never drop, so the ID check passes and the
+quest can never be finished.
+
+Each row reads left to right in the order quests are defined, and a quest
+must be defined after its dependencies. `layout()` then shifts quests so that
+no line runs through a quest it has nothing to do with.
+
 ## Changing a live book without losing progress
 
 FTB Quests stores progress by ID, and tasks and rewards are hashed from the
@@ -38,6 +55,8 @@ quest slug and their position in the list. So:
   ones at the end. Moving a quest, retitling it or making it optional is safe.
 - Prefer loosening dependencies. A finished quest stays finished, but a new
   dependency can lock a quest that a team had already opened.
+- Changing what a task asks for, in the same position, keeps it done for teams
+  that had finished it.
 
 ## Rules the generator enforces
 
