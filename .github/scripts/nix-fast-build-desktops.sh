@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Trial of nix-fast-build for the desktop closures.
+# Build the desktop closures with nix-fast-build.
 #
 # Usage: nix-fast-build-desktops.sh [dry-run|build|push]
 #   dry-run  evaluate and ask the substituters what is missing (default)
 #   build    also build what is missing
 #   push     also push to niks3 (needs NIKS3_SERVER_URL and NIKS3_TOKEN)
+#
+# NFB_FORCE=true also builds, and so pushes, hosts the cache already has.
 
 set -euo pipefail
 
@@ -30,13 +32,16 @@ max_jobs_per_build=3
 
 args=(
   --flake "${NFB_FLAKE:-.#legacyPackages.x86_64-linux.ciBuilds.desktops}"
-  --skip-cached
   --no-nom
   --eval-workers "$eval_workers"
   --eval-max-memory-size 4096
   -j "$parallel_builds"
   --option max-jobs "$max_jobs_per_build"
 )
+
+if [ "${NFB_FORCE:-false}" != true ]; then
+  args+=(--skip-cached)
+fi
 
 tmp="${TMPDIR:-/tmp}"
 work="$(mktemp -d "$tmp/nfb.XXXXXX")"
