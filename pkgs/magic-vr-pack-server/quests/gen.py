@@ -512,8 +512,9 @@ def prologue():
         icon="ftbquests:book", shape="hexagon", size=1.5, rewards=["item:minecraft:bread*8"])
     # Nothing but "welcome" may gate "ready": magic is open from the first minute.
     c.q("ready", "Your Magic Starts Now", "c",
-        "Tick the box to open Act I and the Thaumaturgy chapter. You need nothing else from this chapter "
-        "first. A book and a piece of rotten flesh, or a book and some lapis, already make your first magic guide.",
+        "Tick the box to open Act I, Thaumaturgy and the three Act II paths. You need nothing else from this "
+        "chapter first. A book and a piece of rotten flesh, or a book and some lapis, already make your first "
+        "magic guide.",
         icon="minecraft:enchanted_book", shape="hexagon", size=1.5, rewards=["loot:hearthstone"])
     # Home comforts, all optional.
     c.branch(1)
@@ -642,12 +643,18 @@ def act1():
         icon="twilightforest:naga_trophy", boss=True)
     c.q("lich", "The Lich", "k:twilightforest:lich", "Slay the Lich at the top of its tower.",
         icon="twilightforest:lich_trophy", boss=True)
-    c.q("act1_end", "Three Paths Open", "c",
-        "Tick the box. The three paths of Act II open. Your team can follow any of them.",
+    c.q("act1_end", "The Way Is Clear", "c",
+        "Tick the box. Your team can now finish any of the three Act II paths, and Act III opens after that.",
         icon="minecraft:nether_star", shape="hexagon", size=2.0, rewards=["choice:sampler"])
     for q in c.quests:
         if q.slug == "tf_portal":
             q.icon = "minecraft:diamond"
+
+
+# The paths open with "ready", because their first recipes need no boss drops.
+# "act1_end" (Naga and Lich) gates each path's final quest, and so Act III.
+PATH_NOTE = ("You can start it at any time. To finish it, your team must also beat the Naga and the Lich "
+             "in Act I.")
 
 
 def path_chapter(slug, title, icon, plain):
@@ -675,7 +682,7 @@ CROSS = {
 def arcane():
     c = path_chapter("arcane", "Act II: The Arcane Path", "ars_nouveau:apprentice_spell_book",
                      "Ars Nouveau, Ars Elemental, Iron's Spells and Mahou Tsukai.")
-    c.q("arcane_start", "The Arcane Path", "c", "Tick the box to walk the Arcane Path.", deps="act1_end",
+    c.q("arcane_start", "The Arcane Path", "c", "Tick the box to walk the Arcane Path. " + PATH_NOTE, deps="ready",
         icon="ars_nouveau:source_gem", shape="hexagon", size=1.5)
     c.branch(-3)
     c.q("apprentice_book", "Apprentice Spell Book", "a:ars_nouveau:apprentice_spell_book",
@@ -744,14 +751,14 @@ def arcane():
     c.branch(0)
     c.q("arcane_final", "Master of the Arcane", "c",
         "The Arcane Path is done. Act III opens for your team.",
-        deps=["archmage_book", "dead_king", "projection", "mark_of_mastery", "arcane_cross"],
+        deps=["act1_end", "archmage_book", "dead_king", "projection", "mark_of_mastery", "arcane_cross"],
         icon="ars_nouveau:archmage_spell_book", shape="hexagon", size=2.0, rewards=["team:loot:path"])
 
 
 def occult():
     c = path_chapter("occult", "Act II: The Occult Path", "occultism:golden_sacrificial_bowl",
                      "Occultism, Malum, Goety and Eidolon.")
-    c.q("occult_start", "The Occult Path", "c", "Tick the box to walk the Occult Path.", deps="act1_end",
+    c.q("occult_start", "The Occult Path", "c", "Tick the box to walk the Occult Path. " + PATH_NOTE, deps="ready",
         icon="occultism:spirit_attuned_gem", shape="hexagon", size=1.5)
     # Occultism
     c.branch(-3)
@@ -822,14 +829,14 @@ def occult():
     c.branch(0)
     c.q("occult_final", "Master of the Occult", "c",
         "The Occult Path is done. Act III opens for your team.",
-        deps=["afrit_essence", "vizier", "spirit_crucible", "reaper_scythe", "occult_cross"],
+        deps=["act1_end", "afrit_essence", "vizier", "spirit_crucible", "reaper_scythe", "occult_cross"],
         icon="malum:spirit_altar", shape="hexagon", size=2.0, rewards=["team:loot:path"])
 
 
 def natural():
     c = path_chapter("natural", "Act II: The Natural Path", "naturesaura:nature_altar",
                      "Nature's Aura, Hexerei, Enchanted: Witchcraft and Theurgy.")
-    c.q("natural_start", "The Natural Path", "c", "Tick the box to walk the Natural Path.", deps="act1_end",
+    c.q("natural_start", "The Natural Path", "c", "Tick the box to walk the Natural Path. " + PATH_NOTE, deps="ready",
         icon="naturesaura:gold_leaf", shape="hexagon", size=1.5)
     # Nature's Aura
     c.branch(-3)
@@ -897,12 +904,13 @@ def natural():
           deps="natural_start")
     c.branch(-5)
     c.q("minoshroom", "The Minoshroom", "k:twilightforest:minoshroom",
-        "Find the Labyrinth in the Twilight Forest swamp and slay the Minoshroom.", deps="natural_start",
+        "Find the Labyrinth in the Twilight Forest swamp and slay the Minoshroom. The swamp drains you "
+        "until you have beaten the Lich.", deps=["natural_start", "act1_end"],
         icon="twilightforest:minoshroom_trophy", boss=True)
     c.branch(0)
     c.q("natural_final", "Master of the Wild", "c",
         "The Natural Path is done. Act III opens for your team.",
-        deps=["sky_ingot", "minoshroom", "enchanted_broom", "mercury", "crystal_ball", "natural_cross"],
+        deps=["act1_end", "sky_ingot", "minoshroom", "enchanted_broom", "mercury", "crystal_ball", "natural_cross"],
         icon="naturesaura:nature_altar", shape="hexagon", size=2.0, rewards=["team:loot:path"])
 
 
