@@ -152,6 +152,7 @@ stdenvNoCC.mkDerivation {
     # Server-side jars only: a quest item the server lacks never loads.
     registry-ids extract $out/mods ${vanillaClientJar} ${lib.escapeShellArgs questOnlyJars} > registry-ids.json
     registry-ids check --ids registry-ids.json $out/config/ftbquests/quests
+    registry-ids check-loot $out/mods --overrides $out/kubejs/data
 
     install -m755 ${./entrypoint.sh} $out/entrypoint.sh
     install -m644 ${./rcon.sh}       $out/rcon.sh
