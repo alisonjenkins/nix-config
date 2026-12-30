@@ -17,6 +17,7 @@ in {
       self.nixosModules.base
       self.nixosModules.home-lan-hosts
       self.nixosModules.k8s-dns-vip
+      self.nixosModules.gradient-trial
       self.nixosModules.netboot-server
       self.nixosModules.nohang
       self.nixosModules.home-k8s-master-1-hardware
@@ -38,6 +39,12 @@ in {
           extraProtectedProcesses = [ "k3s" "containerd" ];
         };
         modules.homeLanHosts.enable = true;
+        modules.gradientTrial = {
+          enable = true;
+          dataDir = "/var/lib/nix-builds/gradient";
+          secretsFile = self + "/secrets/home-k8s-master-1/gradient.yaml";
+        };
+
         # PXE server for the RAM-only garage nodes (proxyDHCP beside the UDM).
         # Stays stopped until /var/lib/garage-netboot/k3s-token exists; see
         # modules/netboot-server.
