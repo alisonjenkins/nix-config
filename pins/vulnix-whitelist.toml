@@ -85,3 +85,8 @@ comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (Telnet
 cve = ["CVE-2026-56740", "CVE-2026-56741"]
 until = "2027-02-25"
 comment = "Not affected. Both CVEs are in JLine 3's remote-telnet server (TelnetIO NEW-ENVIRON and NAWS); NVD's jline:jline < 3.30.14 range sweeps in 2.x. Freeplane's script plugin ships JLine 2.14.6 for groovysh, which has no telnet classes. Checked for a fix on 2026-12-29: it comes with groovy-all 4.0.27, which needs JLine 2 for groovysh, and freeplane 1.13.5 still uses that groovy."
+
+["libsqlite3-sys-0.30.1"]
+cve = ["CVE-2026-119375"]
+until = "2027-02-25"
+comment = "Not affected. The CVE is in SQLite before 3.54.0, which this crate bundles. ncro does not build the bundled copy: LIBSQLITE3_SYS_USE_PKG_CONFIG makes it link nixpkgs' SQLite 3.54.1 (modules/ncro/package.nix). The fixed crate, 0.39.0, needs a new sqlx release."

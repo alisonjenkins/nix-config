@@ -40,4 +40,8 @@ upstream.overrideAttrs (old: {
   postPatch = (old.postPatch or "") + ''
     cp ${pkgs.writeText "ncro-Cargo.lock" lock} Cargo.lock
   '';
+  env = old.env // {
+    # sqlx asks for the bundled SQLite; link nixpkgs' one on every platform.
+    LIBSQLITE3_SYS_USE_PKG_CONFIG = "1";
+  };
 })
