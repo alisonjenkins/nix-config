@@ -26,7 +26,7 @@ uses a renamed condition.
 | `hexerei` willow vines | Renamed condition; middle pieces had no table | Hexerei ships loading tables for both |
 | `occultism` slabs | Four otherrock slabs have no table | Occultism adds them |
 | `minecraft` pickaxe tag | Six blocks need the right tool, but no tag names one | Each mod tags its own blocks |
-| `hexerei` entangled coffer | No table, so breaking one destroyed it | Hexerei adds one |
+| `hexerei` entangled coffer | No table, so TNT or a fake player destroyed it | Hexerei adds one |
 | `malum` recipes | 11 repair recipes use an old format | Malum updates them |
 | `eidolon_repraised` Tracking affix | Excludes an affix that does not exist | Eidolon Repraised corrects the name |
 
@@ -38,6 +38,12 @@ uses a renamed condition.
   effect until the override is removed. Tags are merged, not replaced.
 - The arca drops nothing when broken on purpose. Sneak and right-click with an
   empty hand picks it up. Do not add a table for it.
+
+- A survival player's left-click hands over either coffer with its items, with
+  or without these files. The files matter for fake players (used by some mod
+  machines) and, for the entangled coffer, TNT. A fake player skips that
+  left-click, so a test must use a real `ServerPlayer`. Contents stay in the
+  world save under the coffer's ID and never spill.
 
 ## Alternatives rejected
 
