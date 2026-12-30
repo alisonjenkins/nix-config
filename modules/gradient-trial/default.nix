@@ -231,7 +231,7 @@ in
           # Evaluation runs in this unit, outside the nix-daemon memory cap.
           MemoryHigh = "40G";
           MemoryMax = "48G";
-          CPUWeight = 50;
+          CPUWeight = 20;
           IOWeight = 50;
         };
       }
