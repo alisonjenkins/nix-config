@@ -94,7 +94,8 @@ def candidates(status: dict, limit: int) -> list[Candidate]:
     """Alerted packages, most urgent first (status.json is already ordered)."""
     by: dict[str, Candidate] = {}
     for f in status["open"]:
-        if not f.get("alert"):
+        # A crate's name is not a nixpkgs attribute: swapping "nix" would not touch the crate.
+        if not f.get("alert") or f.get("crate"):
             continue
         c = by.setdefault(f["pname"], Candidate(f["pname"], [], [], [], []))
         c.cves.append(f["cve"])

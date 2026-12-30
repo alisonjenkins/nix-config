@@ -30,6 +30,18 @@ def status(*findings, error=None):
             "open": list(findings)}
 
 
+class AdvisoryTest(unittest.TestCase):
+    def test_advisory_links_to_osv_and_shows_its_kind(self):
+        f = finding("tokio", "RUSTSEC-2026-0386", score=None) | {"advisory": "unsound"}
+        row = cve_track.table([f], {"open": {}, "alerts": {}}, {}, ["a"])[2]
+        self.assertIn("(https://osv.dev/vulnerability/RUSTSEC-2026-0386) | unsound |", row)
+
+    def test_unchecked_advisories_are_warned_about(self):
+        st = status() | {"osv_error": "OSV advisories not checked for 3 Rust crate(s)"}
+        body = cve_track.render_body(st, {"open": {}, "alerts": {}}, {}, dt.date(2026, 12, 30), "")
+        self.assertIn("> [!WARNING]\n> OSV advisories not checked for 3 Rust crate(s).", body)
+
+
 class TrackTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -159,7 +171,7 @@ class TrackTest(unittest.TestCase):
     def test_intel_outage_is_shown(self):
         body, _, _ = self.run_track(status(error="could not fetch KEV/EPSS data (x)"))
         self.assertIn("> [!WARNING]", body)
-        self.assertIn("(CVSSv3 7.0+)", body)
+        self.assertIn("(CVSSv3 7.0+, or a Rust crate advisory)", body)
 
     def test_unreadable_state_counts_as_first_run(self):
         self.assertIsNone(cve_track.read_state("<!-- cve-state:v2 bm90IHpsaWI= -->"))

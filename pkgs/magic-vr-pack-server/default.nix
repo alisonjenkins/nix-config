@@ -143,13 +143,20 @@ stdenvNoCC.mkDerivation {
     # Better Days: crops and block entities catch up while players sleep.
     install -Dm644 ${./betterdays-common.toml} $out/config/betterdays-common.toml
 
+    # Fixes for broken mod data; KubeJS loads this folder over the mods' own.
+    mkdir -p $out/kubejs
+    cp -r --no-preserve=mode ${./kubejs/data} $out/kubejs/data
+    (cd $out/kubejs && find . -type f -printf '%P\n' | sort) > $out/kubejs-files.txt
+
     python3 ${./quests}/gen.py $out
     # Server-side jars only: a quest item the server lacks never loads.
     registry-ids extract $out/mods ${vanillaClientJar} ${lib.escapeShellArgs questOnlyJars} > registry-ids.json
     registry-ids check --ids registry-ids.json $out/config/ftbquests/quests
+    registry-ids check-loot $out/mods --overrides $out/kubejs/data
 
     install -m755 ${./entrypoint.sh} $out/entrypoint.sh
     install -m644 ${./rcon.sh}       $out/rcon.sh
+    install -m644 ${./pack-files.sh} $out/pack-files.sh
     substituteInPlace $out/entrypoint.sh \
       --replace-fail '#!/usr/bin/env bash' '#!${bash}/bin/bash' \
       --replace-fail '@libstdcxxLib@'      '${stdenv.cc.cc.lib}/lib' \

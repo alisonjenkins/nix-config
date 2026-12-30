@@ -84,6 +84,12 @@ rm -rf config/ftbquests
 cp -r /opt/server/config/ftbquests config/ftbquests
 chmod -R u+w config/ftbquests
 
+# KubeJS loads kubejs/data over the mods' own data: fixes for broken drops,
+# tags and recipes.
+# shellcheck source=pack-files.sh
+source "${BASH_SOURCE[0]%/*}/pack-files.sh"
+sync_pack_files /opt/server/kubejs kubejs /opt/server/kubejs-files.txt
+
 # NeoVelocity reads the proxy's shared secret from /data/forwarding.secret,
 # mounted from a k8s Secret. Without it no player can log in.
 if [ ! -s /data/forwarding.secret ]; then

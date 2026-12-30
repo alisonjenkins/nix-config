@@ -154,6 +154,11 @@
       "note": "Compositor."
     },
     {
+      "match": "github:manic-systems/ncro",
+      "tier": "individual-code",
+      "note": "Proxy in front of the binary caches."
+    },
+    {
       "match": "github:noctalia-dev/*",
       "tier": "individual-code",
       "note": "Shell; carries fork patches (CLAUDE.md)."

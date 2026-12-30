@@ -190,6 +190,23 @@
       }
     },
     {
+      "id": "radicle-node-1.11.0-insecure",
+      "class": "exception",
+      "kind": "insecure-package",
+      "site": {"file": "flake-modules/hosts/download-server-1/default.nix", "match": "radicle-node-1.11.0"},
+      "pinned": "permittedInsecurePackages entry for radicle-node-1.11.0",
+      "since": "2026-12-30",
+      "reviewed": "2026-12-30",
+      "review_by": "2027-03-28",
+      "reason": "nixpkgs ships radicle-node-1.11.0 from the 2026-12-30 lock update and still marks it insecure. Accepted risk: neither download-server-1 nor ali-desktop had a private repository on 2026-12-30, and both seed with a block policy. 1.11.0 fixes COB signing and replay flaws but not the network ones; upstream plans that fix for 2.0.0. Advisory: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol.",
+      "removal": "Delete radicle-node-1.11.0 from flake-modules/hosts/download-server-1/default.nix and lib/permitted-insecure-packages.nix, delete this entry, then build download-server-1 and ali-desktop.",
+      "probe": {
+        "type": "command",
+        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta --apply 'm: m.knownVulnerabilities or []')\" = '[]'"],
+        "timeout": 600
+      }
+    },
+    {
       "id": "temurin-jre-21-java4shell",
       "class": "workaround",
       "kind": "overlay-override",
@@ -335,6 +352,31 @@
         "input": "nixpkgs",
         "attr": "dotnetCorePackages.sdk_10_0",
         "version": "10.0.405"
+      }
+    },
+    {
+      "id": "ncro-crate-bumps",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "modules/ncro/package.nix",
+        "match": "crate \"rustls-webpki\" \"0.103.16\""
+      },
+      "pinned": "rustls-webpki 0.103.16, webpki-root-certs 1.0.10, ctutils 0.4.4, cmov 0.5.4 in ncro's Cargo.lock",
+      "since": "2026-12-30",
+      "reviewed": "2026-12-30",
+      "review_by": "2027-02-13",
+      "reason": "ncro 45aa2149 locks rustls-webpki 0.103.15 and webpki-root-certs 1.0.7 (CVE-2026-111943, distrusted emSign intermediates) and ctutils 0.4.2 (RUSTSEC-2026-0385, non-constant-time comparisons), so the CVE gate fails. The lock is rewritten to the fixed versions.",
+      "removal": "Delete modules/ncro/package.nix, use the flake's own package in modules/ncro (default.nix and darwin.nix, keeping LIBSQLITE3_SYS_USE_PKG_CONFIG if the libsqlite3-sys whitelist entry still exists), and delete this entry and the CLAUDE.md note.",
+      "upstream": "https://github.com/manic-systems/ncro",
+      "probe": {
+        "type": "command",
+        "cmd": [
+          "sh",
+          "-c",
+          "lock=$(curl -fsSL https://raw.githubusercontent.com/manic-systems/ncro/main/Cargo.lock) && test -n \"$lock\" && ! printf '%s\\n' \"$lock\" | awk '/^name = /{n=$3} /^version = /{print n\" \"$3}' | grep -qxE '\"rustls-webpki\" \"0\\.103\\.15\"|\"webpki-root-certs\" \"1\\.0\\.7\"|\"ctutils\" \"0\\.4\\.2\"'"
+        ],
+        "meaning": "update-available"
       }
     }
   ]

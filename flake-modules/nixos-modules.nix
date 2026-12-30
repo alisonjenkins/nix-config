@@ -1,10 +1,16 @@
-{ ... }: {
+{ inputs, self, ... }: {
   flake.nixosModules = {
+    ncro = {
+      imports = [ inputs.ncro.nixosModules.ncro (import ../modules/ncro { inherit inputs; }) ];
+    };
+
     # Core modules
     audio-context-suspend = import ../modules/audio-context-suspend.nix;
     audio-usb-reconnect-heal = import ../modules/audio-usb-reconnect-heal.nix;
     aws = import ../modules/aws;
-    base = import ../modules/base;
+    base = {
+      imports = [ ../modules/base self.nixosModules.ncro ];
+    };
     camera-resume = import ../modules/camera-resume.nix;
     hetzner = import ../modules/hetzner;
     initrd-ssh = import ../modules/initrd-ssh.nix;
@@ -24,6 +30,7 @@
     netboot-server = import ../modules/netboot-server;
     niks3-cache-push = import ../modules/niks3-cache-push;
     nohang = import ../modules/nohang;
+    gradient-trial = import ../modules/gradient-trial;
     llama-cpp = import ../modules/llama-cpp;
     llama-swap = import ../modules/llama-swap/nixos.nix;
     opentrack = import ../modules/opentrack;

@@ -23,6 +23,8 @@
 # from a pack's jars, and checks every ID an FTB Quests book references
 # against them. A pack runs it in installPhase so a typo'd ID fails the
 # build instead of showing up as a missing item in game.
+# `registry-ids check-loot` fails the build when a jar's loot table uses a
+# name the game no longer knows, which makes the block or mob drop nothing.
 #
 # `find-mod-bumps` walks the dep graph leaf-first to find the latest
 # CurseForge/Modrinth release/beta of each pack mod compatible with both

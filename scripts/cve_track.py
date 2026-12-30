@@ -135,17 +135,23 @@ def fmt_hosts(hosts: list[str], all_hosts: list[str]) -> str:
     return ", ".join(hosts) if hosts else "-"
 
 
+def advisory_url(ident: str) -> str:
+    if ident.startswith("CVE-"):
+        return f"https://nvd.nist.gov/vuln/detail/{ident}"
+    return f"https://osv.dev/vulnerability/{ident}"
+
+
 def table(findings: list[dict], state: dict, fixes: dict, all_hosts: list[str]) -> list[str]:
     lines = [
         "| Package | Version | CVE | CVSSv3 | EPSS | KEV | Runs | Hosts | Since | Fix |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for f in findings:
-        score = "unscored" if f.get("score") is None else f"{f['score']:.1f}"
+        score = f.get("advisory") or "unscored" if f.get("score") is None else f"{f['score']:.1f}"
         runs = {"runtime": "yes", "build": "build only", "unknown": "unknown"}.get(f.get("runtime", ""), "")
         lines.append(
             f"| {f['pname']} | {', '.join(f.get('versions', []))} "
-            f"| [{f['cve']}](https://nvd.nist.gov/vuln/detail/{f['cve']}) | {score} "
+            f"| [{f['cve']}]({advisory_url(f['cve'])}) | {score} "
             f"| {fmt_pct(f.get('epss'))} | {'yes' if f.get('kev') else ''} | {runs} "
             f"| {fmt_hosts(f.get('hosts', []), all_hosts)} "
             f"| {state['open'].get(key(f)) or state['alerts'].get(key(f), '')} | {fix_note(f, fixes)} |"
@@ -170,9 +176,10 @@ def host_table(findings: list[dict], all_hosts: list[str]) -> list[str]:
 
 
 def criteria(status: dict) -> str:
-    if status.get("intel_error"):
-        return f"CVSSv3 {status['threshold']:.1f}+"
-    return f"CVSSv3 {status['threshold']:.1f}+, in CISA KEV, or EPSS {status['epss_threshold']:.0%}+"
+    scores = f"CVSSv3 {status['threshold']:.1f}+"
+    if not status.get("intel_error"):
+        scores += f", in CISA KEV, or EPSS {status['epss_threshold']:.0%}+"
+    return f"{scores}, or a Rust crate advisory"
 
 
 def render_body(status, state, fixes, today, commit="", run_url="") -> str:
@@ -194,6 +201,8 @@ def render_body(status, state, fixes, today, commit="", run_url="") -> str:
     ]
     if status.get("intel_error"):
         head += [f"> [!WARNING]\n> {status['intel_error']}. Judged by CVSS alone today.", ""]
+    if status.get("osv_error"):
+        head += [f"> [!WARNING]\n> {status['osv_error']}.", ""]
     head += [*host_table(findings, all_hosts), ""]
     tail = [
         f"{len(build)} more finding(s) are in packages that only build, not run, and are not listed.",

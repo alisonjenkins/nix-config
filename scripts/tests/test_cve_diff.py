@@ -61,7 +61,7 @@ class CveDiffTest(unittest.TestCase):
             [item("openssl", "3.5.2", ["CVE-2026-1"], {"CVE-2026-1": 9.8})],
         )
         self.assertEqual(rc, 0)
-        self.assertIn("No new CVE fails the gate (CVSSv3 7.0+)", out)
+        self.assertIn("No new CVE fails the gate (CVSSv3 7.0+, or a Rust crate advisory)", out)
 
     def test_new_high_cve_fails(self):
         rc, out = self.run_diff(
@@ -81,7 +81,7 @@ class CveDiffTest(unittest.TestCase):
             ],
         )
         self.assertEqual(rc, 0)
-        self.assertIn("New, not yet scored by NVD", out)
+        self.assertIn("New, not scored", out)
         self.assertIn("| expat | 2.7 | [CVE-2026-4](https://nvd.nist.gov/vuln/detail/CVE-2026-4) | unscored |", out)
         self.assertIn("New, below the gate", out)
 
@@ -196,7 +196,7 @@ class CveDiffTest(unittest.TestCase):
         head = [item("expat", "2.7", ["CVE-2026-8"], {"CVE-2026-8": 5.3}), item("zlib", "1.3", ["CVE-2026-9"])]
         rc, out = self.run_diff([], head, *self.intel(kev=["CVE-2026-8", "CVE-2026-9"]))
         self.assertEqual(rc, 1)
-        self.assertIn("2 new CVE(s) that fail the gate (CVSSv3 7.0+, in CISA KEV, or EPSS 10%+)", out)
+        self.assertIn("2 new CVE(s) that fail the gate (CVSSv3 7.0+, in CISA KEV, or EPSS 10%+, or a Rust crate advisory)", out)
         self.assertIn("- expat CVE-2026-8: known exploited (CISA KEV)", out)
         self.assertIn("| zlib | 1.3 | [CVE-2026-9](https://nvd.nist.gov/vuln/detail/CVE-2026-9) | unscored | - | yes |", out)
 
@@ -236,7 +236,7 @@ class CveDiffTest(unittest.TestCase):
             rc, out = self.run_diff([], head, *self.intel(error="could not fetch KEV/EPSS data (timeout)"))
         self.assertEqual(rc, 0)
         self.assertIn("> [!WARNING]", out)
-        self.assertIn("No new CVE fails the gate (CVSSv3 7.0+)", out)
+        self.assertIn("No new CVE fails the gate (CVSSv3 7.0+, or a Rust crate advisory)", out)
         self.assertIn("judging by CVSS alone", err.getvalue())
 
     def test_fetch_intel_failure_is_an_outage_not_a_crash(self):
@@ -437,6 +437,241 @@ class CveDiffTest(unittest.TestCase):
             cve_diff.main(["--status", str(report)])
         self.assertIn("1 other open finding(s) that run on a host, or may", out.getvalue())
         self.assertIn("| zlib | 1 |", out.getvalue())
+
+
+class CrateCase(unittest.TestCase):
+    """A Rust crate source is judged by OSV, not by vulnix's name match."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def store(self, name, text="", salt="a"):
+        p = self.dir / f"{salt * 32}-{name}"
+        p.write_text(text)
+        return str(p)
+
+    def crate(self, pname, version, url=None):
+        url = url or f"https://crates.io/api/v1/crates/{pname}/{version}/download"
+        tar = self.store(f"crate-{pname}-{version}.tar.gz.drv", url)
+        return self.store(f"{pname}-{version}.drv", f'Derive([("{tar}",["out"])])')
+
+    def entry(self, pname, version, cves, path):
+        return item(pname, version, cves, {c: 9.8 for c in cves}) | {"derivation": path}
+
+    def run_head(self, items, osv, base=(), extra=()):
+        for name, value in (("base.json", list(base)), ("head.json", items)):
+            (self.dir / name).write_text(json.dumps(value))
+        intel = self.dir / "intel.json"
+        intel.write_text(json.dumps({"kev": [], "epss": {}} | ({} if osv is None else {"osv": osv})))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cve_diff.main(
+                [str(self.dir / "base.json"), str(self.dir / "head.json"), "--intel", str(intel), *extra]
+            )
+        return rc, out.getvalue()
+
+
+class CrateNameClashTest(CrateCase):
+    def test_clash_is_dropped_and_reported(self):
+        items = [self.entry("hyper", "1.9.0", ["CVE-2024-1"], self.crate("hyper", "1.9.0"))]
+        rc, out = self.run_head(items, {"hyper 1.9.0": []})
+        self.assertEqual(rc, 0)
+        self.assertIn("hyper 1.9.0 CVE-2024-1", out)
+        self.assertNotIn("| hyper |", out)
+
+    def test_cve_that_osv_lists_is_kept(self):
+        items = [self.entry("cmov", "0.5.3", ["CVE-2026-1"], self.crate("cmov", "0.5.3"))]
+        rc, _ = self.run_head(items, {"cmov 0.5.3": ["GHSA-x", "CVE-2026-1"]})
+        self.assertEqual(rc, 1)
+
+    def test_no_osv_answer_keeps_the_finding(self):
+        items = [self.entry("hyper", "1.9.0", ["CVE-2024-1"], self.crate("hyper", "1.9.0"))]
+        for osv in (None, {}):
+            self.assertEqual(self.run_head(items, osv)[0], 1)
+
+    def test_package_that_is_not_a_crate_is_kept(self):
+        path = self.store("prometheus-3.1.0.drv", "Derive([])")
+        items = [self.entry("prometheus", "3.1.0", ["CVE-2026-2"], path)]
+        self.assertEqual(self.run_head(items, {"prometheus 3.1.0": []})[0], 1)
+
+    def test_tarball_from_elsewhere_is_not_a_crate(self):
+        path = self.crate("foo", "1.0.0", url="https://example.org/foo.tar.gz")
+        items = [self.entry("foo", "1.0.0", ["CVE-2026-3"], path)]
+        self.assertEqual(self.run_head(items, {"foo 1.0.0": []})[0], 1)
+
+    def test_same_named_non_crate_in_a_closure_keeps_the_finding(self):
+        # vulnix reports one derivation for all that share a name.
+        path = self.crate("hyper", "1.9.0")
+        other = self.store("hyper-1.9.0.drv", "Derive([])", salt="b")
+        for side, paths in (("base-closures", []), ("head-closures", [path, other])):
+            (self.dir / side).mkdir()
+            (self.dir / side / "h").write_text("\n".join(paths))
+        items = [self.entry("hyper", "1.9.0", ["CVE-2024-1"], path)]
+        rc, _ = self.run_head(
+            items,
+            {"hyper 1.9.0": []},
+            extra=["--base-closures", str(self.dir / "base-closures"),
+                   "--head-closures", str(self.dir / "head-closures")],
+        )
+        self.assertEqual(rc, 1)
+
+    def test_only_the_affected_version_stays(self):
+        items = [
+            self.entry("tokio", v, ["CVE-2023-1"], self.crate("tokio", v)) for v in ("1.18.0", "1.53.1")
+        ]
+        rc, out = self.run_head(items, {"tokio 1.18.0": ["CVE-2023-1"], "tokio 1.53.1": []})
+        self.assertEqual(rc, 1)
+        self.assertIn("| tokio | 1.18.0 |", out)
+
+    def test_status_mode_filters_too(self):
+        report = self.dir / "r.json"
+        report.write_text(json.dumps(
+            [self.entry("yoke", "0.8.1", ["CVE-2026-4"], self.crate("yoke", "0.8.1"))]))
+        intel = self.dir / "intel.json"
+        intel.write_text(json.dumps({"kev": [], "epss": {}, "osv": {"yoke 0.8.1": []}}))
+        found = self.dir / "status.json"
+        with redirect_stdout(io.StringIO()):
+            cve_diff.main(["--status", str(report), "--intel", str(intel), "--json", str(found)])
+        self.assertNotIn("CVE-2026-4", json.dumps(json.loads(found.read_text()).get("open")))
+
+
+def adv(ident, kind="vulnerability", *aliases):
+    return {"id": ident, "ids": [ident, *aliases], "kind": kind}
+
+
+class CrateAdvisoryTest(CrateCase):
+    """OSV advisories on crate sources are findings, with or without a CVE."""
+
+    def scan(self, crates, osv, base=(), whitelist=None, runtime=False, mode="diff"):
+        """crates/base: (pname, version) pairs in the head/base closure."""
+        for side, wanted in (("head-closures", crates), ("base-closures", base)):
+            (self.dir / side).mkdir(exist_ok=True)
+            paths = [self.tarball(*c) for c in wanted]
+            (self.dir / side / "h").write_text("\n".join(paths))
+        extra = ["--head-closures", str(self.dir / "head-closures")]
+        if runtime:
+            (self.dir / "runtime").mkdir(exist_ok=True)
+            (self.dir / "runtime" / "h").write_text(self.store("unrelated-1.0"))
+            extra += ["--runtime", str(self.dir / "runtime")]
+        if whitelist:
+            (self.dir / "w.toml").write_text(whitelist)
+            extra += ["--whitelist", str(self.dir / "w.toml"), "--today", "2026-12-30"]
+        found = self.dir / "found.json"
+        extra += ["--json", str(found)]
+        (self.dir / "head.json").write_text("[]")
+        (self.dir / "base.json").write_text("[]")
+        intel = self.dir / "intel.json"
+        intel.write_text(json.dumps({"kev": [], "epss": {}, "osv": osv}))
+        if mode == "status":
+            args = ["--status", str(self.dir / "head.json")]
+        else:
+            args = [str(self.dir / "base.json"), str(self.dir / "head.json"),
+                    "--base-closures", str(self.dir / "base-closures")]
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cve_diff.main([*args, "--intel", str(intel), *extra])
+        return rc, out.getvalue(), json.loads(found.read_text())
+
+    def tarball(self, pname, version):
+        url = f"https://crates.io/api/v1/crates/{pname}/{version}/download"
+        return self.store(f"crate-{pname}-{version}.tar.gz.drv", url)
+
+    def test_advisory_without_a_cve_fails_and_links_to_osv(self):
+        rc, out, _ = self.scan([("tokio", "1.53.1")], {"tokio 1.53.1": [adv("RUSTSEC-2026-0386")]})
+        self.assertEqual(rc, 1)
+        self.assertIn("(https://osv.dev/vulnerability/RUSTSEC-2026-0386)", out)
+
+    def test_crate_is_not_judged_build_only(self):
+        rc, _, found = self.scan(
+            [("tokio", "1.53.1")], {"tokio 1.53.1": [adv("RUSTSEC-2026-0386")]}, runtime=True)
+        self.assertEqual(rc, 1)
+        self.assertEqual(found["failing"][0]["runtime"], "unknown")
+
+    def test_informational_and_moderate_advisories_are_listed_only(self):
+        for kind in ("unsound", "unmaintained", "moderate"):
+            rc, out, _ = self.scan([("a", "1.0.0")], {"a 1.0.0": [adv("RUSTSEC-2026-1", kind)]})
+            self.assertEqual(rc, 0, kind)
+            self.assertIn("RUSTSEC-2026-1", out)
+            self.assertIn(kind, out)
+
+    def test_advisory_the_base_had_is_not_new(self):
+        rc, _, _ = self.scan(
+            [("tokio", "1.53.1")], {"tokio 1.53.1": [adv("RUSTSEC-2026-0386")]},
+            base=[("tokio", "1.53.1")])
+        self.assertEqual(rc, 0)
+
+    def test_accepted_advisory_stays_out_until_it_expires(self):
+        entry = '["tokio-1.53.1"]\ncve = ["RUSTSEC-2026-0386"]\ncomment = "x"\nuntil = "{}"\n'
+        osv = {"tokio 1.53.1": [adv("RUSTSEC-2026-0386")]}
+        self.assertEqual(self.scan([("tokio", "1.53.1")], osv, whitelist=entry.format("2027-01-30"))[0], 0)
+        self.assertEqual(self.scan([("tokio", "1.53.1")], osv, whitelist=entry.format("2026-01-30"))[0], 1)
+
+    def test_status_mode_lists_advisories(self):
+        _, _, found = self.scan(
+            [("tokio", "1.53.1")], {"tokio 1.53.1": [adv("RUSTSEC-2026-0386")]}, mode="status")
+        self.assertEqual([f["cve"] for f in found["open"]], ["RUSTSEC-2026-0386"])
+        self.assertTrue(found["open"][0]["crate"])
+
+    def test_unreadable_tarball_derivation_is_reported(self):
+        closures = self.dir / "gone"
+        closures.mkdir()
+        (closures / "h").write_text("/nix/store/00000000000000000000000000000000-crate-gone-1.0.tar.gz.drv")
+        (self.dir / "e.json").write_text("[]")
+        (self.dir / "i.json").write_text(json.dumps({"kev": [], "epss": {}}))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            cve_diff.main(["--status", str(self.dir / "e.json"), "--intel", str(self.dir / "i.json"),
+                           "--head-closures", str(closures), "--json", str(self.dir / "f.json")])
+        self.assertIn("advisories not checked for 1 Rust crate", out.getvalue())
+
+    def test_unanswered_crate_is_reported(self):
+        _, out, found = self.scan([("tokio", "1.53.1")], {})
+        self.assertIn("advisories not checked for 1 Rust crate", out)
+        self.assertIn("1 Rust crate", found["osv_error"])
+
+
+class OsvFetchTest(unittest.TestCase):
+    def fetch(self, *answers, crates={("cmov", "0.5.3")}):
+        with mock.patch.object(cve_diff, "_post_json", side_effect=list(answers)) as post, \
+                mock.patch.object(cve_diff.time, "sleep"), redirect_stdout(io.StringIO()):
+            return cve_diff.fetch_osv(crates), post.call_count
+
+    def test_pages_are_followed_and_aliases_make_one_advisory(self):
+        pages = [
+            {"vulns": [{"id": "GHSA-a", "aliases": ["CVE-2026-1"],
+                        "database_specific": {"severity": "HIGH"}}], "next_page_token": "p2"},
+            {"vulns": [{"id": "RUSTSEC-2026-1", "aliases": ["GHSA-a"]},
+                       {"id": "RUSTSEC-2026-2", "withdrawn": "2026-01-01T00:00:00Z"},
+                       {"id": "RUSTSEC-2026-3",
+                        "affected": [{"database_specific": {"informational": "unsound"}}]},
+                       {"id": "GHSA-b", "database_specific": {"severity": "LOW"}}]},
+        ]
+        got, _ = self.fetch(*pages)
+        self.assertEqual(
+            {(a.id, a.kind) for a in got[("cmov", "0.5.3")]},
+            {("CVE-2026-1", "vulnerability"), ("RUSTSEC-2026-3", "unsound"), ("GHSA-b", "low")},
+        )
+
+    def test_high_severity_outweighs_an_informational_alias(self):
+        got, _ = self.fetch({"vulns": [
+            {"id": "RUSTSEC-2026-1", "affected": [{"database_specific": {"informational": "unsound"}}]},
+            {"id": "GHSA-a", "aliases": ["RUSTSEC-2026-1"], "database_specific": {"severity": "CRITICAL"}},
+        ]})
+        self.assertEqual([a.kind for a in got[("cmov", "0.5.3")]], ["vulnerability"])
+
+    def test_failed_lookup_has_no_answer(self):
+        got, _ = self.fetch(*[OSError("down")] * 3)
+        self.assertEqual(got, {})
+
+    def test_an_outage_stops_the_lookups(self):
+        crates = {(f"c{i}", "1") for i in range(200)}
+        got, calls = self.fetch(*[OSError("down")] * 600, crates=crates)
+        self.assertEqual(got, {})
+        self.assertLess(calls, 60)
 
 
 if __name__ == "__main__":

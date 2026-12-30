@@ -17,6 +17,7 @@ in {
       self.nixosModules.base
       self.nixosModules.home-lan-hosts
       self.nixosModules.k8s-dns-vip
+      self.nixosModules.gradient-trial
       self.nixosModules.netboot-server
       self.nixosModules.nohang
       self.nixosModules.home-k8s-master-1-hardware
@@ -38,6 +39,12 @@ in {
           extraProtectedProcesses = [ "k3s" "containerd" ];
         };
         modules.homeLanHosts.enable = true;
+        modules.gradientTrial = {
+          enable = true;
+          dataDir = "/var/lib/nix-builds/gradient";
+          secretsFile = self + "/secrets/home-k8s-master-1/gradient.yaml";
+        };
+
         # PXE server for the RAM-only garage nodes (proxyDHCP beside the UDM).
         # Stays stopped until /var/lib/garage-netboot/k3s-token exists; see
         # modules/netboot-server.
@@ -298,6 +305,63 @@ in {
         systemd.services.nix-daemon.after = [ "var-lib-nix\\x2dbuilds.mount" ];
         systemd.services.nix-daemon.preStart = "mkdir -p -m 0755 /var/lib/nix-builds/build";
 
+        # Keep the desktop hosts' LLM weights (about 77 GB) rooted: unrooted,
+        # the daily GC drops them and build-desktops copies them from the
+        # cache again every night. The paths carry no string context, so the
+        # system closure does not include them; the service fetches them.
+        # Keep the list in step with the models the desktop hosts use.
+        systemd.services.ci-model-roots =
+          let
+            models = with pkgs.llama-models; [
+              embeddinggemma-2-q8-0
+              qwen3-5-9b-mtp-q6-k
+              qwen3-6-27b-ud-q5-k-xl
+              qwen3-6-35b-a3b-ud-iq3-s
+              qwen3-6-35b-a3b-ud-q4-k-xl
+              qwen3-8-27b-ud-q3-k-xl
+            ];
+            weights = map (f: builtins.unsafeDiscardStringContext f.outPath)
+              (lib.concatMap (m: m.weightFiles) models);
+            keepRoots = pkgs.writeShellApplication {
+              name = "ci-model-roots";
+              runtimeInputs = [ pkgs.coreutils pkgs.nix ];
+              text = ''
+                dir=$1
+                shift
+                mkdir -p "$dir"
+                # Drop roots of models no longer listed.
+                for link in "$dir"/*; do
+                  [[ -L $link ]] || continue
+                  wanted=0
+                  for path in "$@"; do
+                    [[ $link == "$dir/$(basename "$path")" ]] && wanted=1
+                  done
+                  [[ $wanted == 1 ]] || rm "$link"
+                done
+                failed=0
+                for path in "$@"; do
+                  nix-store --realise "$path" --add-root "$dir/$(basename "$path")" || failed=1
+                done
+                exit "$failed"
+              '';
+            };
+          in
+          {
+            description = "Keep LLM model weights in the store for CI";
+            wantedBy = [ "multi-user.target" ];
+            wants = [ "network-online.target" ];
+            after = [ "network-online.target" "nix-daemon.socket" ];
+            serviceConfig = {
+              # exec, not oneshot: a first fetch of tens of GB must not hold
+              # up activation and trip deploy-rs's rollback.
+              Type = "exec";
+              ExecStart = "${lib.getExe keepRoots} /nix/var/nix/gcroots/ci-models ${toString weights}";
+              # A newly listed model is not in the cache until CI has built it.
+              Restart = "on-failure";
+              RestartSec = "1h";
+            };
+          };
+
         # Hosts the home-nix-builder-amd64 GHA runner scale-set; pods
         # hostPath-mount /nix/store + /nix/var and build via the host
         # daemon, so every desktop closure lands here. Outputs are pushed
@@ -324,7 +388,7 @@ in {
             # apply to local and deploy-rs builds; kept equal to the CI
             # values so there is one number to reason about.
             max-jobs = 6;
-            cores = 8;
+            cores = 16;
 
             # Sandbox build trees go to the dedicated disk mounted above.
             build-dir = "/var/lib/nix-builds/build";
@@ -338,12 +402,12 @@ in {
         # starving k3s/etcd: above MemoryHigh the kernel
         # reclaims and throttles builds, at MemoryMax the OOM killer picks a
         # build, not the control plane. Non-build workloads use ~45 GiB, so
-        # 96 GiB leaves headroom. CPUWeight lets k3s win when the node is
-        # saturated without capping builds when it is idle.
+        # 96 GiB leaves headroom. The low CPUWeight lets k3s win when the node
+        # is saturated without capping builds when it is idle.
         systemd.services.nix-daemon.serviceConfig = {
           MemoryHigh = "80G";
           MemoryMax = "96G";
-          CPUWeight = 50;
+          CPUWeight = 20;
         };
 
         sops = {
