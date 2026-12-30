@@ -460,6 +460,13 @@ in {
 
       inputs.sops-nix.darwinModules.sops
       self.darwinModules.darwin-nix-maintenance
+      self.darwinModules.darwin-stable-codesign
+      {
+        modules.darwinStableCodesign = {
+          enable = true;
+          apps = [ "Rectangle.app" "flameshot.app" ];
+        };
+      }
       self.darwinModules.niks3-cache-push
       self.darwinModules.github-actions-runner
       ({ config, ... }: {
