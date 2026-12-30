@@ -175,6 +175,8 @@ in
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
+      modules.ncro.enable = lib.mkDefault true;
+
       # Assertion relaxed: pcr15Value = null is a valid (diagnostic) setting.
       # The luksPCR15 module already gates the check-pcrs service on
       # `systemIdentity.pcr15 != null` (modules/luksPCR15/default.nix:73), so
