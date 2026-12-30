@@ -24,6 +24,7 @@
     netboot-server = import ../modules/netboot-server;
     niks3-cache-push = import ../modules/niks3-cache-push;
     nohang = import ../modules/nohang;
+    gradient-trial = import ../modules/gradient-trial;
     llama-cpp = import ../modules/llama-cpp;
     llama-swap = import ../modules/llama-swap/nixos.nix;
     opentrack = import ../modules/opentrack;
