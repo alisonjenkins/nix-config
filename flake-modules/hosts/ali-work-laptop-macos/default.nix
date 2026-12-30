@@ -50,6 +50,13 @@ in {
     system = darwinSystem;
     modules = [
       self.darwinModules.darwin-nix-maintenance
+      self.darwinModules.darwin-stable-codesign
+      {
+        modules.darwinStableCodesign = {
+          enable = true;
+          apps = [ "Rectangle.app" "flameshot.app" ];
+        };
+      }
       # Host-specific configuration (inlined from configuration.nix)
       ({ pkgs, inputs, username, hostname, ... }: {
         environment = {
