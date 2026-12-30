@@ -82,9 +82,12 @@ in
       (secretNames ++ [ "database_password" ]));
 
     # Gradient reads this file untrimmed, so no trailing newline.
+    # JIT off: compiling the graph writer's recursive queries takes ten times longer than running them.
+    sops.templates."gradient-database-url".restartUnits = [ "gradient-server.service" ];
     sops.templates."gradient-database-url".content =
       "postgresql://gradient:${config.sops.placeholder."gradient/database_password"}"
-      + "@${databaseHost}:5432/gradient?sslmode=verify-full&sslrootcert=${databaseCaFile}";
+      + "@${databaseHost}:5432/gradient?sslmode=verify-full&sslrootcert=${databaseCaFile}"
+      + "&options[jit]=off";
 
     networking.hosts.${cfg.database.address} = [ databaseHost ];
 
