@@ -1,0 +1,27 @@
+{ config, lib, ... }:
+let
+  cfg = config.modules.ncro;
+  common = import ./common.nix { inherit lib cfg; };
+  caches = import ../../lib/binary-caches.nix { inherit lib; };
+in
+{
+  options.modules.ncro = common.options (caches.linux {
+    cachyosKernel = config.modules.base.enableCachyOSKernel or false;
+  });
+
+  config = lib.mkIf cfg.enable {
+    services.ncro = {
+      enable = true;
+      inherit (common) settings;
+      # The host already trusts these keys.
+      addUpstreamPublicKeys = false;
+    };
+    nix.settings.substituters = common.substituters;
+
+    # Upstream only restarts on failure and gives up after repeated starts.
+    systemd.services.ncro = {
+      serviceConfig.Restart = lib.mkForce "always";
+      unitConfig.StartLimitIntervalSec = 0;
+    };
+  };
+}

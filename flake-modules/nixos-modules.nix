@@ -1,5 +1,9 @@
-{ ... }: {
+{ inputs, ... }: {
   flake.nixosModules = {
+    ncro = {
+      imports = [ inputs.ncro.nixosModules.ncro ../modules/ncro ];
+    };
+
     # Core modules
     audio-context-suspend = import ../modules/audio-context-suspend.nix;
     audio-usb-reconnect-heal = import ../modules/audio-usb-reconnect-heal.nix;
