@@ -10,6 +10,9 @@ in
   });
 
   config = lib.mkIf cfg.enable {
+    # CI runner pods see the host's system profile and look for ncro there.
+    environment.systemPackages = [ config.services.ncro.package ];
+
     services.ncro = {
       enable = true;
       inherit (common) settings;
