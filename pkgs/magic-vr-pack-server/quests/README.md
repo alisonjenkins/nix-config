@@ -10,6 +10,8 @@ dimension and advancement ID in the output against the pack's jars
 - `gen.py`: chapters, quests, tasks, rewards and loot tables, as Python.
 - `lore.json`: Archmage Veyla's line for each quest, keyed by quest slug.
   The build fails if a slug has no line.
+- `pictures.py`: the Building School drawings, as text grids. The client build
+  renders them to PNG in `kubejs/assets/`, so nobody commits image files.
 
 Each quest description is Veyla's line first, then the plain instruction.
 
@@ -77,3 +79,19 @@ in the "Builder's Guild" chapter group. To add Season 2:
 3. Use new quest slugs (prefix them `guild2_`) so Season 1 progress stays.
 4. Call the new function from `define()`, after `builders_guild()`.
 5. Add the new slugs to `lore.json`.
+
+## Building School
+
+The `building_school` function: chapter `guild_school`, quest slugs prefixed
+`school_`. It teaches building techniques and must never gate anything. Its
+quests have no dependencies; the numbers and the painted trail show the order.
+
+To add a lesson, call `lesson(...)` with a position and, if a drawing helps,
+the name of an entry in `pictures.py`. Preview the drawings with:
+
+```bash
+python3 pictures.py /tmp/school-pictures
+```
+
+The pictures only reach players through a new client zip. With an older client
+the lessons still work, but show a missing-texture square.
