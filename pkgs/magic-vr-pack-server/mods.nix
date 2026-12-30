@@ -1279,6 +1279,23 @@
     };
   }
   {
+    slug      = "betterdays";
+    title     = "Better Days";
+    source    = "modrinth";
+    projectID = "tPLE214j";
+    versionID = "Ho93yCC3";
+    version   = "1.21.1-3.3.6.3-NEOFORGE";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "both";
+    filename  = "betterdays-1.21.1-3.3.6.3-NEOFORGE.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/tPLE214j/versions/Ho93yCC3/betterdays-1.21.1-3.3.6.3-NEOFORGE.jar";
+      name   = "betterdays-1.21.1-3.3.6.3-NEOFORGE.jar";
+      sha512 = "0eb11977abb06a0c36764019a9299347480bfc728233a2df4e968b368487626728d546ade45a2edcb0e620485189e440c22fc7a99671888a86367514551ac78d";
+    };
+  }
+  {
     slug      = "charm-of-undying";
     title     = "Charm of Undying";
     source    = "modrinth";
