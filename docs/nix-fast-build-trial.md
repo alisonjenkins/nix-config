@@ -25,7 +25,7 @@ GitHub only offers the manual run once the workflow file is on `main`.
 | Pushed | full closures of hosts that succeed | every built derivation as it finishes |
 
 `home-k8s-master-1` has no post-build hook, so before this a host that failed
-pushed nothing.
+pushed nothing. A host that fails to evaluate still pushes nothing.
 
 ## A `--dry-run` gate misses cached host toplevels
 
@@ -73,6 +73,9 @@ Lowest free RAM and `/nix` were 94 GiB and 40 GiB in the `build` run, and
 90 GiB and 68 GiB on the new lock.
 
 ## Not measured
+
+The previous sequential job took a 4 to 17 min gate and a 47 to 100 min
+`build-desktops` job.
 
 - A like-for-like comparison with the old sequential job.
 - `--skip-cached` skipping a real host closure.

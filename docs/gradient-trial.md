@@ -116,8 +116,12 @@ What to record:
 |---|---|---|
 | Evaluation and build | `build-desktops`: `nix-fast-build (push) exited ... after Ns`; per host in the result JSON below it | Evaluation page |
 
+Runs from before the switch to `nix-fast-build` have other markers: evaluation
+from the dry-run step to `ali-desktop needs building`, build from
+`=== Building ali-desktop ===` to `=== ali-desktop complete ===`.
+
 - Also record the commit, derivations built and paths fetched. Compare runs of similar size.
-- Take the CI baseline from runs before any other change to `build-and-cache.yaml`.
+- Do not mix CI runs from before and after the switch in one baseline.
 - Collect at least five runs of each.
 
 Gradient runs up to 6 builds at once with 8 cores each. CI builds two hosts at
