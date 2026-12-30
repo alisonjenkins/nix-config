@@ -331,7 +331,7 @@ in {
             # apply to local and deploy-rs builds; kept equal to the CI
             # values so there is one number to reason about.
             max-jobs = 6;
-            cores = 8;
+            cores = 16;
 
             # Sandbox build trees go to the dedicated disk mounted above.
             build-dir = "/var/lib/nix-builds/build";
@@ -345,12 +345,12 @@ in {
         # starving k3s/etcd: above MemoryHigh the kernel
         # reclaims and throttles builds, at MemoryMax the OOM killer picks a
         # build, not the control plane. Non-build workloads use ~45 GiB, so
-        # 96 GiB leaves headroom. CPUWeight lets k3s win when the node is
-        # saturated without capping builds when it is idle.
+        # 96 GiB leaves headroom. The low CPUWeight lets k3s win when the node
+        # is saturated without capping builds when it is idle.
         systemd.services.nix-daemon.serviceConfig = {
           MemoryHigh = "80G";
           MemoryMax = "96G";
-          CPUWeight = 50;
+          CPUWeight = 20;
         };
 
         sops = {
