@@ -63,11 +63,14 @@ Pack updates never overwrite your own settings.
 - `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
+- `extra/config/immersive_mc-client.json`: ImmersiveMC (in-world crafting, chests and other blocks) works only while you are in VR.
 - `extra/config/inventoryprofilesnext/inventoryprofiles.json`: Inventory Profiles Next's purple Auto Refill arrows hidden. Auto Refill still works.
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
 
 An instance from before 0.2.11 still shows the arrows. To hide them, open the Inventory Profiles Next settings, go to `Auto Refill`, and turn off `Show Icons on Enabled Slots` and `Also Show Icons in the Hotbar`.
+
+An instance from before this default still uses ImmersiveMC on a flat screen. To limit it to VR, press `F7` (`,` on older key layouts) in a world, or use the mod's `Config` button in the Mods list, and turn on `Disable ImmersiveMC Unless in VR`. Or delete `config/immersive_mc-client.json` in the instance folder and relaunch.
 
 ### Keys
 
