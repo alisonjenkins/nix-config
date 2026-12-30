@@ -91,13 +91,14 @@ runs:
         # ~149 GiB, and on 2026-11-28 it sat ~85% idle while jobs queued for
         # 30-65 min and a kernel build ran make -j4 for over an hour.
         #
-        # 6 x 8 = 48 compiler processes per runner, about one node's worth.
+        # cores is above one node's share so a lone build can use idle CPUs; the
+        # nix-daemon CPUWeight keeps k3s ahead when several runners overlap.
         # Builds run in the HOST nix-daemon, outside the runner pod's cgroup,
         # so the pod's memory limit does not bound them; the guard is the
         # nix-daemon.service MemoryHigh/MemoryMax on home-k8s-master-1, which
         # throttles or kills builds before k3s is starved.
         max-jobs = 6
-        cores = 8
+        cores = 16
         eval-cache = true
         http-connections = 128
         max-substitution-jobs = 128
