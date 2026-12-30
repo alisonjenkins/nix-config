@@ -11,4 +11,6 @@
   # ali-desktop runs the rad CLI and a user node. See pins/registry.json
   # radicle-node-1.10.3-insecure.
   "radicle-node-1.10.3"
+  # Same record. 1.10.3 goes once flake.lock ships 1.11.0.
+  "radicle-node-1.11.0"
 ]

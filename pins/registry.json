@@ -190,6 +190,23 @@
       }
     },
     {
+      "id": "radicle-node-1.11.0-insecure",
+      "class": "exception",
+      "kind": "insecure-package",
+      "site": {"file": "flake-modules/hosts/download-server-1/default.nix", "match": "radicle-node-1.11.0"},
+      "pinned": "permittedInsecurePackages entry for radicle-node-1.11.0",
+      "since": "2026-12-30",
+      "reviewed": "2026-12-30",
+      "review_by": "2027-03-28",
+      "reason": "nixpkgs ships radicle-node-1.11.0 from the 2026-12-30 lock update and still marks it insecure. Accepted risk: neither download-server-1 nor ali-desktop had a private repository on 2026-12-30, and both seed with a block policy. 1.11.0 fixes COB signing and replay flaws but not the network ones; upstream plans that fix for 2.0.0. Advisory: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol.",
+      "removal": "Delete radicle-node-1.11.0 from flake-modules/hosts/download-server-1/default.nix and lib/permitted-insecure-packages.nix, delete this entry, then build download-server-1 and ali-desktop.",
+      "probe": {
+        "type": "command",
+        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta --apply 'm: m.knownVulnerabilities or []')\" = '[]'"],
+        "timeout": 600
+      }
+    },
+    {
       "id": "temurin-jre-21-java4shell",
       "class": "workaround",
       "kind": "overlay-override",
