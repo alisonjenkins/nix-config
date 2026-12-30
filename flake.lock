@@ -945,6 +945,26 @@
         "type": "github"
       }
     },
+    "ncro": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs_unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798161819,
+        "narHash": "sha256-seIR4yVCQcCjETPQPBMjF0gS7pNZtLJbB8IgsEXSSMk=",
+        "owner": "manic-systems",
+        "repo": "ncro",
+        "rev": "45aa2149b43dee4f14e149999e6553194c0e20c1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "manic-systems",
+        "repo": "ncro",
+        "type": "github"
+      }
+    },
     "neovim-nightly-overlay": {
       "inputs": {
         "flake-parts": "flake-parts_2",
@@ -1679,6 +1699,7 @@
         "lanzaboote": "lanzaboote",
         "lsfg-vk-flake": "lsfg-vk-flake",
         "luks-controller-unlock": "luks-controller-unlock",
+        "ncro": "ncro",
         "niks3": "niks3",
         "niri": "niri",
         "niri-virtual": "niri-virtual",

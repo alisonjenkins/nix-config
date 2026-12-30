@@ -2,6 +2,9 @@
 { config, lib, pkgs, inputs, outputs, ... }:
 let
   cfg = config.modules.base;
+  binaryCaches = (import ../../lib/binary-caches.nix { inherit lib; }).linux {
+    cachyosKernel = cfg.enableCachyOSKernel;
+  };
 in
 {
   imports = [
@@ -172,6 +175,8 @@ in
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
+      modules.ncro.enable = lib.mkDefault true;
+
       # Assertion relaxed: pcr15Value = null is a valid (diagnostic) setting.
       # The luksPCR15 module already gates the check-pcrs service on
       # `systemIdentity.pcr15 != null` (modules/luksPCR15/default.nix:73), so
@@ -322,34 +327,8 @@ in
           max-jobs = lib.mkDefault "auto";
           trusted-users = [ "root" "@wheel" ];
 
-          substituters = lib.mkBefore ([
-            "https://cache.nixcache.org"
-            "https://cache.nixos.org"
-            "https://jovian.cachix.org"
-            # Third-party daily builds of Jovian-NixOS `development` against
-            # nixos-unstable, including the Valve kernel + Mesa fork. Saves
-            # ~30 min of kernel compile per Steam Deck rebuild.
-            "https://hacker1024-jovian.cachix.org"
-            "https://nix-community.cachix.org"
-            "https://nix-gaming.cachix.org"
-            "https://nixpkgs-wayland.cachix.org"
-            "https://fenix.cachix.org"
-          ] ++ lib.optional cfg.enableCachyOSKernel "https://cache.lantian.pub/lantian");
-
-          trusted-public-keys = [
-            "nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak="
-            "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-            # Verified via https://app.cachix.org/api/v1/cache/jovian.
-            # The previous key here (mAWLjAxLNI3RiPXtAE24VSpamW0gUfnGzroKvA/x2yE=)
-            # did not match what jovian.cachix.org actually publishes, so
-            # substitutes from that cache were silently rejected.
-            "jovian.cachix.org-1:8Vq4Txku6VZIRhYrHYki3Ab9XHJRoWmdYqMqj4rB/Uc="
-            "hacker1024-jovian.cachix.org-1:YGV/5tSwGzqffiA1TuhqnWN8PWlJX6nwPo6ZTMcRHmg="
-            "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-            "nix-gaming.cachix.org-1:nbjlureqMbRAxR1gJ/f3hxemL9svXaZF/Ees8vCUUs4="
-            "nixpkgs-wayland.cachix.org-1:3lwxaILxMRkVhehr5StQprHdEo4IrE8sRho9R9HOLYA="
-            "fenix.cachix.org-1:ecJhr+RdYEdcVgUkjruiYhjbBloIEGov7bos90cZi0Q="
-          ] ++ lib.optional cfg.enableCachyOSKernel "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=";
+          substituters = lib.mkBefore (map (c: c.url) binaryCaches);
+          trusted-public-keys = map (c: c.publicKey) binaryCaches;
         };
       };
 

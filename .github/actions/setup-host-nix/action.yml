@@ -75,6 +75,10 @@ runs:
         # the LTO kernel from source.
         SUBSTITUTERS="https://cache.nixcache.org https://nix-community.cachix.org https://cache.lantian.pub/lantian"
         TRUSTED_KEYS="nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+        # The host daemon does the fetching, so this loopback address is the
+        # host's proxy (modules/ncro), not the pod. The other caches stay
+        # listed in case it is down.
+        if [ -x "$NIX_SW/ncro" ]; then SUBSTITUTERS="http://127.0.0.1:8787?priority=10 $SUBSTITUTERS"; fi
         if [ -n "$EXTRA_SUBSTITUTERS" ]; then SUBSTITUTERS="$SUBSTITUTERS $EXTRA_SUBSTITUTERS"; fi
         if [ -n "$EXTRA_TRUSTED_KEYS" ]; then TRUSTED_KEYS="$TRUSTED_KEYS $EXTRA_TRUSTED_KEYS"; fi
 
