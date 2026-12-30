@@ -29,6 +29,16 @@ Each quest description is Veyla's line first, then the plain instruction.
 `python3 gen.py --dump-outline` prints `slug|title|instruction` for every
 quest, which is handy for writing lore lines.
 
+## Changing a live book without losing progress
+
+FTB Quests stores progress by ID, and tasks and rewards are hashed from the
+quest slug and their position in the list. So:
+
+- Keep the slug, and keep the order of a quest's tasks and rewards. Add new
+  ones at the end. Moving a quest, retitling it or making it optional is safe.
+- Prefer loosening dependencies. A finished quest stays finished, but a new
+  dependency can lock a quest that a team had already opened.
+
 ## Rules the generator enforces
 
 - No reward from a later act than the chapter's act. Side chapters count

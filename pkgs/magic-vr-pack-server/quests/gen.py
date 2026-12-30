@@ -505,15 +505,24 @@ GUILD = "Builder's Guild"
 
 def prologue():
     c = Chapter("prologue", "Prologue: Settling In", MAIN, "minecraft:campfire", 0, crate="hearthstone",
-                plain="Find your feet before the magic starts.")
-    c.q("welcome", "Welcome, Apprentice", "c", "Tick the box to begin. Quests unlock left to right.",
+                plain="Start magic straight away. Everything else here is optional, for whenever you want it.")
+    c.q("welcome", "Welcome, Apprentice", "c",
+        "Tick the box to begin. The next quest opens the magic chapters. The others here are optional home "
+        "comforts.",
         icon="ftbquests:book", shape="hexagon", size=1.5, rewards=["item:minecraft:bread*8"])
-    c.q("crafting_table", "A Place to Work", "i:minecraft:crafting_table", "Craft a crafting table.")
+    # Nothing but "welcome" may gate "ready": magic is open from the first minute.
+    c.q("ready", "Your Magic Starts Now", "c",
+        "Tick the box to open Act I and the Thaumaturgy chapter. You need nothing else from this chapter "
+        "first. A book and a piece of rotten flesh, or a book and some lapis, already make your first magic guide.",
+        icon="minecraft:enchanted_book", shape="hexagon", size=1.5, rewards=["loot:hearthstone"])
+    # Home comforts, all optional.
+    c.branch(1)
+    c.q("crafting_table", "A Place to Work", "i:minecraft:crafting_table", "Craft a crafting table.", deps="welcome")
     c.q("iron_tools", "Iron in Hand", "a:minecraft:story/iron_tools", "Craft an iron pickaxe.",
         icon="minecraft:iron_pickaxe", rewards=["loot:hearthstone"])
     c.q("sleep", "Rest Well", "a:minecraft:adventure/sleep_in_bed", "Sleep in a bed to set your spawn.",
         icon="minecraft:red_bed")
-    c.branch(1)
+    c.branch(2)
     c.q("flint_knife", "A Cook's Knife", "i:farmersdelight:flint_knife", "Craft a Farmer's Delight knife.",
         deps="crafting_table")
     c.q("cutting_board", "The Cutting Board", "i:farmersdelight:cutting_board",
@@ -524,8 +533,10 @@ def prologue():
         rewards=["item:farmersdelight:straw*16"])
     c.branch(-1)
     c.q("warp_stone", "A Stone That Remembers", "i:waystones:warp_stone",
-        "Craft a warp stone. It takes you to any waystone you have found.", deps="iron_tools")
-    c.q("waystone", "Waystone", "i:waystones:waystone", "Craft or find a waystone and activate it.",
+        "A goal for later: it takes four ender pearls, four amethyst shards and an emerald. "
+        "A warp stone takes you to any waystone you have found.", deps="iron_tools")
+    c.q("waystone", "Waystone", "i:waystones:waystone",
+        "Craft a waystone from a warp stone. You can also use the ones you find in the world for free.",
         rewards=["item:waystones:warp_scroll*2"])
     c.branch(-2)
     c.q("team", "Gather Your Coven", "c",
@@ -540,13 +551,13 @@ def prologue():
     c.q("corpse", "Death Is Not the End", "c",
         "When you die, your items stay in a corpse where you fell. Walk back and open it to get them.",
         icon="minecraft:skeleton_skull")
-    c.branch(2)
+    c.branch(3)
     c.q("hostility_detector", "Sense the Danger", "i:l2hostility:hostility_detector",
         "Craft a Hostility Detector. It shows how dangerous the mobs in this chunk are.", deps="iron_tools")
     c.q("hostility_orb", "Calm the Town", "i:l2hostility:hostility_orb",
         "Craft a Hostility Orb. Use it to clear the difficulty in the chunks around your town.",
         rewards=["loot:hearthstone"])
-    c.branch(3)
+    c.branch(4)
     c.q("vr_tips", "Seeing in Two Worlds", "c",
         "Playing in VR? Start SteamVR before the game. ImmersiveMC lets you use crafting tables, furnaces "
         "and anvils with your hands. Not in VR? Tick this anyway.", deps="welcome", icon="minecraft:ender_eye")
@@ -555,24 +566,24 @@ def prologue():
         icon="minecraft:crafting_table")
     c.branch(-3)
     c.q("backpack", "Carry More", "i:sophisticatedbackpacks:backpack", "Craft a backpack.", deps="crafting_table")
-    c.branch(4)
+    c.branch(5)
     c.q("door", "A Proper Door", "i:mcwdoors:oak_cottage_door", "Craft an oak cottage door.", deps="crafting_table")
     c.q("windows", "Light Through Glass", "i:mcwwindows:oak_four_window*4", "Craft four oak windows.")
     c.q("hearth_home", "Hearth and Home", "c",
         "Build a house with a door and windows from this chapter. Tick the box when it feels like home.",
-        icon="minecraft:campfire", shape="hexagon", size=1.5, optional=True,
+        icon="minecraft:campfire", shape="hexagon", size=1.5,
         rewards=["team:loot:hearthstone", "team:loot:guild"])
-    c.branch(0)
-    c.q("ready", "Ready for Magic", "c",
-        "Tick the box when you are ready. Act I opens.",
-        deps=["sleep", "vegetable_soup", "waystone", "hostility_detector"], icon="minecraft:enchanted_book",
-        shape="hexagon", size=1.5, rewards=["loot:hearthstone"])
+    for q in c.quests:
+        q.optional = q.slug not in ("welcome", "ready")
 
 
 def act1():
     c = Chapter("act1", "Act I: First Sparks", MAIN, "ars_nouveau:novice_spell_book", 1, crate="spark",
                 plain="Touch each school of magic once, then face the Twilight Forest.")
-    c.q("act1_start", "The First Spark", "c", "Four schools of magic wait for you. Try each one.",
+    c.q("act1_start", "The First Spark", "c",
+        "Four schools of magic wait for you. Try them in any order. To start you need a book and lapis (Ars "
+        "Nouveau), a book and rotten flesh (Eidolon), a book, wooden slabs and fences (Iron's Spells), or a "
+        "cauldron, iron and torches (Hexerei).",
         deps="ready", icon="minecraft:amethyst_shard", shape="hexagon", size=1.5)
     # Ars Nouveau
     c.branch(-3)
@@ -616,6 +627,12 @@ def act1():
         "Find or craft any Iron's Spells scroll.", icon="irons_spellbooks:scroll")
     c.q("copper_spell_book", "A Copper Spell Book", "i:irons_spellbooks:copper_spell_book",
         "Craft a copper spell book and inscribe a spell into it.", rewards=["loot:spark"])
+    # Thaumaturge has its own chapter; this only points there, so it gates nothing.
+    c.branch(5)
+    c.q("thaum_pointer", "A Fifth School", "c",
+        "Thaumaturge has its own chapter: Thaumaturgy, just below Act I. It starts with vis crystals, which only "
+        "grow in land nobody has explored yet. Tick the box once you have found the chapter.",
+        deps="act1_start", icon="thaumaturge:thaumonomicon", optional=True)
     # The gate
     c.branch(0)
     c.q("tf_portal", "Into the Twilight", "d:twilightforest:twilight_forest",
@@ -1268,8 +1285,8 @@ def hearth():
 
 
 def thaumaturgy():
-    c = Chapter("thaumaturgy", "Thaumaturgy", SIDE, "thaumaturge:thaumonomicon", "side",
-                plain="Thaumaturge: study the world, distil its essence, and mind the warp.")
+    c = Chapter("thaumaturgy", "Thaumaturgy", MAIN, "thaumaturge:thaumonomicon", "side",
+                plain="Optional, and open from the start. Study the world, distil its essence, and mind the warp.")
     c.q("thaum_start", "Vis Crystals", "i:thaumaturge:essentia_crystal*3",
         "Mine three different vis crystals. They only grow in land nobody had explored before this mod: go past "
         "the edge of your map and look in caves.", deps="ready", shape="hexagon", size=1.5)
@@ -1363,6 +1380,7 @@ def define():
     tables()
     prologue()
     act1()
+    thaumaturgy()  # listed next to Act I; its act stays "side", so rewards do not change
     arcane()
     occult()
     natural()
@@ -1373,7 +1391,6 @@ def define():
     atlas()
     bestiary()
     hearth()
-    thaumaturgy()
 
 
 def main(argv):
