@@ -133,6 +133,7 @@ class Finding:
     drvs: tuple[str, ...] = ()
     hosts: tuple[str, ...] = ()
     runtime: str = ""  # "runtime", "build", "unknown", or "" without runtime data
+    crate: bool = False  # a Rust crate source: statically linked, so never named in a runtime closure
 
 
 @dataclass
@@ -248,7 +249,10 @@ def drop_clashes(reports: list[list[dict]], crates, osv) -> list[str]:
     dropped = set()
     for item in (i for report in reports for i in report):
         key = (item.get("pname") or item["name"], item.get("version") or "")
-        if key not in crates or key not in osv:
+        if key not in crates:
+            continue
+        item["crate"] = True
+        if key not in osv:
             continue
         cves = item.get("affected_by", [])
         item["affected_by"] = [c for c in cves if c in osv[key]]
@@ -276,12 +280,15 @@ def load(data: list[dict]) -> dict[Key, Finding]:
     versions: dict[Key, set[str]] = {}
     drvs: dict[Key, set[str]] = {}
     scores: dict[Key, float | None] = {}
+    packages: set[Key] = set()  # keys a non-crate derivation also carries
     for item in data:
         pname = item.get("pname") or item["name"]
         for cve in item.get("affected_by", []):
             key = (pname, cve)
             versions.setdefault(key, set()).add(item.get("version") or "")
             drvs.setdefault(key, set())
+            if not item.get("crate"):
+                packages.add(key)
             if item.get("derivation"):
                 drvs[key].add(item["derivation"])
             score = (item.get("cvssv3_basescore") or {}).get(cve)
@@ -290,7 +297,10 @@ def load(data: list[dict]) -> dict[Key, Finding]:
             else:
                 scores.setdefault(key, None)
     return {
-        key: Finding(key[0], key[1], scores[key], tuple(sorted(versions[key])), tuple(sorted(drvs[key])))
+        key: Finding(
+            key[0], key[1], scores[key], tuple(sorted(versions[key])), tuple(sorted(drvs[key])),
+            crate=key not in packages,
+        )
         for key in versions
     }
 
@@ -352,7 +362,9 @@ def classify(findings: dict[Key, Finding], runtime: dict[str, set[str]]) -> dict
     out = {}
     for key, f in findings.items():
         known = [h for h in f.hosts if h in runtime]
-        if any(in_runtime(f.pname, runtime[h]) for h in known):
+        if f.crate:
+            where = "unknown"  # linked into a binary, under that binary's name
+        elif any(in_runtime(f.pname, runtime[h]) for h in known):
             where = "runtime"
         elif f.hosts and len(known) == len(f.hosts):
             where = "build"
@@ -740,6 +752,7 @@ def as_json(f: Finding, gate: Gate) -> dict:
         "drvs": list(f.drvs),
         "hosts": list(f.hosts),
         "runtime": f.runtime,
+        "crate": f.crate,
         "alert": gate.fails(f),
         "reasons": gate.reasons(f),
     }

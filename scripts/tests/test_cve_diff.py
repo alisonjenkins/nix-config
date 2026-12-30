@@ -481,6 +481,20 @@ class CrateNameClashTest(unittest.TestCase):
         self.assertIn("hyper 1.9.0 CVE-2024-1", out)
         self.assertNotIn("| hyper |", out)
 
+    def test_crate_is_not_judged_build_only(self):
+        (self.dir / "runtime").mkdir()
+        (self.dir / "runtime" / "h").write_text(self.store("unrelated-1.0"))
+        (self.dir / "closures").mkdir()
+        drv = self.crate("cmov", "0.5.3")
+        (self.dir / "closures" / "h").write_text(drv)
+        (self.dir / "base-closures").mkdir()
+        (self.dir / "base-closures" / "h").write_text(self.store("unrelated-1.0"))
+        rc, _ = self.run_head(
+            [self.entry("cmov", "0.5.3", ["CVE-2026-1"], drv)], {"cmov 0.5.3": ["CVE-2026-1"]},
+            extra=["--head-closures", str(self.dir / "closures"), "--runtime", str(self.dir / "runtime"),
+                   "--base-closures", str(self.dir / "base-closures")])
+        self.assertEqual(rc, 1)
+
     def test_cve_that_osv_lists_is_kept(self):
         items = [self.entry("cmov", "0.5.3", ["CVE-2026-1"], self.crate("cmov", "0.5.3"))]
         rc, _ = self.run_head(items, {"cmov 0.5.3": ["GHSA-x", "CVE-2026-1"]})

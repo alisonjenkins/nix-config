@@ -85,6 +85,13 @@ def info(version, drv):
 LOCKED = "github:NixOS/nixpkgs/abc"
 
 
+class CrateCandidateTest(unittest.TestCase):
+    def test_a_crate_is_not_swapped_for_a_package_of_its_name(self):
+        status = {"open": [{"pname": "nix", "cve": "CVE-2026-2", "alert": True, "crate": True},
+                           {"pname": "curl", "cve": "CVE-2026-1", "alert": True, "crate": False}]}
+        self.assertEqual([c.pname for c in cve_fix.candidates(status, 10)], ["curl"])
+
+
 class FixTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
