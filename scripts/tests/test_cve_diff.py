@@ -439,5 +439,119 @@ class CveDiffTest(unittest.TestCase):
         self.assertIn("| zlib | 1 |", out.getvalue())
 
 
+class CrateNameClashTest(unittest.TestCase):
+    """A Rust crate source is judged by OSV, not by vulnix's name match."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def store(self, name, text="", salt="a"):
+        p = self.dir / f"{salt * 32}-{name}"
+        p.write_text(text)
+        return str(p)
+
+    def crate(self, pname, version, url=None):
+        url = url or f"https://crates.io/api/v1/crates/{pname}/{version}/download"
+        tar = self.store(f"crate-{pname}-{version}.tar.gz.drv", url)
+        return self.store(f"{pname}-{version}.drv", f'Derive([("{tar}",["out"])])')
+
+    def entry(self, pname, version, cves, path):
+        return item(pname, version, cves, {c: 9.8 for c in cves}) | {"derivation": path}
+
+    def run_head(self, items, osv, base=(), extra=()):
+        for name, value in (("base.json", list(base)), ("head.json", items)):
+            (self.dir / name).write_text(json.dumps(value))
+        intel = self.dir / "intel.json"
+        intel.write_text(json.dumps({"kev": [], "epss": {}} | ({} if osv is None else {"osv": osv})))
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = cve_diff.main(
+                [str(self.dir / "base.json"), str(self.dir / "head.json"), "--intel", str(intel), *extra]
+            )
+        return rc, out.getvalue()
+
+    def test_clash_is_dropped_and_reported(self):
+        items = [self.entry("hyper", "1.9.0", ["CVE-2024-1"], self.crate("hyper", "1.9.0"))]
+        rc, out = self.run_head(items, {"hyper 1.9.0": []})
+        self.assertEqual(rc, 0)
+        self.assertIn("hyper 1.9.0 CVE-2024-1", out)
+        self.assertNotIn("| hyper |", out)
+
+    def test_cve_that_osv_lists_is_kept(self):
+        items = [self.entry("cmov", "0.5.3", ["CVE-2026-1"], self.crate("cmov", "0.5.3"))]
+        rc, _ = self.run_head(items, {"cmov 0.5.3": ["GHSA-x", "CVE-2026-1"]})
+        self.assertEqual(rc, 1)
+
+    def test_no_osv_answer_keeps_the_finding(self):
+        items = [self.entry("hyper", "1.9.0", ["CVE-2024-1"], self.crate("hyper", "1.9.0"))]
+        for osv in (None, {}):
+            self.assertEqual(self.run_head(items, osv)[0], 1)
+
+    def test_package_that_is_not_a_crate_is_kept(self):
+        path = self.store("prometheus-3.1.0.drv", "Derive([])")
+        items = [self.entry("prometheus", "3.1.0", ["CVE-2026-2"], path)]
+        self.assertEqual(self.run_head(items, {"prometheus 3.1.0": []})[0], 1)
+
+    def test_tarball_from_elsewhere_is_not_a_crate(self):
+        path = self.crate("foo", "1.0.0", url="https://example.org/foo.tar.gz")
+        items = [self.entry("foo", "1.0.0", ["CVE-2026-3"], path)]
+        self.assertEqual(self.run_head(items, {"foo 1.0.0": []})[0], 1)
+
+    def test_same_named_non_crate_in_a_closure_keeps_the_finding(self):
+        # vulnix reports one derivation for all that share a name.
+        path = self.crate("hyper", "1.9.0")
+        other = self.store("hyper-1.9.0.drv", "Derive([])", salt="b")
+        for side, paths in (("base-closures", []), ("head-closures", [path, other])):
+            (self.dir / side).mkdir()
+            (self.dir / side / "h").write_text("\n".join(paths))
+        items = [self.entry("hyper", "1.9.0", ["CVE-2024-1"], path)]
+        rc, _ = self.run_head(
+            items,
+            {"hyper 1.9.0": []},
+            extra=["--base-closures", str(self.dir / "base-closures"),
+                   "--head-closures", str(self.dir / "head-closures")],
+        )
+        self.assertEqual(rc, 1)
+
+    def test_only_the_affected_version_stays(self):
+        items = [
+            self.entry("tokio", v, ["CVE-2023-1"], self.crate("tokio", v)) for v in ("1.18.0", "1.53.1")
+        ]
+        rc, out = self.run_head(items, {"tokio 1.18.0": ["CVE-2023-1"], "tokio 1.53.1": []})
+        self.assertEqual(rc, 1)
+        self.assertIn("| tokio | 1.18.0 |", out)
+
+    def test_status_mode_filters_too(self):
+        report = self.dir / "r.json"
+        report.write_text(json.dumps(
+            [self.entry("yoke", "0.8.1", ["CVE-2026-4"], self.crate("yoke", "0.8.1"))]))
+        intel = self.dir / "intel.json"
+        intel.write_text(json.dumps({"kev": [], "epss": {}, "osv": {"yoke 0.8.1": []}}))
+        found = self.dir / "status.json"
+        with redirect_stdout(io.StringIO()):
+            cve_diff.main(["--status", str(report), "--intel", str(intel), "--json", str(found)])
+        self.assertNotIn("CVE-2026-4", json.dumps(json.loads(found.read_text()).get("open")))
+
+
+class OsvFetchTest(unittest.TestCase):
+    def test_pages_are_followed_and_ids_and_aliases_collected(self):
+        pages = [
+            {"vulns": [{"id": "GHSA-a", "aliases": ["CVE-2026-1"]}], "next_page_token": "p2"},
+            {"vulns": [{"id": "RUSTSEC-2026-1"}]},
+        ]
+        with mock.patch.object(cve_diff, "_post_json", side_effect=pages):
+            got = cve_diff.fetch_osv({("cmov", "0.5.3")})
+        self.assertEqual(got[("cmov", "0.5.3")], {"GHSA-a", "CVE-2026-1", "RUSTSEC-2026-1"})
+
+    def test_failed_lookup_has_no_answer(self):
+        with mock.patch.object(cve_diff, "_post_json", side_effect=OSError("down")), \
+                mock.patch.object(cve_diff.time, "sleep"), redirect_stdout(io.StringIO()):
+            self.assertEqual(cve_diff.fetch_osv({("cmov", "0.5.3")}), {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,12 @@ is likely to hurt. `scripts/cve-scan.sh` runs vulnix over the derivation
 closure of every NixOS host the PR changes, on the PR's base and on its head;
 this script compares the two reports.
 
+vulnix matches by name alone, so the Rust crate `hyper` picks up CVEs of the
+Hyper terminal app. For a derivation that unpacks a crates.io tarball, a CVE
+counts only when OSV lists it for that crate and version. Without an answer
+from OSV the finding stays. The report names what was dropped. A crate CVE
+that OSV has not linked yet is dropped until it does.
+
 A finding is a (package name, CVE) pair, so a version bump that still carries
 the same CVE is not new, and a CVE that moves to a package that did not have
 it before is. A new finding fails when any of these hold:
@@ -22,7 +28,7 @@ CVSS says how bad a CVE would be; KEV and EPSS say how likely it is to be
 used. A new finding that passes all three is listed but does not fail. The
 report orders findings by that likelihood: KEV first, then EPSS, then CVSS.
 
-The KEV catalog and EPSS scores come from --fetch-intel (the network) or
+The KEV catalog, EPSS scores and OSV answers come from --fetch-intel (the network) or
 --intel FILE (tests). When the fetch fails the gate falls back to CVSS alone
 and says so at the top of the report, so an outage at CISA or FIRST cannot
 block every update, and cannot pass one silently either.
@@ -96,9 +102,11 @@ import http.client
 import json
 import re
 import sys
+import time
 import tomllib
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -108,6 +116,9 @@ CVE_ID = re.compile(r"^CVE-\d{4}-\d+$")
 KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 EPSS_URL = "https://api.first.org/data/v1/epss"
 EPSS_BATCH = 50
+OSV_URL = "https://api.osv.dev/v1/query"
+OSV_TRIES = 3  # rides out a short outage; a lasting one only keeps findings
+OSV_PARALLEL = 8
 FETCH_TIMEOUT = 60
 
 Key = tuple[str, str]
@@ -134,11 +145,134 @@ class Intel:
     used: bool = False  # False: CVSS only, nothing was asked for
 
 
-def load(path: Path) -> dict[Key, Finding]:
-    """Read a vulnix --json report into findings keyed by (pname, CVE)."""
+def read_report(path: Path) -> list[dict]:
     data = json.loads(path.read_text())
     if not isinstance(data, list):
         raise ValueError(f"{path}: expected a JSON list from vulnix --json")
+    return data
+
+
+DRV_NAME = re.compile(r"^[0-9a-z]{32}-(.+)\.drv$")
+
+
+def drv_name(drv: str) -> str | None:
+    """A derivation path's <name>: its file name without hash and .drv."""
+    m = DRV_NAME.match(Path(drv).name)
+    return m.group(1) if m else None
+
+
+def is_crate(drv: str) -> bool:
+    """This derivation unpacks <name>-<version> from a crates.io tarball."""
+    name = drv_name(drv)
+    if not name:
+        return False
+    tarball = re.escape(f"crate-{name}.tar.gz.drv")
+    try:
+        source = re.search(rf'"([^"]*/[0-9a-z]{{32}}-{tarball})"', Path(drv).read_text(errors="replace"))
+        if not source:
+            return False
+        text = Path(source.group(1)).read_text(errors="replace")
+    except OSError:
+        return False
+    return "https://crates.io/api/v1/crates/" in text or "https://static.crates.io/crates/" in text
+
+
+def crate_items(reports: list[list[dict]], closures: dict[str, set[str]]) -> set[tuple[str, str]]:
+    """(pname, version) of the report items that are crate sources and nothing else.
+
+    vulnix reports one derivation for all that share a name, so every one of
+    them in any closure has to be a crate.
+    """
+    by_name: dict[str, set[str]] = {}
+    for path in set().union(*closures.values()):
+        name = drv_name(path)
+        if name:
+            by_name.setdefault(name, set()).add(path)
+    crates: set[tuple[str, str]] = set()
+    other: set[tuple[str, str]] = set()
+    for item in (i for report in reports for i in report):
+        drv = item.get("derivation")
+        key = (item.get("pname") or item["name"], item.get("version") or "")
+        name = drv_name(drv or "")
+        drvs = {drv} | by_name.get(name, set()) if name else set()
+        (crates if drvs and all(map(is_crate, drvs)) else other).add(key)
+    return crates - other
+
+
+def _post_json(url: str, body: dict):
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode(),
+        headers={"User-Agent": "nix-config-cve-scan", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:  # noqa: S310 (fixed https URL)
+        return json.load(resp)
+
+
+def osv_ids(name: str, version: str) -> set[str] | None:
+    """Ids and aliases OSV lists for this crate version; None when it cannot say."""
+    query = {"package": {"name": name, "ecosystem": "crates.io"}, "version": version}
+    ids: set[str] = set()
+    token, failures = None, 0
+    while True:
+        try:
+            data = _post_json(OSV_URL, query | ({"page_token": token} if token else {}))
+            for vuln in data.get("vulns", []):
+                ids.update([vuln["id"], *(vuln.get("aliases") or [])])
+            token = data.get("next_page_token")
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
+            failures += 1
+            if failures >= OSV_TRIES:
+                print(f"notice: OSV did not answer for {name} {version} ({e!r}); its findings are kept")
+                return None
+            time.sleep(2 ** failures)
+            continue
+        if not token:
+            return ids
+
+
+def fetch_osv(crates: set[tuple[str, str]]) -> dict[tuple[str, str], set[str]]:
+    wanted = sorted(crates)
+    with ThreadPoolExecutor(OSV_PARALLEL) as pool:
+        answers = pool.map(lambda c: osv_ids(*c), wanted)
+        return {c: ids for c, ids in zip(wanted, answers) if ids is not None}
+
+
+def read_osv(path: Path) -> dict[tuple[str, str], set[str]]:
+    """The "osv" object of an --intel file: {"name version": [id or alias...]}."""
+    return {tuple(k.split(" ", 1)): set(v) for k, v in json.loads(path.read_text()).get("osv", {}).items()}
+
+
+def drop_clashes(reports: list[list[dict]], crates, osv) -> list[str]:
+    """Remove from each report the CVEs OSV does not list for that crate version."""
+    dropped = set()
+    for item in (i for report in reports for i in report):
+        key = (item.get("pname") or item["name"], item.get("version") or "")
+        if key not in crates or key not in osv:
+            continue
+        cves = item.get("affected_by", [])
+        item["affected_by"] = [c for c in cves if c in osv[key]]
+        dropped.update(f"{key[0]} {key[1]} {c}" for c in cves if c not in osv[key])
+    return sorted(dropped)
+
+
+def clash_note(dropped: list[str]) -> str:
+    if not dropped:
+        return ""
+    return "\n".join([
+        "",
+        f"<details><summary>{len(dropped)} match(es) on Rust crates dropped: "
+        "OSV does not list the CVE for that crate version</summary>",
+        "",
+        *(f"- {d}" for d in dropped),
+        "",
+        "</details>",
+        "",
+    ])
+
+
+def load(data: list[dict]) -> dict[Key, Finding]:
+    """A vulnix --json report as findings keyed by (pname, CVE)."""
     versions: dict[Key, set[str]] = {}
     drvs: dict[Key, set[str]] = {}
     scores: dict[Key, float | None] = {}
@@ -696,10 +830,19 @@ def main(argv: list[str] | None = None) -> int:
     elif bool(args.head_closures) != bool(args.base_closures):
         ap.error("--head-closures and --base-closures go together")
     try:
+        reports = [read_report(p) for p in ([args.status] if args.status else [args.base, args.head])]
+        closures: dict[str, set[str]] = {}
+        for directory in (args.base_closures, args.head_closures):
+            if directory:
+                for host, paths in read_closures(directory).items():
+                    closures.setdefault(host, set()).update(paths)
+        crates = crate_items(reports, closures)
+        osv = read_osv(args.intel) if args.intel else fetch_osv(crates) if args.fetch_intel else {}
+        dropped = drop_clashes(reports, crates, osv)
         if args.status:
-            base, head = {}, load(args.status)
+            base, head = {}, load(reports[0])
         else:
-            base, head = load(args.base), load(args.head)
+            base, head = load(reports[0]), load(reports[1])
         all_hosts: list[str] = []
         runtime: dict[str, set[str]] | None = None
         if args.head_closures:
@@ -744,6 +887,7 @@ def main(argv: list[str] | None = None) -> int:
             "open": sorted(head.values(), key=gate.order),
         }
         rc = 1 if res.failing or lapsed else 0
+    report += clash_note(dropped)
     print(report)
     for path in args.summary:
         with path.open("a") as fh:
