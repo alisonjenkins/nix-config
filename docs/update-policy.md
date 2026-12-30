@@ -152,6 +152,14 @@ An update auto-merges only when all of these pass:
    here can be accepted in `pins/vulnix-whitelist.toml`, with a comment and
    an `until` date at most 90 days away.
 
+   vulnix matches by name alone, so a Rust crate picks up the CVEs of any
+   product called the same (`hyper`, `yoke`, `nix`). For a derivation that
+   unpacks a crates.io tarball, a CVE counts only when OSV lists it for that
+   crate and version. The report names the matches it dropped. When OSV does
+   not answer, the finding stays. A crate CVE that OSV has not linked yet is
+   dropped until it does. This judges only what vulnix reports: a RustSec
+   advisory with no CVE is never seen.
+
    Only what runs counts. vulnix scans the whole derivation closure, which
    includes compilers and build tools that never run on the host. Each
    finding is checked against the runtime closure of the host's built system
