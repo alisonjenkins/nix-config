@@ -331,7 +331,7 @@ in {
             # apply to local and deploy-rs builds; kept equal to the CI
             # values so there is one number to reason about.
             max-jobs = 6;
-            cores = 8;
+            cores = 16;
 
             # Sandbox build trees go to the dedicated disk mounted above.
             build-dir = "/var/lib/nix-builds/build";
