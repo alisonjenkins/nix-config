@@ -345,12 +345,12 @@ in {
         # starving k3s/etcd: above MemoryHigh the kernel
         # reclaims and throttles builds, at MemoryMax the OOM killer picks a
         # build, not the control plane. Non-build workloads use ~45 GiB, so
-        # 96 GiB leaves headroom. CPUWeight lets k3s win when the node is
-        # saturated without capping builds when it is idle.
+        # 96 GiB leaves headroom. The low CPUWeight lets k3s win when the node
+        # is saturated without capping builds when it is idle.
         systemd.services.nix-daemon.serviceConfig = {
           MemoryHigh = "80G";
           MemoryMax = "96G";
-          CPUWeight = 50;
+          CPUWeight = 20;
         };
 
         sops = {
