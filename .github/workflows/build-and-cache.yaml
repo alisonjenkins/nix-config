@@ -1,13 +1,18 @@
 name: Build and Cache Nix Flake
 
 on:
-  # Deliberately NOT push-to-main: this build saturates the self-hosted
-  # runner's disk, which the k8s node shares with the media server's
-  # postgres. A daytime PR merge kicking it off froze a watch party twice
-  # on 2026-08-24 (pharos T128: 78s SELECTs while nix built). The nightly
-  # 02:00 UTC lock-update chains into this via workflow_run below, so the
-  # cache still refreshes daily; merged-but-unbuilt changes wait for that
+  # Not on every push to main: this build saturates the self-hosted runner's
+  # disk, which the k8s node shares with the media server's postgres. A
+  # daytime PR merge kicking it off froze a watch party twice on 2026-08-24
+  # (pharos T128: 78s SELECTs while nix built). Only the push that lands the
+  # nightly flake.lock PR starts it (the job `if:`s below check the commit),
+  # so the cache refreshes daily; merged-but-unbuilt changes wait for that
   # (or a manual dispatch) instead of competing with evening playback.
+  #
+  # This used to chain off update.yaml with workflow_run. Since update.yaml
+  # stopped waiting for its PR to merge (update-shepherd.yaml follows it
+  # now), that run finished before the merge and built the previous main:
+  # each night's lock was only built the next night.
   workflow_dispatch:
     inputs:
       force_push:
@@ -18,12 +23,11 @@ on:
           never made it to niks3.
         type: boolean
         default: false
-  workflow_run:
-    workflows: ["Update and push flake lock"]
-    types:
-      - completed
+  push:
     branches:
       - main
+    paths:
+      - flake.lock
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -39,7 +43,7 @@ jobs:
     # Backstop: never run fork-PR code on the home self-hosted runner, even if a
     # `pull_request` trigger is added here by mistake. Inert for push events
     # (github.event.pull_request is null → null != true → true).
-    if: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && github.event.pull_request.head.repo.fork != true }}
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, 'nightly flake.lock update')) && github.event.pull_request.head.repo.fork != true }}
     strategy:
       fail-fast: false
       matrix:
@@ -118,7 +122,7 @@ jobs:
     # Backstop: never run fork-PR code on the home self-hosted runner, even if a
     # `pull_request` trigger is added here by mistake. Inert for push events
     # (github.event.pull_request is null → null != true → true).
-    if: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && github.event.pull_request.head.repo.fork != true }}
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, 'nightly flake.lock update')) && github.event.pull_request.head.repo.fork != true }}
     permissions:
       contents: read
       actions: read
@@ -219,7 +223,7 @@ jobs:
   build-arm64:
     runs-on: aws-nix-builder-arm64
     timeout-minutes: 1440
-    if: ${{ false && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ false && (github.event_name != 'push' || contains(github.event.head_commit.message, 'nightly flake.lock update')) }}
     permissions:
       contents: read
       actions: read
