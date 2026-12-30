@@ -104,6 +104,10 @@
     # passes against a newer nixpkgs.
     nixpkgs_rea_pin.url = "github:nixos/nixpkgs/55bfb4d7437bd4e09ab7cba58a43bd68eb310044";
     nixpkgs_unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    ncro = {
+      url = "github:manic-systems/ncro";
+      inputs.nixpkgs.follows = "nixpkgs_unstable";
+    };
     nixvirt = {
       url = "github:AshleyYakeley/NixVirt/v0.6.0";
       inputs.nixpkgs.follows = "nixpkgs";
