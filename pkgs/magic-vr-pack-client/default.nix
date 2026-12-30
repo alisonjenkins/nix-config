@@ -106,6 +106,9 @@ stdenvNoCC.mkDerivation {
     install -m644 ${./colered-crosshair.json} overrides/config/defaultoptions/extra/config/colered-crosshair.json
     # Hides the Auto Refill arrows; refill itself stays on.
     install -Dm644 ${./inventoryprofiles.json} overrides/config/defaultoptions/extra/config/inventoryprofilesnext/inventoryprofiles.json
+    # ImmersiveMC only while in VR. Keep both config versions: without them the
+    # mod runs its upgrade, fails on the missing colours and resets to defaults.
+    install -m644 ${./immersive_mc-client.json} overrides/config/defaultoptions/extra/config/immersive_mc-client.json
     printf 'shaderPack=%s\nenableShaders=false\n' ${lib.escapeShellArg defaultShaderpack.filename} \
       > overrides/config/defaultoptions/extra/config/iris.properties
     # No Iris for 1.21.1 has the dh_hasTexture() that Noble's LOD textures call,
