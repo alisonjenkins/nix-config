@@ -23,6 +23,7 @@ public final class MixinTable {
             Map.entry("SliceShapeAccessor",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
             Map.entry("BlockStatePairKeyAccessor", new Entry(null, List.of(Switches.FACE_KEYS))),
+            Map.entry("ResourceLocationMixin", new Entry(null, List.of(Switches.PATH_CHARS))),
             Map.entry("FlowingFluidMixin", new Entry(null, List.of(Switches.FACE_KEYS))),
             Map.entry("BlockOcclusionCacheAccessor", new Entry("moreculling", List.of(Switches.FACE_KEYS))),
             Map.entry("CullingUtilsMixin", new Entry("moreculling", List.of(Switches.FACE_KEYS))),

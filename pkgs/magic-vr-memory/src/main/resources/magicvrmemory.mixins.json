@@ -10,6 +10,7 @@
     "BlockStateShapesMixin",
     "CullingUtilsMixin",
     "FlowingFluidMixin",
+    "ResourceLocationMixin",
     "IntegratedServerMixin",
     "PathPackResourcesMixin",
     "SliceShapeAccessor",

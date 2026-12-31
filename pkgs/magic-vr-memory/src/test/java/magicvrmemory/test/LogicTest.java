@@ -27,6 +27,7 @@ import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.MixinTreePlan;
 import magicvrmemory.core.MixinTreePlan.Candidate;
 import magicvrmemory.core.Names;
+import magicvrmemory.core.PathChars;
 import magicvrmemory.core.SamplerNames;
 import magicvrmemory.core.SpriteMipPlan;
 import magicvrmemory.core.Switches;
@@ -46,6 +47,7 @@ public final class LogicTest {
 
         spriteTests();
         switchTests(tmp);
+        pathCharTests();
         mixinTableTests();
         mixinTreeTests();
         poolTests();
@@ -169,7 +171,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 22 patches", Switches.PATCHES.length == 22);
+        check("switch: 23 patches", Switches.PATCHES.length == 23);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -272,6 +274,17 @@ public final class LogicTest {
 
     // ---- mixin table and mixins.json -------------------------------------
 
+    private static void pathCharTests() {
+        int wrong = 0;
+        for (int i = Character.MIN_VALUE; i <= Character.MAX_VALUE; i++) {
+            char c = (char) i;
+            if (PathChars.vanillaAllows(c) != ("_-/.abcdefghijklmnopqrstuvwxyz0123456789".indexOf(c) >= 0)) {
+                wrong++;
+            }
+        }
+        check("pathChars: every char agrees with vanilla", wrong == 0);
+    }
+
     private static void mixinTableTests() throws IOException, URISyntaxException {
         check("table: SpriteMipsMixin is vanilla", MixinTable.entry("SpriteMipsMixin") != null
                 && MixinTable.entry("SpriteMipsMixin").modId() == null);
@@ -283,7 +296,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 29 mixin classes listed", MixinTable.names().size() == 29);
+        check("table: 30 mixin classes listed", MixinTable.names().size() == 30);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(

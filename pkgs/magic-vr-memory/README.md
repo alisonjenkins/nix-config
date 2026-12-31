@@ -28,6 +28,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `dhQuadReuse` | Distant Horizons | Reuses the quads that were merged into a neighbour, up to 32768 for each builder thread. |
 | `dhColumnSort` | Distant Horizons | Keeps the two comparators and two swappers of a column list instead of creating them for every column. |
 | `faceKeys` | Minecraft, MoreCulling | Looks up whether a block face is hidden, or lets a fluid through, without creating a key for every check. The cached answers are the same. |
+| `pathChars` | Minecraft | Accepts the usual characters of a file path before asking the hooks that Iris and FTB Library add for every character. The hooks still decide on any other character. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |
