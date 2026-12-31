@@ -61,6 +61,9 @@ it, each behind its own option:
   `/run/lactd.sock` (`hold_profile`, LACT 0.10). lactd drops the hold when
   the connection closes and goes back to its previous profile, so nothing is
   written to LACT's read-only config, and a crash or restart releases it.
+  lactd also clears its current profile when its config file changes, and
+  then leaves the connection open. So `pkgs/lact-hold-profile` asks every
+  30 s which profile is current, and exits for a new hold if it is not ours.
   ali-desktop's `VR` profile is its normal GPU settings plus
   `performance_level = "manual"` and `power_profile_mode_index = 4`.
 - `modules.vr.session.stopLocalLlm` (home-manager): runs the delegation
@@ -84,6 +87,13 @@ until the last holder releases (fake systemctl). `lact-hold-profile` sends
 socket). LACT's `hold_profile` does not save the config
 (lact-daemon/src/server/handler.rs, `hold_profile`).
 
+Later (2026-12-31), found on ali-desktop: a session from 2026-12-27 had not
+ended for the watchers, because Steam still held the removed segment open.
+Its VR profile was gone too, since lactd had reloaded its config that
+morning. `checks.steamvr-session-watch` and `checks.lact-hold-profile` cover
+both. The second uses a fake lactd, so the new hold after a real reload is
+not tested.
+
 Assumed, to check on ali-desktop: index 4 is the VR row on this card
 (`cat /sys/class/drm/card*/device/pp_power_profile_mode`); the VR profile
 measurably helps (SteamVR frame timing with the hold on and off); the store
@@ -95,6 +105,9 @@ copy of the delegation scripts can start the queue worker.
 - **LACT's own process rule with `auto_switch_profiles`.** Would work, but
   keeps LACT polling processes all the time, and a hold composes with a
   profile picked by hand.
+- **Restart the GPU profile service with `restartTriggers` on LACT's
+  config.** It can run before lactd has reloaded, and then the reload clears
+  the new hold.
 - **Fold it into `steamvr-power-profile`.** That service holds a
   power-profiles-daemon profile through `powerprofilesctl launch`. Keeping
   it separate leaves ADR 0016 as it is.

@@ -10,6 +10,7 @@
   steamvr-ready = pkgs.callPackage ./steamvr-ready { };
   vcache-run = pkgs.callPackage ./vcache-run { };
   steamvr-session-watch = pkgs.callPackage ./steamvr-session-watch { };
+  lact-hold-profile = pkgs.callPackage ./lact-hold-profile { };
   nix-daemon-cap = pkgs.callPackage ./nix-daemon-cap { };
   nix-flake-template-init = pkgs.callPackage ./nix-flake-template-init {} ;
   suspendScripts = pkgs.callPackage ./suspend-scripts {};

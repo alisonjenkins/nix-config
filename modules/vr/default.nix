@@ -575,38 +575,7 @@ in
     };
   }))
 
-  (lib.mkIf (cfg.enable && cfg.session.gpuProfile != null) (let
-    # Asks lactd to hold the profile, then keeps the connection open. lactd
-    # drops a hold when its connection closes, for whatever reason, and
-    # goes back to the profile it had before. So the session's end, a
-    # crash, or a restart of this service all release it, and nothing is
-    # written to LACT's config (a read-only store file here).
-    holdProfile = pkgs.writers.writePython3 "lact-hold-profile" { } ''
-      import json
-      import signal
-      import socket
-      import sys
-
-      name = sys.argv[1]
-      sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-      sock.connect("/run/lactd.sock")
-      request = {"command": "hold_profile", "args": {"name": name}}
-      sock.sendall(json.dumps(request).encode() + b"\n")
-      reply = json.loads(sock.makefile().readline())
-      if reply.get("status") != "ok":
-          print("lact-hold-profile: could not hold {!r}: {}".format(
-              name, reply.get("data")), file=sys.stderr)
-          sys.exit(1)
-      print("lact-hold-profile: holding {!r} (hold {})".format(
-          name, reply.get("data")), file=sys.stderr)
-      signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-      # Returns only when lactd closes the connection (a daemon restart),
-      # which drops the hold. Exiting non-zero has the watcher take it again.
-      sock.recv(1)
-      print("lact-hold-profile: lactd closed the connection", file=sys.stderr)
-      sys.exit(75)
-    '';
-  in {
+  (lib.mkIf (cfg.enable && cfg.session.gpuProfile != null) {
     assertions = [{
       assertion = config.services.lact.enable;
       message = "modules.vr.session.gpuProfile holds a LACT profile, so it needs services.lact.enable.";
@@ -620,12 +589,12 @@ in
       after = [ "lactd.service" ];
       serviceConfig = {
         Type = "simple";
-        ExecStart = "${lib.getExe pkgs.steamvr-session-watch} ${holdProfile} ${lib.escapeShellArg cfg.session.gpuProfile}";
+        ExecStart = "${lib.getExe pkgs.steamvr-session-watch} ${lib.getExe pkgs.lact-hold-profile} ${lib.escapeShellArg cfg.session.gpuProfile}";
         Restart = "on-failure";
         RestartSec = "2s";
       };
     };
-  }))
+  })
 
   (lib.mkIf (cfg.enable && cfg.frameControl.enable) {
     environment.systemPackages = [ pkgs.frame-control ];
