@@ -16,6 +16,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | Switch | Applies to | What it does |
 |---|---|---|
 | `spriteMips` | Minecraft | Frees the smaller mip levels of static sprites in system RAM once they are on the GPU. |
+| `samplerNames` | Minecraft | Builds the texture slot names once instead of for every draw. |
 | `mixinTrees` | Mixin | Drops the class trees of mixins that have finished applying. Runs at the title screen. |
 | `scanData` | NeoForge | Clears the per-mod class lists after loading. Annotations stay, because JEI reads them again. Runs at the title screen. |
 | `lazyResourcePaths` | NeoForge | Keeps a resource's name instead of a resolved path, and resolves it on open. |

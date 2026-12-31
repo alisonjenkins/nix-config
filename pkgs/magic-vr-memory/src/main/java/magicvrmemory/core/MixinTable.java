@@ -23,6 +23,7 @@ public final class MixinTable {
             Map.entry("SliceShapeAccessor",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
             Map.entry("SpriteMipsMixin", new Entry(null, List.of(Switches.SPRITE_MIPS))),
+            Map.entry("ShaderInstanceMixin", new Entry(null, List.of(Switches.SAMPLER_NAMES))),
             Map.entry("TitleScreenMixin", new Entry(null,
                     List.of(Switches.MIXIN_TREES, Switches.SCAN_DATA, Switches.SPRITE_MIPS))),
             Map.entry("IntegratedServerMixin", new Entry(null, List.of(Switches.SOFT_HEAP))),
