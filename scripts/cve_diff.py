@@ -261,7 +261,7 @@ def _osv_crate(name: str, version: str) -> dict:
     return {"package": {"name": name, "ecosystem": "crates.io"}, "version": version}
 
 
-def osv_unlisted(crates: list[tuple[str, str]]) -> set[tuple[str, str]]:
+def osv_unlisted(crates: list[tuple[str, str]], deadline: float) -> set[tuple[str, str]]:
     """The crates OSV answers it lists nothing for, asked many at a time.
 
     A batch answer holds only ids, so a crate with any has to be asked for in
@@ -269,6 +269,8 @@ def osv_unlisted(crates: list[tuple[str, str]]) -> set[tuple[str, str]]:
     """
     unlisted: set[tuple[str, str]] = set()
     for start in range(0, len(crates), OSV_BATCH):
+        if time.monotonic() > deadline:
+            break
         chunk = crates[start:start + OSV_BATCH]
         body = {"queries": [_osv_crate(*c) for c in chunk]}
         for attempt in range(1, OSV_TRIES + 1):
@@ -322,7 +324,7 @@ def fetch_osv(crates: set[tuple[str, str]]) -> dict[tuple[str, str], list[Adviso
         in_a_row = 0 if answer is not None else in_a_row + 1
         return answer
 
-    unlisted = osv_unlisted(sorted(crates))
+    unlisted = osv_unlisted(sorted(crates), deadline)
     wanted = sorted(crates - unlisted)
     with ThreadPoolExecutor(OSV_PARALLEL) as pool:
         full = {c: a for c, a in zip(wanted, pool.map(ask, wanted)) if a is not None}

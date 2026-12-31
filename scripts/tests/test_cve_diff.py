@@ -665,6 +665,12 @@ class OsvFetchTest(unittest.TestCase):
         self.assertEqual(len(got), 1500)
         self.assertEqual(calls, 2)
 
+    def test_no_batch_is_sent_after_the_deadline(self):
+        with mock.patch.object(cve_diff, "OSV_DEADLINE", -1):
+            got, calls = self.fetch()
+        self.assertEqual(got, {})
+        self.assertEqual(calls, 0)
+
     def test_a_short_batch_answer_is_not_taken_as_nothing_listed(self):
         got, _ = self.fetch(*[{"results": []}] * 3, {"vulns": [{"id": "GHSA-a"}]})
         self.assertEqual([a.id for a in got[("cmov", "0.5.3")]], ["GHSA-a"])
