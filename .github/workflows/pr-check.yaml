@@ -162,7 +162,8 @@ jobs:
       # A merge train's base is main's tip, which the previous train already
       # evaluated as its head: the base's host derivations are read from the
       # evaluation cache in the host's GC-root drop box instead of evaluated
-      # again (docs/adr/0074). Only the train's own run records its head; a
+      # again (docs/adr/0074). The train's run records its head, and
+      # cve-record.yaml records main after each push (docs/adr/0083); a
       # host without an entry is evaluated on the base.
       - name: vulnix, base against head
         if: steps.scope.outputs.scan == 'true'
