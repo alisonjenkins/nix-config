@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-30
+- Who writes the cache: extended by [0083](0083-record-mains-host-evaluation-on-each-push.md)
 
 ## Context
 
