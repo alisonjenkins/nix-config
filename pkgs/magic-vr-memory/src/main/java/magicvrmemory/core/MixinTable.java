@@ -27,6 +27,8 @@ public final class MixinTable {
             Map.entry("Color4IAccessor", new Entry("ftblibrary", List.of(Switches.FTB_COLORS))),
             Map.entry("Color4IMixin", new Entry("ftblibrary", List.of(Switches.FTB_COLORS))),
             Map.entry("DhColumnViewPoolMixin", new Entry("distanthorizons", List.of(Switches.DH_COLUMN_VIEWS))),
+            Map.entry("DhColorPositionMixin", new Entry("distanthorizons", List.of(Switches.DH_TINT_POS))),
+            Map.entry("DhTintPositionMixin", new Entry("distanthorizons", List.of(Switches.DH_TINT_POS))),
             Map.entry("ResourceLocationMixin", new Entry(null, List.of(Switches.PATH_CHARS))),
             Map.entry("FlowingFluidMixin", new Entry(null, List.of(Switches.FACE_KEYS))),
             Map.entry("BlockOcclusionCacheAccessor", new Entry("moreculling", List.of(Switches.FACE_KEYS))),
