@@ -27,6 +27,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `dhQuadSort` | Distant Horizons | Sorts the quads of a distant chunk in arrays that each builder thread keeps. The order is the same. |
 | `dhQuadReuse` | Distant Horizons | Reuses the quads that were merged into a neighbour, up to 32768 for each builder thread. |
 | `dhColumnSort` | Distant Horizons | Keeps the two comparators and two swappers of a column list instead of creating them for every column. |
+| `faceKeys` | Minecraft, MoreCulling | Looks up whether a block face is hidden, or lets a fluid through, without creating a key for every check. The cached answers are the same. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |
@@ -63,8 +64,8 @@ including `neoforge-*-client.jar` and the `*-srg.jar`, and the pack's mod jars.
    python3 -I check-stubs.py --real "$CP"
    ```
 
-2. Compile `src/main/java` and `src/test/java` against `CP`, and run `MinecraftTest` and
-   `ShapePoolTest`. The build only runs `LogicTest` and `SoftHeapTest`, which need no Minecraft classes.
+2. Compile `src/main/java` and `src/test/java` against `CP`, and run `MinecraftTest`,
+   `ShapePoolTest` and `FaceKeyTest`. They need Minecraft classes, so the build does not run them.
 
    ```bash
    mkdir -p build/dev build/tmp
@@ -74,6 +75,7 @@ including `neoforge-*-client.jar` and the `*-srg.jar`, and the pack's mod jars.
      -Dmagicvrmemory.testJar=<any mod jar> -cp "build/dev:$CP" \
      magicvrmemory.test.MinecraftTest build/tmp
    java -Xmx1500m -cp "build/dev:$CP" magicvrmemory.test.ShapePoolTest
+   java -cp "build/dev:$CP" magicvrmemory.test.FaceKeyTest
    ```
 
 3. Start the client and look for `magicvrmemory` warnings in `logs/latest.log`.

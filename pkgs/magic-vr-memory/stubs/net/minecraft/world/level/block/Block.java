@@ -20,4 +20,8 @@ public class Block extends net.minecraft.world.level.block.state.BlockBehaviour 
     public Block(net.minecraft.world.level.block.state.BlockBehaviour.Properties arg0) { super((net.minecraft.world.level.block.state.BlockBehaviour.Properties) null); throw new AssertionError(); }
     public net.minecraft.world.item.Item asItem() { throw new AssertionError(); }
     protected net.minecraft.world.level.block.Block asBlock() { throw new AssertionError(); }
+    public boolean hasDynamicShape() { throw new AssertionError(); }
+    public static final class BlockStatePairKey {
+        public BlockStatePairKey(net.minecraft.world.level.block.state.BlockState arg0, net.minecraft.world.level.block.state.BlockState arg1, net.minecraft.core.Direction arg2) { throw new AssertionError(); }
+    }
 }

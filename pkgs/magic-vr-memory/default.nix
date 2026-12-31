@@ -53,6 +53,7 @@ let
       "sha256-CBiTDcjX3rtAMgRhFpHaWOSdQsULb/z9zgLa23w8K2w=")
     (modJar "distanthorizons")
     (modJar "geckolib")
+    (modJar "moreculling")
     (modJar "jei")
     (modJar "owo-lib")
     (modJar "kubejs")

@@ -5,7 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "magicvrmemory.plugin.MagicVrMemoryPlugin",
   "client": [
+    "BlockOcclusionCacheAccessor",
+    "BlockStatePairKeyAccessor",
     "BlockStateShapesMixin",
+    "CullingUtilsMixin",
+    "FlowingFluidMixin",
     "IntegratedServerMixin",
     "PathPackResourcesMixin",
     "SliceShapeAccessor",
