@@ -11,6 +11,7 @@
     "CullingUtilsMixin",
     "FlowingFluidMixin",
     "ResourceLocationMixin",
+    "ftb.RenderMapImageTaskMixin",
     "IntegratedServerMixin",
     "PathPackResourcesMixin",
     "SliceShapeAccessor",

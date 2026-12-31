@@ -8,6 +8,7 @@ import java.util.Properties;
 import java.util.Set;
 import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.Switches;
+import magicvrmemory.ftb.MapGridSwap;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
 import org.apache.logging.log4j.LogManager;
@@ -87,5 +88,8 @@ public final class MagicVrMemoryPlugin implements IMixinConfigPlugin {
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        if (mixinClassName.endsWith(".RenderMapImageTaskMixin") && !MapGridSwap.apply(targetClass)) {
+            LOG.warn("magicvrmemory: {} does not create its colour grid as expected, left as it was", targetClassName);
+        }
     }
 }

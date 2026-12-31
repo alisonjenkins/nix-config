@@ -171,7 +171,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 23 patches", Switches.PATCHES.length == 23);
+        check("switch: 24 patches", Switches.PATCHES.length == 24);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -296,7 +296,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 30 mixin classes listed", MixinTable.names().size() == 30);
+        check("table: 31 mixin classes listed", MixinTable.names().size() == 31);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(
