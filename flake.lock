@@ -1912,11 +1912,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791112240,
-        "narHash": "sha256-i4ueS6cQZzemBePf59ddyEpLrLjfhvl2cfmrCb7pGAE=",
+        "lastModified": 1798714855,
+        "narHash": "sha256-UWIVfxSwJZPwsxr91gYXGM1bkxPSORkhZUGibDaRgNw=",
         "owner": "alisonjenkins",
         "repo": "steam-command-runner",
-        "rev": "52562cde11da54f2e0c66aa21451d95f8f3d5e6c",
+        "rev": "14d9609ba90d5ec4e18f1ac3af90810de786eed3",
         "type": "github"
       },
       "original": {
