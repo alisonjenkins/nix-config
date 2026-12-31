@@ -23,6 +23,7 @@
     "jei.JeiStarterMixin",
     "jei.NormalizedTypedItemStackMixin",
     "jei.TypedItemStackAccessor",
+    "kubejs.HttpServerIdleMixin",
     "owo.DerivedComponentMapMixin"
   ],
   "server": [],

@@ -28,6 +28,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `jeiStartCache` | JEI | Clears a start-up cache once JEI has started. |
 | `jeiFocusLists` | JEI | Trims the lists behind linked recipe slots. |
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
+| `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
 
 A patch for a mod that isn't installed is skipped. So is one whose target changed in a mod
