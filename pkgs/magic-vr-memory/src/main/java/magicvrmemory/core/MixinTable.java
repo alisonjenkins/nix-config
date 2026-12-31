@@ -23,6 +23,7 @@ public final class MixinTable {
             Map.entry("SliceShapeAccessor",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
             Map.entry("SpriteMipsMixin", new Entry(null, List.of(Switches.SPRITE_MIPS))),
+            Map.entry("ShaderInstanceMixin", new Entry(null, List.of(Switches.SAMPLER_NAMES))),
             Map.entry("TitleScreenMixin", new Entry(null,
                     List.of(Switches.MIXIN_TREES, Switches.SCAN_DATA, Switches.SPRITE_MIPS))),
             Map.entry("IntegratedServerMixin", new Entry(null, List.of(Switches.SOFT_HEAP))),
@@ -30,6 +31,7 @@ public final class MixinTable {
             Map.entry("DhBlockRenderRegistryMixin", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
             Map.entry("DhTextureCacheAccessor", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
             Map.entry("DhLightStackCapacityMixin", new Entry("distanthorizons", List.of(Switches.DH_LIGHT))),
+            Map.entry("DhChunkPosMixin", new Entry("distanthorizons", List.of(Switches.DH_CHUNK_HASH))),
             Map.entry("BakedAnimationsAdapterMixin", new Entry("geckolib", List.of(Switches.GECKO_DEDUP))),
             Map.entry("AnvilRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
             Map.entry("GrindstoneRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
@@ -38,7 +40,8 @@ public final class MixinTable {
             Map.entry("JeiStarterMixin", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("TypedItemStackAccessor", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("IngredientSupplierBuilderMixin", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
-            Map.entry("FocusLinkSlotAccessor", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))));
+            Map.entry("FocusLinkSlotAccessor", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
+            Map.entry("HttpServerIdleMixin", new Entry("kubejs", List.of(Switches.KUBEJS_WEB_IDLE))));
 
     private MixinTable() {
     }

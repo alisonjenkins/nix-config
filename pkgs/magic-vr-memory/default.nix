@@ -55,6 +55,7 @@ let
     (modJar "geckolib")
     (modJar "jei")
     (modJar "owo-lib")
+    (modJar "kubejs")
   ];
 
   asm = neoforgeMaven "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar" "sha256-7YJdEKsTmcjAy2aeaIzwyMgmKbTIOZtYNSto6SyhD8s=";
@@ -72,7 +73,8 @@ stdenvNoCC.mkDerivation {
   buildPhase = ''
     runHook preBuild
     unzip -q -j ${neoforgeUniversal} META-INF/jarjar/mixinextras-neoforge-0.5.5.jar
-    classpath="$PWD/mixinextras-neoforge-0.5.5.jar:$classpath"
+    unzip -q -j ${modJar "kubejs"} 'META-INF/jarjar/tiny-java-server-*.jar' -d tiny-java-server
+    classpath="$PWD/mixinextras-neoforge-0.5.5.jar:$(echo "$PWD"/tiny-java-server/*.jar):$classpath"
     compile() {
       mkdir -p "build/$1"
       find "$2" -name '*.java' | sort > "build/$1.txt"

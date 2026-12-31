@@ -17,14 +17,17 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import magicvrmemory.core.ChunkPosHash;
 import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.MixinTreePlan;
 import magicvrmemory.core.MixinTreePlan.Candidate;
 import magicvrmemory.core.Names;
+import magicvrmemory.core.SamplerNames;
 import magicvrmemory.core.SpriteMipPlan;
 import magicvrmemory.core.Switches;
 import magicvrmemory.core.Trusted;
@@ -49,8 +52,41 @@ public final class LogicTest {
         lazyStackTests();
         nameTests();
         trustedTests();
+        chunkPosHashTests();
+        samplerNameTests();
 
         Checks.finish();
+    }
+
+    // ---- chunk position hash ---------------------------------------------
+
+    private static void chunkPosHashTests() {
+        int[] samples = {0, 1, -1, 31, -31, 1000, -1000, 1875000, -1875000, Integer.MAX_VALUE, Integer.MIN_VALUE};
+        boolean same = true;
+        for (int x : samples) {
+            for (int z : samples) {
+                same &= ChunkPosHash.of(x, z) == Objects.hash(x, z);
+            }
+        }
+        check("hash: equals Objects.hash, also for negative and overflowing positions", same);
+
+        boolean sameOnManyThreads = new java.util.Random(1).longs(200_000).parallel().allMatch(position -> {
+            int x = (int) position;
+            int z = (int) (position >> 32);
+            return ChunkPosHash.of(x, z) == Objects.hash(x, z);
+        });
+        check("hash: equals Objects.hash for random positions on many threads", sameOnManyThreads);
+    }
+
+    // ---- sampler names ---------------------------------------------------
+
+    private static void samplerNameTests() {
+        String[] vanilla = SamplerNames.atLeast(12);
+        check("sampler: slot 0", vanilla[0].equals("Sampler0"));
+        check("sampler: slot 11", vanilla[11].equals("Sampler11"));
+        check("sampler: names are built once", SamplerNames.atLeast(12) == vanilla);
+        String[] more = SamplerNames.atLeast(32);
+        check("sampler: grows when a mod raises the count", more.length == 32 && more[31].equals("Sampler31"));
     }
 
     // ---- trusted access --------------------------------------------------
@@ -133,7 +169,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 14 patches", Switches.PATCHES.length == 14);
+        check("switch: 17 patches", Switches.PATCHES.length == 17);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -247,7 +283,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 19 mixin classes listed", MixinTable.names().size() == 19);
+        check("table: 22 mixin classes listed", MixinTable.names().size() == 22);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(

@@ -16,18 +16,21 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | Switch | Applies to | What it does |
 |---|---|---|
 | `spriteMips` | Minecraft | Frees the smaller mip levels of static sprites in system RAM once they are on the GPU. |
+| `samplerNames` | Minecraft | Builds the texture slot names once instead of for every draw. |
 | `mixinTrees` | Mixin | Drops the class trees of mixins that have finished applying. Runs at the title screen. |
 | `scanData` | NeoForge | Clears the per-mod class lists after loading. Annotations stay, because JEI reads them again. Runs at the title screen. |
 | `lazyResourcePaths` | NeoForge | Keeps a resource's name instead of a resolved path, and resolves it on open. |
 | `blockStateShapes` | MoreCulling | Shares equal culling shapes between block states. |
 | `dhLight` | Distant Horizons | Starts each lighting stack small and lets it grow. |
 | `dhTextureCache` | Distant Horizons | Drops a block's cached texture once the block is registered. |
+| `dhChunkHash` | Distant Horizons | Hashes a chunk position without creating temporary objects. The result is the same. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |
 | `jeiStartCache` | JEI | Clears a start-up cache once JEI has started. |
 | `jeiFocusLists` | JEI | Trims the lists behind linked recipe slots. |
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
+| `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
 
 A patch for a mod that isn't installed is skipped. So is one whose target changed in a mod
