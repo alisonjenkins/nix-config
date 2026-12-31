@@ -24,22 +24,13 @@ In Prism, the Java tab shows the version of each detected JDK.
 |---|---|
 | Maximum memory | 5120 MiB |
 | Minimum memory | 512 MiB |
-| Java arguments | `-XX:-UseBASE64Intrinsics` |
+| Java arguments | `-XX:+UseZGC -XX:+ZGenerational -XX:-UseBASE64Intrinsics` |
 
-- Do not add the ZGC flags from older versions of this page. ZGC needs more memory.
+- ZGC is the garbage collector: the part of Java that frees unused memory. It keeps its pauses very short, which matters most in VR. Distant Horizons shows a warning in chat if Java uses G1, the default, instead.
 - Do not set the maximum to all of your RAM. The game uses 2 to 3 GB on top of it.
 
-Peak memory for the whole game, measured on Linux at render distance 8 with Distant Horizons on and shaders off:
+The memory use of these settings is being measured again, because the garbage collector changed.
 
-| Playing on | Old settings (10 GB, ZGC) | These settings |
-|---|---|---|
-| A server | 13.2 GB | 6.3 GB |
-| Singleplayer | 14.0 GB | 8.0 GB |
-
-- Shaders add about 0.5 GB.
-- Singleplayer runs about 2 to 3 FPS lower than with the old settings (55 instead of 57), with longer pauses.
-- Server play has the same average frame rate, but Java now pauses the game for up to 30 ms at a time. With the old settings those pauses were too short to notice.
-- In VR a 30 ms pause can drop 2 to 3 frames at 90 Hz.
 - Windows and VR have not been measured.
 
 ## PCs with 8 GB of RAM
@@ -66,7 +57,7 @@ The CurseForge launcher does not read the pack's Java arguments.
 1. Open Settings, then `Minecraft`.
 2. Set `Maximum RAM` to 5120.
 3. Under `Java settings`, set a Java 21.0.13.1+ install.
-4. Paste `-XX:-UseBASE64Intrinsics` into `Additional Arguments`.
+4. Paste `-XX:+UseZGC -XX:+ZGenerational -XX:-UseBASE64Intrinsics` into `Additional Arguments`.
 
 ## If something goes wrong
 

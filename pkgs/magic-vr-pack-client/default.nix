@@ -23,7 +23,7 @@ let
 
   # MiB. JVM-ARGS.md has the same figure and arguments for other launchers.
   heapMiB = 5120;
-  jvmArgs = [ "-XX:-UseBASE64Intrinsics" ];
+  jvmArgs = [ "-XX:+UseZGC" "-XX:+ZGenerational" "-XX:-UseBASE64Intrinsics" ];
 
   # Prism applies this on import and on every update. On a fresh import the
   # manifest's recommendedRam wins, so both must carry heapMiB.
