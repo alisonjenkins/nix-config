@@ -104,7 +104,8 @@ stdenvNoCC.mkDerivation {
       "$testDir/DensitySumTest.java" "$testDir/FluidHookTest.java" \
       "$testDir/SmallGridTest.java" "$testDir/OwoWrapperTest.java" \
       "$testDir/HorizontalLoopTest.java" "$testDir/FakePlane.java" "$testDir/FakeFaces.java" \
-      "$testDir/WalkSample.java" "$testDir/WalkOdd.java"
+      "$testDir/WalkSample.java" "$testDir/WalkOdd.java" \
+      "$testDir/NamespaceRulePredicateTest.java"
     java -Dmagicvrmemory.resources=src/main/resources -cp "build/tests:$testClasspath" \
       magicvrmemory.test.LogicTest build/test-tmp
     java -cp "build/tests:$testClasspath" magicvrmemory.test.DhQuadSortTest
@@ -113,6 +114,7 @@ stdenvNoCC.mkDerivation {
     java -cp "build/tests:$testClasspath" magicvrmemory.test.TintPositionTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.DensitySumTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.FluidHookTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.NamespaceRulePredicateTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.SmallGridTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.OwoWrapperTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.HorizontalLoopTest

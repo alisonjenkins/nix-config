@@ -49,6 +49,7 @@ public final class Switches {
     public static final String FLUID_HORIZONTAL = "fluidHorizontal";
     public static final String TEMPLATE_POSITIONS = "templatePositions";
     public static final String OWO_SKIP_WRAPPER = "owoSkipWrapper";
+    public static final String NAMESPACED_RULES = "namespacedRules";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -68,6 +69,7 @@ public final class Switches {
         FLUID_HORIZONTAL,
         TEMPLATE_POSITIONS,
         OWO_SKIP_WRAPPER,
+        NAMESPACED_RULES,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

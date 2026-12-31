@@ -38,6 +38,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `fluidHooks` | YUNG's API, Iron's Spells | Asks these mods about a generated block only when it is water or lava, the only blocks they change. |
 | `fluidHorizontal` | Minecraft | Walks the four horizontal sides of water and lava by index instead of creating an iterator for each walk. The sides come in the same order. |
 | `templatePositions` | Minecraft | Shares equal block positions between loaded structure templates. |
+| `namespacedRules` | TerraBlender | Stops the surface rule for each block from creating a lambda, by letting the rule itself answer the question. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |

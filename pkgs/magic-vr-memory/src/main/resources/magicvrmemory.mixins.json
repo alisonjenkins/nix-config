@@ -50,7 +50,8 @@
     "terrain.NoiseChunkHooksMixin",
     "terrain.NoiseChunkPointMixin",
     "terrain.SplineMixin",
-    "terrain.DensitySumMixin"
+    "terrain.DensitySumMixin",
+    "terrain.NamespacedRuleHooksMixin"
   ],
   "injectors": {
     "defaultRequire": 0

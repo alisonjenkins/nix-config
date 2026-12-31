@@ -12,6 +12,7 @@ import magicvrmemory.ftb.MapGridSwap;
 import magicvrmemory.owo.WrapperSkip;
 import magicvrmemory.terrain.FluidHookSkip;
 import magicvrmemory.terrain.HorizontalLoopSwap;
+import magicvrmemory.terrain.NamespaceRulePredicate;
 import magicvrmemory.terrain.ScratchArraySwap;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
@@ -104,6 +105,9 @@ public final class MagicVrMemoryPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith(".FlowingFluidHorizontalMixin") && !HorizontalLoopSwap.apply(targetClass)) {
             LOG.warn("magicvrmemory: {} has other walks over the horizontal directions than expected, left as it was",
                     targetClassName);
+        }
+        if (mixinClassName.endsWith(".NamespacedRuleHooksMixin") && !NamespaceRulePredicate.apply(targetClass)) {
+            LOG.warn("magicvrmemory: {} does not match the namespace rule as expected, left as it was", targetClassName);
         }
         if (mixinClassName.endsWith(".ItemStackWrapperMixin") && !WrapperSkip.apply(targetClass)) {
             LOG.warn("magicvrmemory: {} has another owo-lib hook than expected, left as it was", targetClassName);
