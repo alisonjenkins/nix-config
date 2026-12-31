@@ -31,7 +31,7 @@
       url = "github:nix-community/haumea/v0.2.2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Faster Nix evaluator for the CVE scan (scripts/cve-lib.sh).
+    # Faster Nix evaluator for the CVE scan (scripts/cve-lib.sh) and the PR check.
     iets = {
       url = "github:numtide/iets";
       inputs.nixpkgs.follows = "nixpkgs";
