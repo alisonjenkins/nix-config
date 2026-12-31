@@ -22,31 +22,42 @@ In Prism, the Java tab shows the version of each detected JDK.
 
 | Setting | Value |
 |---|---|
-| Maximum memory | 5120 MiB |
+| Maximum memory | 7168 MiB |
 | Minimum memory | 512 MiB |
-| Java arguments | `-XX:+UseZGC -XX:+ZGenerational -XX:-UseBASE64Intrinsics` |
+| Java arguments | `-XX:+UseZGC -XX:+ZGenerational -XX:SoftMaxHeapSize=3584m -XX:ZUncommitDelay=30 -XX:-UseBASE64Intrinsics` |
 
 - ZGC is the garbage collector: the part of Java that frees unused memory. It keeps its pauses very short, which matters most in VR. Distant Horizons shows a warning in chat if Java uses G1, the default, instead.
-- Do not set the maximum to all of your RAM. The game uses 2 to 3 GB on top of it.
+- `SoftMaxHeapSize` is the size Java tries to stay under. On a server that is 3.5 GB, so about half of the 7 GB maximum goes unused.
+- In singleplayer the pack raises that limit to 6 GB while the world is open, because your PC also runs the world. It lowers it again when you leave.
+- `ZUncommitDelay` makes Java give unused memory back after 30 seconds. The default is 5 minutes.
 
-The memory use of these settings is being measured again, because the garbage collector changed.
+Measured on Linux, for the whole game, at render distance 8 with Distant Horizons on:
 
-- Windows and VR have not been measured.
+| Playing on | Highest | Typical |
+|---|---|---|
+| Server | 7.0 GB, while joining | 6.1 GB |
+| Server, with shaders | 6.8 GB, while joining | 6.0 GB |
+| Singleplayer | 10.4 GB | 9.6 GB |
+
+Windows, macOS and VR have not been measured.
 
 ## PCs with 8 GB of RAM
 
 1. Keep shaders off and limit the frame rate to 60.
-2. Play on the server. Singleplayer needs more memory.
+2. Play on the server. Singleplayer needs more than 8 GB.
 3. Close browsers and other apps.
+4. If Prism says "Low free memory", close more apps, then choose `Yes`. Prism compares your free memory with the 7 GB maximum, and playing on a server uses about half of that maximum.
 
 Distant Horizons can stay on.
+
+The game leaves about 1 GB for Windows, so expect some slowdowns when Windows moves memory to disk.
 
 ## Prism Launcher
 
 1. Right-click the instance, then choose `Edit`.
 2. Open `Settings`, then `Java`.
 3. Pick a Java 21.0.13.1+ install under `Java installation`.
-4. Check that `Maximum memory allocation` is 5120 MiB.
+4. Check that `Maximum memory allocation` is 7168 MiB.
 
 An update puts the pack's values back, so your own changes on this page last until the next update.
 
@@ -55,12 +66,12 @@ An update puts the pack's values back, so your own changes on this page last unt
 The CurseForge launcher does not read the pack's Java arguments.
 
 1. Open Settings, then `Minecraft`.
-2. Set `Maximum RAM` to 5120.
+2. Set `Maximum RAM` to 7168. If you only play on the server, 5120 also works.
 3. Under `Java settings`, set a Java 21.0.13.1+ install.
-4. Paste `-XX:+UseZGC -XX:+ZGenerational -XX:-UseBASE64Intrinsics` into `Additional Arguments`.
+4. Paste `-XX:+UseZGC -XX:+ZGenerational -XX:SoftMaxHeapSize=3584m -XX:ZUncommitDelay=30 -XX:-UseBASE64Intrinsics` into `Additional Arguments`.
 
 ## If something goes wrong
 
 - The game freezes or runs out of memory: raise the maximum memory by 1024 MiB.
-- Blocks or items look wrong: set `mixin.perf.dynamic_resources=false` in `config/modernfix-mixins.properties`, and set the maximum memory to 6144 MiB. Then tell Alison which block it was. An update turns the option back on.
+- Blocks or items look wrong: set `mixin.perf.dynamic_resources=false` in `config/modernfix-mixins.properties`, raise the maximum memory by 1024 MiB, and change `SoftMaxHeapSize` to `4608m`. Then tell Alison which block it was. An update turns the option back on.
 - A recipe, animation or distant terrain looks wrong: turn off the matching patch in `config/magicvrmemory.properties`, then restart. The README lists the patches.
