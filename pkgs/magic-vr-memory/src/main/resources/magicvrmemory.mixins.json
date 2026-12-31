@@ -44,6 +44,7 @@
   ],
   "server": [],
   "mixins": [
+    "terrain.StructureTemplateMixin",
     "terrain.NoiseChunkHooksMixin",
     "terrain.NoiseChunkPointMixin",
     "terrain.SplineMixin",
