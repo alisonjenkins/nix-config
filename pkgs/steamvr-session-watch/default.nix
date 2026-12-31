@@ -122,7 +122,9 @@ writeShellApplication {
       fi
 
       # Fails at once if the segment has already gone, which ends the wait.
-      inotifywait -qq -e delete_self "$shm" &
+      # Removing a file that a process still holds open only raises attrib,
+      # and Steam holds the segment open after vrserver has gone.
+      inotifywait -qq -e attrib -e delete_self "$shm" &
       watch_pid=$!
       while true; do
         status=0

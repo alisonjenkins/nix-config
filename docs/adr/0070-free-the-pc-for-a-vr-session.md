@@ -46,7 +46,9 @@ segment `/dev/shm/u*-ValveIPCSharedObj-SteamVR` exists, the same signal as
 ADR 0016, waited on with inotify. The command gets SIGTERM when the session
 ends or the watcher stops. A command that exits non-zero mid-session is
 started again, up to five times, so a LACT hold lost to a lactd restart
-comes back. One that exits 0 is done for the session. Three services use
+comes back. One that exits 0 is done for the session. The end of a session
+is an `attrib` or `delete_self` event on the segment: Steam can keep the
+removed file open, and then `delete_self` never comes. Three services use
 it, each behind its own option:
 
 - `modules.vr.session.nixDaemonCpuQuota` (system): holds a cap through
