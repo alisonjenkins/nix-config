@@ -33,6 +33,7 @@ import magicvrmemory.core.SpriteMipPlan;
 import magicvrmemory.core.Switches;
 import magicvrmemory.core.Trusted;
 import magicvrmemory.core.WeakPool;
+import magicvrmemory.ftb.ColorCache;
 import magicvrmemory.jei.GrindstoneBottoms;
 import magicvrmemory.jei.LazyStackList;
 
@@ -48,6 +49,7 @@ public final class LogicTest {
         spriteTests();
         switchTests(tmp);
         pathCharTests();
+        colorCacheTests();
         mixinTableTests();
         mixinTreeTests();
         poolTests();
@@ -171,7 +173,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 24 patches", Switches.PATCHES.length == 24);
+        check("switch: 25 patches", Switches.PATCHES.length == 25);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -285,6 +287,27 @@ public final class LogicTest {
         check("pathChars: every char agrees with vanilla", wrong == 0);
     }
 
+    private static void colorCacheTests() {
+        ColorCache<Integer> cache = new ColorCache<>();
+        check("ftbColors: nothing stored for 0", cache.get(0) == null);
+        java.util.Random random = new java.util.Random(1);
+        int wrong = 0;
+        int hits = 0;
+        for (int i = 0; i < 1_000_000; i++) {
+            int packed = random.nextInt(4) == 0 ? random.nextInt() : random.nextInt(500) * 0x010203;
+            Integer known = cache.get(packed);
+            if (known == null) {
+                cache.put(packed, packed);
+            } else {
+                hits++;
+                wrong += known == packed ? 0 : 1;
+            }
+        }
+        check("ftbColors: a hit is always the same colour", wrong == 0);
+        check("ftbColors: repeated colours hit", hits > 500_000);
+        check("ftbColors: pack keeps the four parts apart", ColorCache.pack(0x12, 0x34, 0x56, 0xFF) == 0xFF123456);
+    }
+
     private static void mixinTableTests() throws IOException, URISyntaxException {
         check("table: SpriteMipsMixin is vanilla", MixinTable.entry("SpriteMipsMixin") != null
                 && MixinTable.entry("SpriteMipsMixin").modId() == null);
@@ -296,7 +319,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 31 mixin classes listed", MixinTable.names().size() == 31);
+        check("table: 33 mixin classes listed", MixinTable.names().size() == 33);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(

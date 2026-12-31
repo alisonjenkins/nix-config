@@ -30,6 +30,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `faceKeys` | Minecraft, MoreCulling | Looks up whether a block face is hidden, or lets a fluid through, without creating a key for every check. The cached answers are the same. |
 | `pathChars` | Minecraft | Accepts the usual characters of a file path before asking the hooks that Iris and FTB Library add for every character. The hooks still decide on any other character. |
 | `ftbMapGrids` | FTB Chunks | Reuses the three colour grids it fills for every map region. Each grid is emptied first, so the map looks the same. |
+| `ftbColors` | FTB Library | Reuses the last few thousand colours on each thread instead of creating one per map pixel. The colours are the same. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |

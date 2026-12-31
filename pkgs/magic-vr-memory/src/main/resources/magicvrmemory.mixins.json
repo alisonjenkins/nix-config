@@ -11,6 +11,8 @@
     "CullingUtilsMixin",
     "FlowingFluidMixin",
     "ResourceLocationMixin",
+    "ftb.Color4IAccessor",
+    "ftb.Color4IMixin",
     "ftb.RenderMapImageTaskMixin",
     "IntegratedServerMixin",
     "PathPackResourcesMixin",

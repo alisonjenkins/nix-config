@@ -60,6 +60,7 @@ let
     (modJar "owo-lib")
     (modJar "kubejs")
     (modJar "ftb-chunks-forge")
+    (modJar "ftb-library-forge")
   ];
 in
 stdenvNoCC.mkDerivation {

@@ -40,6 +40,7 @@ public final class Switches {
     public static final String FACE_KEYS = "faceKeys";
     public static final String PATH_CHARS = "pathChars";
     public static final String FTB_MAP_GRIDS = "ftbMapGrids";
+    public static final String FTB_COLORS = "ftbColors";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -50,6 +51,7 @@ public final class Switches {
         DH_QUAD_REUSE,
         DH_COLUMN_SORT, FACE_KEYS, PATH_CHARS,
         FTB_MAP_GRIDS,
+        FTB_COLORS,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());
