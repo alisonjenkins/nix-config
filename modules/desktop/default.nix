@@ -5,6 +5,7 @@ with lib;
 let
   cfg = config.modules.desktop;
   gcfg = cfg.gaming;
+  gamemodeSetsGpu = config.modules.gamemodeGpuProfile == null;
 
   binauralSurroundDefaults = import ./binaural-surround-defaults.nix;
 
@@ -503,6 +504,7 @@ in
     ./craft-apps.nix
     ./flicker-free-boot.nix
     ./game-priority.nix
+    ./gamemode-gpu-profile.nix
     ./gamemode-nix-daemon-cap.nix
   ] ++ romModules;
 
@@ -1229,17 +1231,6 @@ in
         '';
       };
 
-      gamemodeGpu = mkOption {
-        type = types.bool;
-        default = true;
-        description = ''
-          Let GameMode raise the performance level of `gpuDevice` while a game
-          runs. Turn it off where something else sets the level, such as a LACT
-          profile: GameMode overwrites it, and restores it only when the last
-          game ends.
-        '';
-      };
-
       protonRunners = {
         enable = mkOption {
           type = types.bool;
@@ -1941,7 +1932,7 @@ in
             };
           }
 
-          (mkIf (cfg.gaming.gamemodeGpu && cfg.gaming.gpuVendor == "amd") {
+          (mkIf (gamemodeSetsGpu && cfg.gaming.gpuVendor == "amd") {
             gpu = {
               apply_gpu_optimisations = "accept-responsibility";
               gpu_device = cfg.gaming.gpuDevice;
@@ -1949,7 +1940,7 @@ in
             };
           })
 
-          (mkIf (cfg.gaming.gamemodeGpu && cfg.gaming.gpuVendor == "nvidia") {
+          (mkIf (gamemodeSetsGpu && cfg.gaming.gpuVendor == "nvidia") {
             gpu = {
               apply_gpu_optimisations = "accept-responsibility";
               gpu_device = cfg.gaming.gpuDevice;

@@ -643,11 +643,15 @@ in {
           # This host's SteamVR install lives on the second Steam library,
           # not ~/.local/share/Steam (see programs.steam.package below).
           steamLibraryRoots = [ "/media/steam-games-1/Steam" ];
-          # GameMode does both of these for flat games, but VR games aren't
-          # launched through gamemoderun. Same 80% cap GameMode uses.
+          # These last the whole session; GameMode's versions only last while a
+          # game runs. Same 80% cap GameMode uses.
           session.nixDaemonCpuQuota = "80%";
           session.gpuProfile = "VR";
         };
+
+        # The boost for flat games goes through LACT, because VR needs its own
+        # level on the same card (docs/adr/0081).
+        modules.gamemodeGpuProfile = "Game";
 
         modules.desktop = {
           enable = true;
@@ -723,9 +727,6 @@ in {
 
           gaming = {
             gpuVendor = "amd";
-            # LACT owns the RX 9070 XT, and VR needs its level at "manual"
-            # (docs/adr/0081).
-            gamemodeGpu = false;
             cpuTopology = null;  # Let Wine auto-detect; "16:32" string was misparsed as bitmap index 32 (out of range on 32-thread host) → NULL deref in games (e.g. FH6 FHE01)
             enableDxvkStateCache = true;
             enableVkd3dShaderCache = true;
@@ -1544,6 +1545,12 @@ in {
                 log_level = "info";
               };
               gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings;
+              # Held by modules.gamemodeGpuProfile while a flat game runs.
+              # "high" pins the top clocks, which the undervolt hasn't been
+              # tested at. If the card hangs in games, try "auto" here first.
+              profiles.Game.gpus."1002:7550-1DA2:E489-0000:03:00.0" = gpuSettings // {
+                performance_level = "high";
+              };
               # Held by modules.vr.session.gpuProfile while SteamVR runs.
               # AMD's VR workload profile ramps clocks up faster and keeps
               # them up between frames, so a frame doesn't start on clocks
