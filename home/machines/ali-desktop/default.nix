@@ -3,7 +3,6 @@
     ./audio-mode
     ./easyeffects
     ./pipewire-camera-bridges
-    ./vr-games.nix
     ../../programs/linux-only/obs-desktop-audio
     ../../programs/linux-only/steam-command-runner
     ../../programs/linux-only/sunshine-wrappers

@@ -25,8 +25,8 @@ profile (ADR 0070) needs `manual`.
   failed pin is logged and the game still starts.
 - steam-command-runner decides whether a launch is VR (runner ADR 0013) and
   uses `vr.preCommand` for those: `steamvr-ready`, `obs-gamecapture`, then
-  `vcache-run`. Flat games keep GameMode and its pin. VR-only games are listed
-  in `home/machines/ali-desktop/vr-games.nix`.
+  `vcache-run`. Flat games keep GameMode and its pin. It knows
+  VR-only games from Steam's own metadata, so none are listed here.
 - The `x3d-cache` specialisation adds a boot menu entry with
   `amd_3d_vcache.x3d_mode=cache`. The normal entry is unchanged. It is a boot
   entry, not a runtime switch, because lavd reads the rankings once, at
