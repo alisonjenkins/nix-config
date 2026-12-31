@@ -43,6 +43,7 @@ public final class Switches {
     public static final String FTB_COLORS = "ftbColors";
     public static final String DH_COLUMN_VIEWS = "dhColumnViews";
     public static final String DH_TINT_POS = "dhTintPos";
+    public static final String DENSITY_SUMS = "densitySums";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -56,6 +57,7 @@ public final class Switches {
         FTB_COLORS,
         DH_COLUMN_VIEWS,
         DH_TINT_POS,
+        DENSITY_SUMS,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

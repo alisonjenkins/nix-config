@@ -43,7 +43,9 @@
     "owo.DerivedComponentMapMixin"
   ],
   "server": [],
-  "mixins": [],
+  "mixins": [
+    "terrain.DensitySumMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }

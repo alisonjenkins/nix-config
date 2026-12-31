@@ -175,7 +175,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 27 patches", Switches.PATCHES.length == 27);
+        check("switch: 28 patches", Switches.PATCHES.length == 28);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -355,18 +355,20 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 36 mixin classes listed", MixinTable.names().size() == 36);
+        check("table: 37 mixin classes listed", MixinTable.names().size() == 37);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(
                 resources.resolve("magicvrmemory.mixins.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         List<String> listed = new java.util.ArrayList<>();
-        for (JsonElement element : json.getAsJsonArray("client")) {
-            String name = element.getAsString();
-            listed.add(name.substring(name.lastIndexOf('.') + 1));
+        for (String list : List.of("client", "mixins")) {
+            for (JsonElement element : json.getAsJsonArray(list)) {
+                String name = element.getAsString();
+                listed.add(name.substring(name.lastIndexOf('.') + 1));
+            }
         }
-        check("json: client list has no duplicates", Set.copyOf(listed).size() == listed.size());
-        check("json: every client entry is in MixinTable", MixinTable.names().containsAll(listed));
+        check("json: no duplicates", Set.copyOf(listed).size() == listed.size());
+        check("json: every entry is in MixinTable", MixinTable.names().containsAll(listed));
         check("json: every MixinTable name is listed", Set.copyOf(listed).equals(MixinTable.names()));
         check("json: required is false", !json.get("required").getAsBoolean());
         check("json: injector defaultRequire is 0",
