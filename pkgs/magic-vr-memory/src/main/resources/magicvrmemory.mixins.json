@@ -16,6 +16,7 @@
     "dh.DhBlockRenderRegistryMixin",
     "dh.DhChunkPosMixin",
     "dh.DhQuadSortMixin",
+    "dh.DhQuadReuseMixin",
     "dh.DhLightStackCapacityMixin",
     "dh.DhTextureCacheAccessor",
     "gecko.BakedAnimationsAdapterMixin",
