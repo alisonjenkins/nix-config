@@ -17,7 +17,7 @@ on:
     inputs:
       force_push:
         description: >-
-          Push closures to niks3 even when the dry-run says everything is
+          Push closures to niks3 even when everything is reported as
           cached. Use this to repopulate the remote cache after the
           self-hosted runners' persistent /nix/store has built paths that
           never made it to niks3.
@@ -131,8 +131,6 @@ jobs:
       # so the cluster-internal service DNS (niks3.niks3.svc.cluster.local) does
       # not resolve. Use the public ingress URL.
       NIKS3_SERVER_URL: https://api.nixcache.org
-      # Host nix daemon post-build-hook writes to /var/tmp/niks3-queue
-      NIKS3_QUEUE: /var/tmp/niks3-queue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -143,79 +141,16 @@ jobs:
       - name: Configure host Nix
         uses: ./.github/actions/setup-host-nix
 
-      - name: Check if any desktop build is needed
-        id: dry-run
-        run: |
-          needs_build=false
-          for cfg in ali-desktop ali-framework-laptop ali-steam-deck ali-work-laptop; do
-            if dry_output=$(nix build --dry-run ".#nixosConfigurations.${cfg}.config.system.build.toplevel" 2>&1); then
-              if echo "$dry_output" | grep -q 'will be built:'; then
-                needs_build=true
-                echo "$cfg needs building"
-              else
-                echo "$cfg is fully cached"
-              fi
-            else
-              needs_build=true
-              echo "$cfg dry-run failed (needs building)"
-            fi
-          done
-          # The standalone-package loop that lived here only ever held
-          # camoufox-browser, which no longer builds; see the note in the build
-          # step below.
-          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
-
       - name: Install niks3
-        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         run: .github/scripts/install-niks3.sh
 
+      # camoufox-browser used to be built here too. It is an upstream compile
+      # break against Firefox 150; add it back once it builds again.
       - name: Build and push to cache
-        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         env:
           NIKS3_TOKEN: ${{ secrets.NIKS3_TOKEN }}
-        run: |
-          source .github/scripts/niks3-background-push.sh
-          niks3_start_drainer
-
-          # Build each config sequentially, appending output paths to queue.
-          # When force_push is set, the dry-run gate is bypassed, but `nix
-          # build` is still near-instant for paths already in the local
-          # store; --print-out-paths emits the toplevel paths into the
-          # queue, and the drainer expands them via `nix path-info
-          # --recursive` before pushing. niks3 server-side dedup skips paths
-          # already present in the remote cache.
-          set +e
-          any_failed=false
-          for cfg in ali-desktop ali-framework-laptop ali-steam-deck ali-work-laptop; do
-            echo "=== Building $cfg ==="
-            if nix build -L --keep-going --print-out-paths \
-              --out-link "$(niks3_gcroot_path "$cfg")" \
-              ".#nixosConfigurations.${cfg}.config.system.build.toplevel" \
-              2> >(tee -a /tmp/nix-build-stderr.log | grep --line-buffered -iE '(^[^ ]*> (building|configuring|installing|compiling|linking|cmake|make\[)|building .*/nix/store|copying path|fetching)' >&2) >> "$NIKS3_QUEUE"; then
-              echo "=== $cfg complete ==="
-            else
-              echo "::warning::$cfg build failed"
-              any_failed=true
-            fi
-          done
-          # Standalone packages built + pushed on this runner used to be built
-          # here. camoufox-browser was the only entry and it no longer compiles
-          # against Firefox 150.0.2:
-          #   webrender_ffi_generated.h:6708:53: error: use of undeclared
-          #   identifier 'COUNT'
-          # It is an upstream break unrelated to the host closures, and leaving
-          # it in made build-desktops red after every otherwise-successful run.
-          # Restore the loop once the package builds again.
-          set -e
-
-          niks3_stop_and_final_push
-
-          if [ "$any_failed" = true ]; then
-            echo "::group::Full nix build stderr log"
-            cat /tmp/nix-build-stderr.log 2>/dev/null || true
-            echo "::endgroup::"
-            exit 1
-          fi
+          NFB_FORCE: ${{ inputs.force_push == true }}
+        run: .github/scripts/nix-fast-build-desktops.sh push
 
   # aarch64-linux builds — self-hosted ARM runner with nix
   # Disabled: ARM runner offline pending re-enable on aws-k3s.

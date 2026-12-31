@@ -108,11 +108,15 @@ in
 
       worker = {
         enable = true;
-        # Same parallelism as CI's builds here, so the timings compare.
+        # Cores match CI's builds here. Cache fetches share the build slots, so
+        # there are more slots than CI's max-jobs.
         environmentVariables = {
           GRADIENT_WORKER_BASE_DIR = workerDir;
-          GRADIENT_WORKER_BUILD_MAX_CONCURRENT = config.nix.settings.max-jobs;
+          GRADIENT_WORKER_BUILD_MAX_CONCURRENT = 12;
           GRADIENT_WORKER_BUILD_MAX_CORES = config.nix.settings.cores;
+          # The default is the host system alone, and one 32-bit build then aborts
+          # the whole evaluation.
+          GRADIENT_WORKER_SYSTEM_ARCHITECTURES = "x86_64-linux,i686-linux";
           # In MiB, across all evaluation subprocesses.
           GRADIENT_WORKER_EVAL_MAX_MEMORY = 32 * 1024;
         };
