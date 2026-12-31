@@ -723,6 +723,9 @@ in {
 
           gaming = {
             gpuVendor = "amd";
+            # LACT owns the RX 9070 XT, and VR needs its level at "manual"
+            # (docs/adr/0081).
+            gamemodeGpu = false;
             cpuTopology = null;  # Let Wine auto-detect; "16:32" string was misparsed as bitmap index 32 (out of range on 32-thread host) → NULL deref in games (e.g. FH6 FHE01)
             enableDxvkStateCache = true;
             enableVkd3dShaderCache = true;

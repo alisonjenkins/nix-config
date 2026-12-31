@@ -1228,6 +1228,17 @@ in
         '';
       };
 
+      gamemodeGpu = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Let GameMode raise the performance level of `gpuDevice` while a game
+          runs. Turn it off where something else sets the level, such as a LACT
+          profile: GameMode overwrites it, and restores it only when the last
+          game ends.
+        '';
+      };
+
       protonRunners = {
         enable = mkOption {
           type = types.bool;
@@ -1928,7 +1939,7 @@ in
             };
           }
 
-          (mkIf (cfg.gaming.gpuVendor == "amd") {
+          (mkIf (cfg.gaming.gamemodeGpu && cfg.gaming.gpuVendor == "amd") {
             gpu = {
               apply_gpu_optimisations = "accept-responsibility";
               gpu_device = cfg.gaming.gpuDevice;
@@ -1936,7 +1947,7 @@ in
             };
           })
 
-          (mkIf (cfg.gaming.gpuVendor == "nvidia") {
+          (mkIf (cfg.gaming.gamemodeGpu && cfg.gaming.gpuVendor == "nvidia") {
             gpu = {
               apply_gpu_optimisations = "accept-responsibility";
               gpu_device = cfg.gaming.gpuDevice;
