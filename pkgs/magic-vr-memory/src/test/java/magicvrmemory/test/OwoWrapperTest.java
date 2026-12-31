@@ -2,6 +2,7 @@ package magicvrmemory.test;
 
 import static magicvrmemory.test.Checks.check;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.wispforest.owo.ext.OwoItem;
 import java.io.IOException;
 import java.io.InputStream;
@@ -52,29 +53,49 @@ public final class OwoWrapperTest {
     private static final class UsesDefault extends Plain implements DerivesByDefault {
     }
 
-    private static final class ClientOnly {
-    }
-
     private static class NamesClientClass implements OwoItem {
-        public void render(ClientOnly renderer) {
+        public void render(PoseStack pose) {
         }
     }
 
-    /** Refuses ClientOnly the way a dedicated server refuses client classes. */
+    private static final class NamesClientChild extends NamesClientClass {
+    }
+
+    private static final class HidesClientClass implements OwoItem {
+        void render(PoseStack pose) {
+        }
+    }
+
+    /** Refuses PoseStack the way a dedicated server refuses client classes. */
     private static final class ServerLoader extends ClassLoader {
-        ServerLoader() {
+        private static final String CLIENT_CLASS = "com.mojang.blaze3d.vertex.PoseStack";
+        private final boolean readable;
+        private int refused;
+
+        ServerLoader(boolean readable) {
             super(OwoWrapperTest.class.getClassLoader());
+            this.readable = readable;
+        }
+
+        @Override
+        public InputStream getResourceAsStream(String name) {
+            return readable ? super.getResourceAsStream(name) : null;
         }
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (name.equals(ClientOnly.class.getName())) {
+            if (name.equals(CLIENT_CLASS)) {
+                refused++;
                 throw new RuntimeException("Attempted to load class " + name + " for invalid dist DEDICATED_SERVER");
             }
-            if (!name.equals(NamesClientClass.class.getName())) {
+            if (!name.startsWith(OwoWrapperTest.class.getName() + "$")) {
                 return super.loadClass(name, resolve);
             }
-            try (InputStream in = getResourceAsStream(name.replace('.', '/') + ".class")) {
+            Class<?> loaded = findLoadedClass(name);
+            if (loaded != null) {
+                return loaded;
+            }
+            try (InputStream in = super.getResourceAsStream(name.replace('.', '/') + ".class")) {
                 byte[] bytes = in.readAllBytes();
                 return defineClass(name, bytes, 0, bytes.length);
             } catch (IOException e) {
@@ -83,9 +104,10 @@ public final class OwoWrapperTest {
         }
     }
 
-    private static boolean keepsWrapperOnServer() {
+    private static boolean onServer(Class<?> item, boolean readable, boolean plain) {
+        ServerLoader loader = new ServerLoader(readable);
         try {
-            return !OwoItems.derivesNothing(new ServerLoader().loadClass(NamesClientClass.class.getName()));
+            return OwoItems.derivesNothing(loader.loadClass(item.getName()), true) == plain && loader.refused == 0;
         } catch (ClassNotFoundException | RuntimeException e) {
             System.out.println("  " + e);
             return false;
@@ -93,13 +115,20 @@ public final class OwoWrapperTest {
     }
 
     public static void main(String[] args) {
-        check("item: nothing derived", OwoItems.derivesNothing(Plain.class));
-        check("item: nothing derived, inherited", OwoItems.derivesNothing(PlainChild.class));
-        check("item: derives", !OwoItems.derivesNothing(Derives.class));
-        check("item: derives, inherited", !OwoItems.derivesNothing(DerivesChild.class));
-        check("item: derives through an interface", !OwoItems.derivesNothing(UsesDefault.class));
-        check("item: not an owo item keeps its wrapper", !OwoItems.derivesNothing(String.class));
-        check("item: naming a client class keeps its wrapper on a server", keepsWrapperOnServer());
+        check("item: nothing derived", OwoItems.derivesNothing(Plain.class, false));
+        check("item: nothing derived, inherited", OwoItems.derivesNothing(PlainChild.class, false));
+        check("item: derives", !OwoItems.derivesNothing(Derives.class, false));
+        check("item: derives, inherited", !OwoItems.derivesNothing(DerivesChild.class, false));
+        check("item: derives through an interface", !OwoItems.derivesNothing(UsesDefault.class, false));
+        check("item: not an owo item keeps its wrapper", !OwoItems.derivesNothing(String.class, false));
+        check("item: naming a client class changes nothing on a client", OwoItems.derivesNothing(NamesClientClass.class, false));
+        check("server: nothing derived", onServer(Plain.class, true, true));
+        check("server: nothing derived, inherited", onServer(PlainChild.class, true, true));
+        check("server: derives", onServer(Derives.class, true, false));
+        check("server: naming a client class keeps the wrapper and never loads it", onServer(NamesClientClass.class, true, false));
+        check("server: a parent naming a client class", onServer(NamesClientChild.class, true, false));
+        check("server: only public methods count", onServer(HidesClientClass.class, true, true));
+        check("server: unreadable class file keeps the wrapper", onServer(NamesClientClass.class, false, false));
 
         ClassNode stack = stack(HOOK, HOOK_DESC, 1);
         check("hook: applied", WrapperSkip.apply(stack));
