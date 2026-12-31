@@ -36,6 +36,7 @@ public final class Switches {
     public static final String SAMPLER_NAMES = "samplerNames";
     public static final String DH_QUAD_SORT = "dhQuadSort";
     public static final String DH_QUAD_REUSE = "dhQuadReuse";
+    public static final String DH_COLUMN_SORT = "dhColumnSort";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -44,6 +45,7 @@ public final class Switches {
         DH_CHUNK_HASH, SAMPLER_NAMES,
         DH_QUAD_SORT,
         DH_QUAD_REUSE,
+        DH_COLUMN_SORT,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

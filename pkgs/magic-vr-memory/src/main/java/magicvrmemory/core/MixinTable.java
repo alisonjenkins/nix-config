@@ -34,6 +34,7 @@ public final class MixinTable {
             Map.entry("DhChunkPosMixin", new Entry("distanthorizons", List.of(Switches.DH_CHUNK_HASH))),
             Map.entry("DhQuadSortMixin", new Entry("distanthorizons", List.of(Switches.DH_QUAD_SORT))),
             Map.entry("DhQuadReuseMixin", new Entry("distanthorizons", List.of(Switches.DH_QUAD_REUSE))),
+            Map.entry("DhColumnSortMixin", new Entry("distanthorizons", List.of(Switches.DH_COLUMN_SORT))),
             Map.entry("BakedAnimationsAdapterMixin", new Entry("geckolib", List.of(Switches.GECKO_DEDUP))),
             Map.entry("AnvilRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
             Map.entry("GrindstoneRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
