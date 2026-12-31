@@ -17,10 +17,12 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import magicvrmemory.core.ChunkPosHash;
 import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.MixinTreePlan;
 import magicvrmemory.core.MixinTreePlan.Candidate;
@@ -49,8 +51,29 @@ public final class LogicTest {
         lazyStackTests();
         nameTests();
         trustedTests();
+        chunkPosHashTests();
 
         Checks.finish();
+    }
+
+    // ---- chunk position hash ---------------------------------------------
+
+    private static void chunkPosHashTests() {
+        int[] samples = {0, 1, -1, 31, -31, 1000, -1000, 1875000, -1875000, Integer.MAX_VALUE, Integer.MIN_VALUE};
+        boolean same = true;
+        for (int x : samples) {
+            for (int z : samples) {
+                same &= ChunkPosHash.of(x, z) == Objects.hash(x, z);
+            }
+        }
+        check("hash: equals Objects.hash, also for negative and overflowing positions", same);
+
+        boolean sameOnManyThreads = new java.util.Random(1).longs(200_000).parallel().allMatch(position -> {
+            int x = (int) position;
+            int z = (int) (position >> 32);
+            return ChunkPosHash.of(x, z) == Objects.hash(x, z);
+        });
+        check("hash: equals Objects.hash for random positions on many threads", sameOnManyThreads);
     }
 
     // ---- trusted access --------------------------------------------------
@@ -133,7 +156,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 15 patches", Switches.PATCHES.length == 15);
+        check("switch: 16 patches", Switches.PATCHES.length == 16);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -247,7 +270,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 20 mixin classes listed", MixinTable.names().size() == 20);
+        check("table: 21 mixin classes listed", MixinTable.names().size() == 21);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(

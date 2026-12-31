@@ -22,6 +22,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `blockStateShapes` | MoreCulling | Shares equal culling shapes between block states. |
 | `dhLight` | Distant Horizons | Starts each lighting stack small and lets it grow. |
 | `dhTextureCache` | Distant Horizons | Drops a block's cached texture once the block is registered. |
+| `dhChunkHash` | Distant Horizons | Hashes a chunk position without creating temporary objects. The result is the same. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |

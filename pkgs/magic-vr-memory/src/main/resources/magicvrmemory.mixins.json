@@ -13,6 +13,7 @@
     "SpriteMipsMixin",
     "TitleScreenMixin",
     "dh.DhBlockRenderRegistryMixin",
+    "dh.DhChunkPosMixin",
     "dh.DhLightStackCapacityMixin",
     "dh.DhTextureCacheAccessor",
     "gecko.BakedAnimationsAdapterMixin",

@@ -30,6 +30,7 @@ public final class MixinTable {
             Map.entry("DhBlockRenderRegistryMixin", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
             Map.entry("DhTextureCacheAccessor", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
             Map.entry("DhLightStackCapacityMixin", new Entry("distanthorizons", List.of(Switches.DH_LIGHT))),
+            Map.entry("DhChunkPosMixin", new Entry("distanthorizons", List.of(Switches.DH_CHUNK_HASH))),
             Map.entry("BakedAnimationsAdapterMixin", new Entry("geckolib", List.of(Switches.GECKO_DEDUP))),
             Map.entry("AnvilRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
             Map.entry("GrindstoneRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
