@@ -59,7 +59,7 @@ Prism's automatic setting is about 7.2 GB on an 8 GB machine, which leaves nothi
 5. Close browsers and other apps.
 
 The `dynamic_resources` option makes ModernFix load block models only when they are needed.
-Distant Horizons can stay on. Turning it off saved almost nothing.
+Distant Horizons can stay on. It was on in all the runs in the table below.
 
 If something goes wrong:
 
