@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import magicvrmemory.core.ChunkPosHash;
@@ -384,6 +385,38 @@ public final class LogicTest {
                     .collect(Collectors.toSet());
         }
         check("json: every compiled mixin class is listed", Set.copyOf(listed).containsAll(compiled));
+
+        Path root = classes.getParent().getParent();
+        for (JsonElement element : json.getAsJsonArray("mixins")) {
+            String name = "magicvrmemory/mixin/" + element.getAsString().replace('.', '/');
+            check("json: shared " + element.getAsString() + " uses no client class",
+                    clientClassUsers(root, name).isEmpty());
+        }
+        check("json: the plugin uses no client class",
+                clientClassUsers(root, "magicvrmemory/plugin/MagicVrMemoryPlugin").isEmpty());
+        check("json: the client class check finds one that does",
+                !clientClassUsers(root, "magicvrmemory/mixin/TitleScreenMixin").isEmpty());
+    }
+
+    /** Follows this mod's own classes from start and returns those that name a client-only Minecraft class. */
+    private static Set<String> clientClassUsers(Path root, String start) throws IOException {
+        Pattern own = Pattern.compile("magicvrmemory/[\\w/$]+");
+        Set<String> seen = new java.util.HashSet<>();
+        Set<String> users = new java.util.HashSet<>();
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(List.of(start));
+        while (!todo.isEmpty()) {
+            String name = todo.pop();
+            Path file = root.resolve(name + ".class");
+            if (!seen.add(name) || !Files.exists(file)) {
+                continue;
+            }
+            String bytes = Files.readString(file, StandardCharsets.ISO_8859_1);
+            if (bytes.contains("net/minecraft/client/") || bytes.contains("com/mojang/blaze3d/")) {
+                users.add(name);
+            }
+            own.matcher(bytes).results().forEach(match -> todo.add(match.group()));
+        }
+        return users;
     }
 
     // ---- pools and JEI helpers -------------------------------------------
