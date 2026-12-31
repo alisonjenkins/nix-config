@@ -72,7 +72,10 @@ that:
    file). No polling interval — the loop only wakes on that specific
    filesystem event.
 2. Once it exists, runs `powerprofilesctl launch -p performance -r
-   "vrserver holding $shm" -- inotifywait -e delete_self "$shm"`.
+   "vrserver holding $shm" -- inotifywait -e attrib -e delete_self "$shm"`.
+   `attrib` was added on 2026-12-31. Steam can keep the segment open after
+   vrserver removes it, and the kernel then sends only `attrib`. With
+   `delete_self` alone the profile stayed at `performance` for days.
    `launch` opens a D-Bus connection to `power-profiles-daemon`, calls
    `HoldProfile`, and keeps that connection open for its child's
    lifetime — here, `inotifywait` blocking on the same segment's deletion,

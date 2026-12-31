@@ -1203,9 +1203,10 @@ in {
                 ${pkgs.inotify-tools}/bin/inotifywait -qq -e create /dev/shm || true
                 continue
               }
+              # Steam can keep the removed segment open, which raises only attrib.
               if ! ${pkgs.power-profiles-daemon}/bin/powerprofilesctl launch \
                 -p performance -r "vrserver holding $shm" -- \
-                ${pkgs.inotify-tools}/bin/inotifywait -qq -e delete_self "$shm"; then
+                ${pkgs.inotify-tools}/bin/inotifywait -qq -e attrib -e delete_self "$shm"; then
                 sleep 1
               fi
             done
