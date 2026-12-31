@@ -75,6 +75,8 @@ stdenvNoCC.mkDerivation {
     '') shaderpacks}
 
     install -m644 ${magic-vr-memory}/${magic-vr-memory.filename} overrides/mods/${magic-vr-memory.filename}
+    # ModernFix loads block and item models on demand instead of keeping them all.
+    install -m644 ${./modernfix-mixins.properties} overrides/config/modernfix-mixins.properties
 
     # Same book as the server, so single-player worlds get it too.
     cp -r ${server}/config/ftbquests overrides/config/
