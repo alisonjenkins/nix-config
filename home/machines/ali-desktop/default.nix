@@ -3,6 +3,7 @@
     ./audio-mode
     ./easyeffects
     ./pipewire-camera-bridges
+    ./vr-games.nix
     ../../programs/linux-only/obs-desktop-audio
     ../../programs/linux-only/steam-command-runner
     ../../programs/linux-only/sunshine-wrappers
@@ -216,11 +217,8 @@
 
   home.packages = [
     pkgs.nbt-studio
-    # VR games' launch options: `steamvr-ready %command%`, so SteamVR is up
-    # before the game's OpenXR loader looks for it. It pins the game to the
-    # V-Cache die too.
+    # Both are in the runner's vr.preCommand below; here for use by hand.
     pkgs.steamvr-ready
-    # The same pin for a flat game that skips GameMode: `vcache-run %command%`.
     pkgs.vcache-run
     # Provides uhk-switch-keymap, used by the pre_launch/post_exit hooks
     # below. The gamescope shim below is symlinked separately by name
@@ -307,6 +305,9 @@
   programs.steamCommandRunner = {
     enable = true;
     preCommand = "obs-gamecapture gamemoderun";
+    # Not gamemoderun: its GPU level "high" would replace the VR session's
+    # LACT profile, which needs "manual" (docs/adr/0081).
+    vr.preCommand = "${lib.getExe pkgs.steamvr-ready} obs-gamecapture ${lib.getExe pkgs.vcache-run}";
     defaultProton = "DW-Proton Latest";
     shimDebug = true;
     innerEnv = {

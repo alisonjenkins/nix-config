@@ -15,15 +15,18 @@ is 1.42 times, so lavd takes the cache cores for little cores and steers
 performance-critical tasks away from them. No lavd option changes that.
 
 GameMode's `pin_cores` puts a game on the cache die, but only games launched
-through it. VR games launched with `steamvr-ready %command%` are not (ADR
-0070).
+through it. Its GPU setting also gets in the way of VR: it forces the level
+to `high`, while the VR session's LACT profile (ADR 0070) needs `manual`.
 
 ## Decision
 
 - `pkgs/vcache-run` runs a command on the CPUs with the largest L3. It reads
   sysfs, so it names no CPU and does nothing where the caches are equal. A
   failed pin is logged and the game still starts.
-- `steamvr-ready` starts its game through it.
+- steam-command-runner decides whether a launch is VR (runner ADR 0013) and
+  uses `vr.preCommand` for those: `steamvr-ready`, `obs-gamecapture`, then
+  `vcache-run`. Flat games keep GameMode and its pin. VR-only games are listed
+  in `home/machines/ali-desktop/vr-games.nix`.
 - The `x3d-cache` specialisation adds a boot menu entry with
   `amd_3d_vcache.x3d_mode=cache`. The normal entry is unchanged. It is a boot
   entry, not a runtime switch, because lavd reads the rankings once, at
@@ -39,6 +42,10 @@ and that either change improves frame times.
 
 ## Consequences
 
+- VR games that went through GameMode lose its renice and I/O priority. The
+  session watchers of ADR 0070 still cap nix-daemon and set the GPU.
+- A VR game is only pinned when its Steam launch options go through the
+  runner (`gamescope -- %command%`), and only with a runner that has ADR 0013.
 - A pinned game gets 8 cores and 16 threads. One that needs more may slow.
 - In `cache` mode other demanding work also moves to the cache die, so it can
   compete with a pinned game.
@@ -47,6 +54,8 @@ and that either change improves frame times.
 
 ## Alternatives
 
+- **Put the wrappers in each VR game's launch options.** The runner is where
+  launches are told apart, so the choice belongs there, once.
 - **Patch lavd** to ignore the ranking gap: a from-source scx build to carry.
   Only if the trial shows a need.
 - **scx_x3d_vcache** (sched-ext/scx#4063): places tasks by measured cache
