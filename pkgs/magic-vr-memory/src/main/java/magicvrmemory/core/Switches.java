@@ -30,15 +30,46 @@ public final class Switches {
     public static final String LAZY_RESOURCE_PATHS = "lazyResourcePaths";
     public static final String BLOCK_STATE_SHAPES = "blockStateShapes";
     public static final String SOFT_HEAP = "softHeap";
+    public static final String SOFT_HEAP_BY_RAM = "softHeapByRam";
     public static final String KUBEJS_WEB_IDLE = "kubejsWebIdle";
     public static final String DH_CHUNK_HASH = "dhChunkHash";
     public static final String SAMPLER_NAMES = "samplerNames";
+    public static final String DH_QUAD_SORT = "dhQuadSort";
+    public static final String DH_QUAD_REUSE = "dhQuadReuse";
+    public static final String DH_COLUMN_SORT = "dhColumnSort";
+    public static final String FACE_KEYS = "faceKeys";
+    public static final String PATH_CHARS = "pathChars";
+    public static final String FTB_MAP_GRIDS = "ftbMapGrids";
+    public static final String FTB_COLORS = "ftbColors";
+    public static final String DH_COLUMN_VIEWS = "dhColumnViews";
+    public static final String DH_TINT_POS = "dhTintPos";
+    public static final String DENSITY_SUMS = "densitySums";
+    public static final String SPLINE_POINTS = "splinePoints";
+    public static final String FLUID_HOOKS = "fluidHooks";
+    public static final String FLUID_HORIZONTAL = "fluidHorizontal";
+    public static final String TEMPLATE_POSITIONS = "templatePositions";
+    public static final String OWO_SKIP_WRAPPER = "owoSkipWrapper";
+    public static final String NAMESPACED_RULES = "namespacedRules";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
         JEI_LAZY_STACKS, OWO_DERIVED_MAPS, JEI_PATCH_POOL, JEI_START_CACHE, JEI_FOCUS_LISTS,
-        LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, SOFT_HEAP, KUBEJS_WEB_IDLE,
+        LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, SOFT_HEAP, SOFT_HEAP_BY_RAM, KUBEJS_WEB_IDLE,
         DH_CHUNK_HASH, SAMPLER_NAMES,
+        DH_QUAD_SORT,
+        DH_QUAD_REUSE,
+        DH_COLUMN_SORT, FACE_KEYS, PATH_CHARS,
+        FTB_MAP_GRIDS,
+        FTB_COLORS,
+        DH_COLUMN_VIEWS,
+        DH_TINT_POS,
+        DENSITY_SUMS,
+        SPLINE_POINTS,
+        FLUID_HOOKS,
+        FLUID_HORIZONTAL,
+        TEMPLATE_POSITIONS,
+        OWO_SKIP_WRAPPER,
+        NAMESPACED_RULES,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

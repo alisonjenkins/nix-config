@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import magicvrmemory.core.ChunkPosHash;
@@ -27,11 +28,14 @@ import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.MixinTreePlan;
 import magicvrmemory.core.MixinTreePlan.Candidate;
 import magicvrmemory.core.Names;
+import magicvrmemory.core.PathChars;
 import magicvrmemory.core.SamplerNames;
 import magicvrmemory.core.SpriteMipPlan;
 import magicvrmemory.core.Switches;
 import magicvrmemory.core.Trusted;
 import magicvrmemory.core.WeakPool;
+import magicvrmemory.dh.ViewRing;
+import magicvrmemory.ftb.ColorCache;
 import magicvrmemory.jei.GrindstoneBottoms;
 import magicvrmemory.jei.LazyStackList;
 
@@ -46,6 +50,9 @@ public final class LogicTest {
 
         spriteTests();
         switchTests(tmp);
+        pathCharTests();
+        colorCacheTests();
+        viewRingTests();
         mixinTableTests();
         mixinTreeTests();
         poolTests();
@@ -169,7 +176,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 17 patches", Switches.PATCHES.length == 17);
+        check("switch: 34 patches", Switches.PATCHES.length == 34);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -272,6 +279,72 @@ public final class LogicTest {
 
     // ---- mixin table and mixins.json -------------------------------------
 
+    private static void pathCharTests() {
+        int wrong = 0;
+        for (int i = Character.MIN_VALUE; i <= Character.MAX_VALUE; i++) {
+            char c = (char) i;
+            if (PathChars.vanillaAllows(c) != ("_-/.abcdefghijklmnopqrstuvwxyz0123456789".indexOf(c) >= 0)) {
+                wrong++;
+            }
+        }
+        check("pathChars: every char agrees with vanilla", wrong == 0);
+    }
+
+    private static void colorCacheTests() {
+        ColorCache<Integer> cache = new ColorCache<>();
+        check("ftbColors: nothing stored for 0", cache.get(0) == null);
+        java.util.Random random = new java.util.Random(1);
+        int wrong = 0;
+        int hits = 0;
+        for (int i = 0; i < 1_000_000; i++) {
+            int packed = random.nextInt(4) == 0 ? random.nextInt() : random.nextInt(500) * 0x010203;
+            Integer known = cache.get(packed);
+            if (known == null) {
+                cache.put(packed, packed);
+            } else {
+                hits++;
+                wrong += known == packed ? 0 : 1;
+            }
+        }
+        check("ftbColors: a hit is always the same colour", wrong == 0);
+        check("ftbColors: repeated colours hit", hits > 500_000);
+        check("ftbColors: pack keeps the four parts apart", ColorCache.pack(0x12, 0x34, 0x56, 0xFF) == 0xFF123456);
+    }
+
+    private static void viewRingTests() throws InterruptedException {
+        java.util.ArrayDeque<Integer> plain = new java.util.ArrayDeque<>();
+        java.util.concurrent.ConcurrentLinkedQueue<Integer> shared = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        java.util.Random random = new java.util.Random(2);
+        int wrong = 0;
+        for (int i = 0; i < 100_000; i++) {
+            if (plain.size() < 60 && random.nextBoolean()) {
+                plain.add(i);
+                ViewRing.give(shared, i);
+            } else {
+                wrong += java.util.Objects.equals(plain.poll(), ViewRing.take(shared)) ? 0 : 1;
+            }
+        }
+        check("dhColumnViews: same order as the plain queue", wrong == 0);
+        check("dhColumnViews: the shared queue stays unused", shared.isEmpty());
+        while (ViewRing.take(shared) != null) {
+            plain.poll();
+        }
+        for (int i = 0; i < 200; i++) {
+            ViewRing.give(shared, i);
+        }
+        check("dhColumnViews: extra items go to the shared queue", shared.size() == 136);
+        Object[] other = new Object[1];
+        Thread thread = new Thread(() -> other[0] = ViewRing.take(shared));
+        thread.start();
+        thread.join();
+        check("dhColumnViews: another thread gets those", Integer.valueOf(64).equals(other[0]));
+        Set<Object> seen = new java.util.HashSet<>();
+        for (Object item = ViewRing.take(shared); item != null; item = ViewRing.take(shared)) {
+            seen.add(item);
+        }
+        check("dhColumnViews: every item comes back once", seen.size() == 199);
+    }
+
     private static void mixinTableTests() throws IOException, URISyntaxException {
         check("table: SpriteMipsMixin is vanilla", MixinTable.entry("SpriteMipsMixin") != null
                 && MixinTable.entry("SpriteMipsMixin").modId() == null);
@@ -283,18 +356,20 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 22 mixin classes listed", MixinTable.names().size() == 22);
+        check("table: 44 mixin classes listed", MixinTable.names().size() == 44);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(
                 resources.resolve("magicvrmemory.mixins.json"), StandardCharsets.UTF_8)).getAsJsonObject();
         List<String> listed = new java.util.ArrayList<>();
-        for (JsonElement element : json.getAsJsonArray("client")) {
-            String name = element.getAsString();
-            listed.add(name.substring(name.lastIndexOf('.') + 1));
+        for (String list : List.of("client", "mixins")) {
+            for (JsonElement element : json.getAsJsonArray(list)) {
+                String name = element.getAsString();
+                listed.add(name.substring(name.lastIndexOf('.') + 1));
+            }
         }
-        check("json: client list has no duplicates", Set.copyOf(listed).size() == listed.size());
-        check("json: every client entry is in MixinTable", MixinTable.names().containsAll(listed));
+        check("json: no duplicates", Set.copyOf(listed).size() == listed.size());
+        check("json: every entry is in MixinTable", MixinTable.names().containsAll(listed));
         check("json: every MixinTable name is listed", Set.copyOf(listed).equals(MixinTable.names()));
         check("json: required is false", !json.get("required").getAsBoolean());
         check("json: injector defaultRequire is 0",
@@ -310,6 +385,38 @@ public final class LogicTest {
                     .collect(Collectors.toSet());
         }
         check("json: every compiled mixin class is listed", Set.copyOf(listed).containsAll(compiled));
+
+        Path root = classes.getParent().getParent();
+        for (JsonElement element : json.getAsJsonArray("mixins")) {
+            String name = "magicvrmemory/mixin/" + element.getAsString().replace('.', '/');
+            check("json: shared " + element.getAsString() + " uses no client class",
+                    clientClassUsers(root, name).isEmpty());
+        }
+        check("json: the plugin uses no client class",
+                clientClassUsers(root, "magicvrmemory/plugin/MagicVrMemoryPlugin").isEmpty());
+        check("json: the client class check finds one that does",
+                !clientClassUsers(root, "magicvrmemory/mixin/TitleScreenMixin").isEmpty());
+    }
+
+    /** Follows this mod's own classes from start and returns those that name a client-only Minecraft class. */
+    private static Set<String> clientClassUsers(Path root, String start) throws IOException {
+        Pattern own = Pattern.compile("magicvrmemory/[\\w/$]+");
+        Set<String> seen = new java.util.HashSet<>();
+        Set<String> users = new java.util.HashSet<>();
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(List.of(start));
+        while (!todo.isEmpty()) {
+            String name = todo.pop();
+            Path file = root.resolve(name + ".class");
+            if (!seen.add(name) || !Files.exists(file)) {
+                continue;
+            }
+            String bytes = Files.readString(file, StandardCharsets.ISO_8859_1);
+            if (bytes.contains("net/minecraft/client/") || bytes.contains("com/mojang/blaze3d/")) {
+                users.add(name);
+            }
+            own.matcher(bytes).results().forEach(match -> todo.add(match.group()));
+        }
+        return users;
     }
 
     // ---- pools and JEI helpers -------------------------------------------

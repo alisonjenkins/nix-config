@@ -22,8 +22,10 @@ let
     (throw "magic-vr-pack-client: noble shaderpack missing") shaderpacks;
 
   # MiB. JVM-ARGS.md has the same figure and arguments for other launchers.
-  # The soft limit is what a client on a server settles at. magic-vr-memory
-  # raises it for singleplayer, which needs most of heapMiB.
+  # The soft limit is sized for an 8 GB PC. magic-vr-memory raises it at start
+  # on PCs with 16 GB or more, and to 6 GiB for singleplayer on every PC. It
+  # treats any other value as set by hand: keep PACK_LIMIT_BYTES in its
+  # SoftHeap.java the same.
   heapMiB = 7168;
   jvmArgs = [
     "-XX:+UseZGC"

@@ -33,6 +33,8 @@ let
       "sha256-AmCIEpTYshiv49Zz8ITTdFpVwos1IF0H1eYtfyIgKgA=")
     (neoforgeMaven "net/fabricmc/sponge-mixin/0.16.4+mixin.0.8.7/sponge-mixin-0.16.4+mixin.0.8.7.jar"
       "sha256-khosoGbYLRXSk579XrInVOMI23Sx5CdxMKdmJcNjjf0=")
+    (neoforgeMaven "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar"
+      "sha256-7YJdEKsTmcjAy2aeaIzwyMgmKbTIOZtYNSto6SyhD8s=")
     (neoforgeMaven "org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar"
       "sha256-PfsNW2oQbNQLWyUOOZNfvy+Sf0R3VGpTaaOsYJzwUGs=")
     (minecraftMaven "com/mojang/authlib/6.0.55/authlib-6.0.55.jar"
@@ -53,12 +55,13 @@ let
       "sha256-CBiTDcjX3rtAMgRhFpHaWOSdQsULb/z9zgLa23w8K2w=")
     (modJar "distanthorizons")
     (modJar "geckolib")
+    (modJar "moreculling")
     (modJar "jei")
     (modJar "owo-lib")
     (modJar "kubejs")
+    (modJar "ftb-chunks-forge")
+    (modJar "ftb-library-forge")
   ];
-
-  asm = neoforgeMaven "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar" "sha256-7YJdEKsTmcjAy2aeaIzwyMgmKbTIOZtYNSto6SyhD8s=";
 in
 stdenvNoCC.mkDerivation {
   pname = "magic-vr-memory";
@@ -86,20 +89,39 @@ stdenvNoCC.mkDerivation {
     runHook postBuild
   '';
 
-  # LogicTest needs no Minecraft classes. The other tests do; README.md says
-  # how to run them by hand.
+  # MinecraftTest and ShapePoolTest need Minecraft classes, so README.md says how
+  # to run them by hand.
   doCheck = true;
   checkPhase = ''
     runHook preCheck
     testDir=src/test/java/magicvrmemory/test
-    testClasspath="build/classes:build/stubs:${asm}:$classpath"
+    testClasspath="build/classes:build/stubs:$classpath"
     mkdir -p build/tests build/test-tmp
     javac --release 21 -proc:none -encoding UTF-8 -d build/tests -cp "$testClasspath" \
-      "$testDir/LogicTest.java" "$testDir/SoftHeapTest.java" "$testDir/Checks.java"
+      "$testDir/LogicTest.java" "$testDir/SoftHeapTest.java" "$testDir/Checks.java" \
+      "$testDir/DhQuads.java" "$testDir/DhQuadSortTest.java" "$testDir/DhQuadMergeTest.java" \
+      "$testDir/MapGridTest.java" "$testDir/TintPositionTest.java" \
+      "$testDir/DensitySumTest.java" "$testDir/FluidHookTest.java" \
+      "$testDir/SmallGridTest.java" "$testDir/OwoWrapperTest.java" \
+      "$testDir/HorizontalLoopTest.java" "$testDir/FakePlane.java" "$testDir/FakeFaces.java" \
+      "$testDir/WalkSample.java" "$testDir/WalkOdd.java" \
+      "$testDir/NamespaceRulePredicateTest.java"
     java -Dmagicvrmemory.resources=src/main/resources -cp "build/tests:$testClasspath" \
       magicvrmemory.test.LogicTest build/test-tmp
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.DhQuadSortTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.DhQuadMergeTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.MapGridTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.TintPositionTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.DensitySumTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.FluidHookTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.NamespaceRulePredicateTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.SmallGridTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.OwoWrapperTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.HorizontalLoopTest
+    java -XX:+UseZGC -XX:+ZGenerational -Xms64m -Xmx7g -XX:SoftMaxHeapSize=3584m \
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest pack
     java -XX:+UseZGC -XX:+ZGenerational -Xmx3g -XX:SoftMaxHeapSize=1g \
-      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest raised
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest byhand
     java -XX:+UseZGC -XX:+ZGenerational -Xmx3g \
       -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest untouched
     java -XX:+UseG1GC -Xmx3g -XX:SoftMaxHeapSize=1g \

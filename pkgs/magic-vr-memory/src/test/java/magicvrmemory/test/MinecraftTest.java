@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import magicvrmemory.core.Names;
+import magicvrmemory.core.PathChars;
 import magicvrmemory.patch.LazyResourcePaths;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PathPackResources;
@@ -29,9 +30,20 @@ public final class MinecraftTest {
         Files.createDirectories(tmp);
 
         lazyPathTests(tmp);
+        pathCharTests();
         nameTests();
 
         Checks.finish();
+    }
+
+    private static void pathCharTests() {
+        int wrong = 0;
+        for (int i = Character.MIN_VALUE; i <= Character.MAX_VALUE; i++) {
+            if (PathChars.vanillaAllows((char) i) != ResourceLocation.validPathChar((char) i)) {
+                wrong++;
+            }
+        }
+        check("pathChars: every char agrees with Minecraft", wrong == 0);
     }
 
     // ---- lazy resource paths ---------------------------------------------

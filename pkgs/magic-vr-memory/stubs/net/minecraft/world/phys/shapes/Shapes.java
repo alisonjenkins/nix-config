@@ -7,4 +7,6 @@ public final class Shapes {
     public Shapes() { throw new AssertionError(); }
     public static net.minecraft.world.phys.shapes.VoxelShape empty() { throw new AssertionError(); }
     public static net.minecraft.world.phys.shapes.VoxelShape block() { throw new AssertionError(); }
+    public static boolean joinIsNotEmpty(net.minecraft.world.phys.shapes.VoxelShape arg0, net.minecraft.world.phys.shapes.VoxelShape arg1, net.minecraft.world.phys.shapes.BooleanOp arg2) { throw new AssertionError(); }
+    public static boolean mergedFaceOccludes(net.minecraft.world.phys.shapes.VoxelShape arg0, net.minecraft.world.phys.shapes.VoxelShape arg1, net.minecraft.core.Direction arg2) { throw new AssertionError(); }
 }

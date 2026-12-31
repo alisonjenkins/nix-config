@@ -5,9 +5,16 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "magicvrmemory.plugin.MagicVrMemoryPlugin",
   "client": [
+    "BlockOcclusionCacheAccessor",
     "BlockStateShapesMixin",
+    "CullingUtilsMixin",
+    "dh.DhColorPositionMixin",
+    "dh.DhTintPositionMixin",
+    "dh.DhColumnViewPoolMixin",
+    "ftb.Color4IAccessor",
+    "ftb.Color4IMixin",
+    "ftb.RenderMapImageTaskMixin",
     "IntegratedServerMixin",
-    "PathPackResourcesMixin",
     "SliceShapeAccessor",
     "VoxelShapeAccessor",
     "ShaderInstanceMixin",
@@ -15,6 +22,9 @@
     "TitleScreenMixin",
     "dh.DhBlockRenderRegistryMixin",
     "dh.DhChunkPosMixin",
+    "dh.DhQuadSortMixin",
+    "dh.DhQuadReuseMixin",
+    "dh.DhColumnSortMixin",
     "dh.DhLightStackCapacityMixin",
     "dh.DhTextureCacheAccessor",
     "gecko.BakedAnimationsAdapterMixin",
@@ -25,11 +35,24 @@
     "jei.JeiStarterMixin",
     "jei.NormalizedTypedItemStackMixin",
     "jei.TypedItemStackAccessor",
-    "kubejs.HttpServerIdleMixin",
-    "owo.DerivedComponentMapMixin"
+    "kubejs.HttpServerIdleMixin"
   ],
   "server": [],
-  "mixins": [],
+  "mixins": [
+    "BlockStatePairKeyAccessor",
+    "FlowingFluidMixin",
+    "ResourceLocationMixin",
+    "PathPackResourcesMixin",
+    "owo.DerivedComponentMapMixin",
+    "owo.ItemStackWrapperMixin",
+    "FlowingFluidHorizontalMixin",
+    "terrain.StructureTemplateMixin",
+    "terrain.NoiseChunkHooksMixin",
+    "terrain.NoiseChunkPointMixin",
+    "terrain.SplineMixin",
+    "terrain.DensitySumMixin",
+    "terrain.NamespacedRuleHooksMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }
