@@ -9,7 +9,7 @@
   ];
 
   home.file =
-    if pkgs.stdenv.hostPlatform.isLinux && !builtins.pathExists /etc/NIXOS
+    if config.targets.genericLinux.enable
     then {
       ".local/share/applications/Obsidian.desktop".text = ''
         [Desktop Entry]
