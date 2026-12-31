@@ -3,19 +3,17 @@
   coreutils,
   procps,
   util-linux,
-  vcache-run,
   ...
 }:
-# Launch-option wrapper for VR games: `steamvr-ready %command%`. Proton's
+# Wrapper for VR games: `steamvr-ready <game command>`. Proton's
 # OpenXR loader looks for the runtime once, at game start: a game launched
 # before vrserver and vrcompositor are running gets
 # XR_ERROR_RUNTIME_UNAVAILABLE and never retries, so it sits in flat mode
 # until it is restarted. This starts SteamVR if needed, waits for it, then
-# runs the game, on the V-Cache CPUs where there are any (vcache-run). The
-# game always runs, even when the wait times out.
+# runs the game. The game always runs, even when the wait times out.
 writeShellApplication {
   name = "steamvr-ready";
-  runtimeInputs = [ coreutils procps util-linux vcache-run ];
+  runtimeInputs = [ coreutils procps util-linux ];
   text = ''
     if [ "$#" -eq 0 ]; then
       echo "usage: steamvr-ready <command> [args...]  (Steam: steamvr-ready %command%)" >&2
@@ -69,6 +67,6 @@ writeShellApplication {
     }
 
     wait_for_steamvr
-    exec vcache-run "$@"
+    exec "$@"
   '';
 }
