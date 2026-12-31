@@ -53,7 +53,7 @@ jobs:
           - .#nixosConfigurations.home-k8s-server-1.config.system.build.toplevel
           - .#nixosConfigurations.home-kvm-hypervisor-1.config.system.build.toplevel
           - .#nixosConfigurations.home-storage-server-1.config.system.build.toplevel
-          # The CVE scan substitutes iets and never builds it.
+          # The CVE scan and PR check substitute iets and never build it.
           - .#packages.x86_64-linux.iets
     permissions:
       contents: read

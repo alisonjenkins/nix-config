@@ -1,5 +1,6 @@
-# packages.x86_64-linux.iets: the evaluator the CVE scan uses
-# (scripts/cve-lib.sh). build-and-cache.yaml pushes it to the binary cache.
+# packages.x86_64-linux.iets: the evaluator the CVE scan (scripts/cve-lib.sh) and
+# the PR check (.github/scripts/pr-check-x86_64-linux.sh) use.
+# build-and-cache.yaml pushes it to the binary cache.
 { inputs, ... }:
 {
   perSystem = { system, ... }: {
