@@ -89,10 +89,10 @@ jobs:
             echo "All derivations are cached — skipping build"
           fi
       - name: Install niks3
-        if: steps.dry-run.outputs.needs_build == 'true'
+        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         run: .github/scripts/install-niks3.sh
       - name: Build and push to cache in parallel
-        if: steps.dry-run.outputs.needs_build == 'true'
+        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         env:
           NIKS3_TOKEN: ${{ secrets.NIKS3_TOKEN }}
         run: |
