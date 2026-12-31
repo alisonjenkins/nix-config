@@ -37,7 +37,9 @@ Peak memory for the whole game, measured on Linux at render distance 8 with Dist
 | Singleplayer | 14.0 GB | 8.0 GB |
 
 - Shaders add about 0.5 GB.
-- Singleplayer runs about 2 to 3 FPS lower than with the old settings (55 instead of 57), with longer pauses. Server play is the same speed.
+- Singleplayer runs about 2 to 3 FPS lower than with the old settings (55 instead of 57), with longer pauses.
+- Server play has the same average frame rate, but Java now pauses the game for up to 30 ms at a time. With the old settings those pauses were too short to notice.
+- In VR a 30 ms pause can drop 2 to 3 frames at 90 Hz.
 - Windows and VR have not been measured.
 
 ## PCs with 8 GB of RAM
