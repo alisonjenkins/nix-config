@@ -8,6 +8,7 @@
   lock-session = pkgs.callPackage ./lock-session { inherit pkgs; };
   claude-time-hooks = pkgs.callPackage ./claude-time-hooks { };
   steamvr-ready = pkgs.callPackage ./steamvr-ready { };
+  vcache-run = pkgs.callPackage ./vcache-run { };
   steamvr-session-watch = pkgs.callPackage ./steamvr-session-watch { };
   nix-daemon-cap = pkgs.callPackage ./nix-daemon-cap { };
   nix-flake-template-init = pkgs.callPackage ./nix-flake-template-init {} ;
