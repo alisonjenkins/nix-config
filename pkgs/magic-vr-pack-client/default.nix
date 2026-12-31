@@ -1,4 +1,4 @@
-{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server }:
+{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server, magic-vr-memory }:
 let
   server = magic-vr-pack-server;
   inherit (server) version neoforgeVersion minecraftVersion;
@@ -73,6 +73,8 @@ stdenvNoCC.mkDerivation {
     ${lib.concatMapStrings (m: ''
       install -m644 "${m.jar}" "overrides/shaderpacks/${m.filename}"
     '') shaderpacks}
+
+    install -m644 ${magic-vr-memory}/${magic-vr-memory.filename} overrides/mods/${magic-vr-memory.filename}
 
     # Same book as the server, so single-player worlds get it too.
     cp -r ${server}/config/ftbquests overrides/config/
