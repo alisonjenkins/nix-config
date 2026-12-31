@@ -1,0 +1,53 @@
+package magicvrmemory.core;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Every mixin in magicvrmemory.mixins.json, keyed by simple class name. A mixin applies when its mod is
+ * loaded (modId null means vanilla) and at least one of its switches is on.
+ */
+public final class MixinTable {
+    public record Entry(String modId, List<String> switches) {
+        public Entry {
+            switches = List.copyOf(switches);
+        }
+    }
+
+    private static final Map<String, Entry> ENTRIES = Map.ofEntries(
+            Map.entry("BlockStateShapesMixin",
+                    new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
+            Map.entry("VoxelShapeAccessor",
+                    new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
+            Map.entry("SliceShapeAccessor",
+                    new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
+            Map.entry("SpriteMipsMixin", new Entry(null, List.of(Switches.SPRITE_MIPS))),
+            Map.entry("TitleScreenMixin", new Entry(null,
+                    List.of(Switches.MIXIN_TREES, Switches.SCAN_DATA, Switches.SPRITE_MIPS))),
+            Map.entry("PathPackResourcesMixin", new Entry(null, List.of(Switches.LAZY_RESOURCE_PATHS))),
+            Map.entry("DhBlockRenderRegistryMixin", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
+            Map.entry("DhTextureCacheAccessor", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
+            Map.entry("DhLightStackCapacityMixin", new Entry("distanthorizons", List.of(Switches.DH_LIGHT))),
+            Map.entry("BakedAnimationsAdapterMixin", new Entry("geckolib", List.of(Switches.GECKO_DEDUP))),
+            Map.entry("AnvilRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
+            Map.entry("GrindstoneRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
+            Map.entry("DerivedComponentMapMixin", new Entry("owo", List.of(Switches.OWO_DERIVED_MAPS))),
+            Map.entry("NormalizedTypedItemStackMixin", new Entry("jei", List.of(Switches.JEI_PATCH_POOL))),
+            Map.entry("JeiStarterMixin", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
+            Map.entry("TypedItemStackAccessor", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
+            Map.entry("IngredientSupplierBuilderMixin", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
+            Map.entry("FocusLinkSlotAccessor", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))));
+
+    private MixinTable() {
+    }
+
+    /** null for a name that is not in the table. */
+    public static Entry entry(String simpleName) {
+        return ENTRIES.get(simpleName);
+    }
+
+    public static Set<String> names() {
+        return ENTRIES.keySet();
+    }
+}
