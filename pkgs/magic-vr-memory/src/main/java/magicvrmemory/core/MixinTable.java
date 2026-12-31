@@ -32,6 +32,7 @@ public final class MixinTable {
             Map.entry("DensitySumMixin", new Entry(null, List.of(Switches.DENSITY_SUMS))),
             Map.entry("NoiseChunkPointMixin", new Entry(null, List.of(Switches.SPLINE_POINTS))),
             Map.entry("SplineMixin", new Entry(null, List.of(Switches.SPLINE_POINTS))),
+            Map.entry("NoiseChunkHooksMixin", new Entry(null, List.of(Switches.FLUID_HOOKS))),
             Map.entry("ResourceLocationMixin", new Entry(null, List.of(Switches.PATH_CHARS))),
             Map.entry("FlowingFluidMixin", new Entry(null, List.of(Switches.FACE_KEYS))),
             Map.entry("BlockOcclusionCacheAccessor", new Entry("moreculling", List.of(Switches.FACE_KEYS))),

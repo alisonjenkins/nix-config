@@ -9,6 +9,7 @@ import java.util.Set;
 import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.Switches;
 import magicvrmemory.ftb.MapGridSwap;
+import magicvrmemory.terrain.FluidHookSkip;
 import magicvrmemory.terrain.ScratchArraySwap;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
@@ -94,6 +95,9 @@ public final class MagicVrMemoryPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith(".DensitySumMixin") && !ScratchArraySwap.apply(targetClass)) {
             LOG.warn("magicvrmemory: {} does not add as expected, left as it was", targetClassName);
+        }
+        if (mixinClassName.endsWith(".NoiseChunkHooksMixin") && !FluidHookSkip.apply(targetClass)) {
+            LOG.warn("magicvrmemory: {} has other hooks than expected, left as it was", targetClassName);
         }
     }
 }

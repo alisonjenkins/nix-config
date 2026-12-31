@@ -45,6 +45,7 @@ public final class Switches {
     public static final String DH_TINT_POS = "dhTintPos";
     public static final String DENSITY_SUMS = "densitySums";
     public static final String SPLINE_POINTS = "splinePoints";
+    public static final String FLUID_HOOKS = "fluidHooks";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -60,6 +61,7 @@ public final class Switches {
         DH_TINT_POS,
         DENSITY_SUMS,
         SPLINE_POINTS,
+        FLUID_HOOKS,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

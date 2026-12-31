@@ -35,6 +35,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `dhTintPos` | Distant Horizons | Reuses the block position it passes to its colour lookup. |
 | `densitySums` | Minecraft | Reuses the number array that world generation needs each time it adds two noise values together. |
 | `splinePoints` | Minecraft | Reuses the wrapper that world generation puts around a chunk for every height curve it reads. |
+| `fluidHooks` | YUNG's API, Iron's Spells | Asks these mods about a generated block only when it is water or lava, the only blocks they change. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |
