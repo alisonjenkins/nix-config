@@ -126,6 +126,25 @@ Updates replace these.
 - `thaumaturge-common.toml`: Thaumaturge with no Crimson Cult patrols (`crimsonPatrolChance = 0.0`) and rare fixed Crimson portals in new land (`crimsonPortalRarity = 600`), the same file the server ships.
 - `betterdays-common.toml`: Better Days passes the night quickly while anyone sleeps, and crops, furnaces and other block entities catch up (`randomTickEffect` and `blockEntityEffect` set to `SLEEPING`), the same file the server ships.
 
+- `modernfix-mixins.properties`: ModernFix loads block and item models when they are needed (`mixin.perf.dynamic_resources=true`), which saves over 1 GB. An update also replaces any ModernFix options you set yourself.
+
+## Memory use
+
+The pack includes `magic-vr-memory`, a small client mod written for it. It frees or shares data that the game and its mods hold more than once, and removes no feature.
+
+Each of its patches has a switch. If something looks wrong, create `config/magicvrmemory.properties` and turn patches off one at a time, then restart. Updates keep this file.
+
+| Line to add | What to check for |
+|---|---|
+| `spriteMips=false` | Block and item textures |
+| `geckoDedup=false` | Boss, armour and creature animations |
+| `dhLight=false`, `dhTextureCache=false` | Distant Horizons terrain light and colour |
+| `jeiLazyStacks=false`, `jeiPatchPool=false`, `jeiStartCache=false`, `jeiFocusLists=false` | Recipe viewer |
+| `blockStateShapes=false` | Missing or see-through block faces |
+| `lazyResourcePaths=false` | Missing textures, sounds or models |
+| `owoDerivedMaps=false` | Item tooltips and item data |
+| `mixinTrees=false`, `scanData=false` | Crashes while loading or changing dimension |
+
 ## L2 Hostility difficulty
 
 - Mob level still grows with your own kills, distance from spawn and the dimension.
