@@ -882,6 +882,14 @@ in {
           };
         };
 
+        # Trial (docs/adr/0081): a boot menu entry that ranks the V-Cache cores
+        # above the fast ones, so scx_lavd treats them as the big cores. Set as
+        # a module parameter because lavd reads the ranking once, at startup.
+        specialisation.x3d-cache.configuration = {
+          boot.kernelModules = [ "amd_3d_vcache" ];
+          boot.kernelParams = [ "amd_3d_vcache.x3d_mode=cache" ];
+        };
+
         environment = {
           pathsToLink = [ "/share/zsh" ];
 

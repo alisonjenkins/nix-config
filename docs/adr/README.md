@@ -45,6 +45,7 @@ something is wrong.
 | [0078](0078-follow-the-output-steamvr-captures.md) | Follow the output Steam captures for a Steam Link VR stream, giving up `steam` when it is a monitor | Accepted, pending live test |
 | [0079](0079-start-a-root-unit-from-gamemode-hooks.md) | Cap nix-daemon from GameMode through a root unit, not set-property | Accepted |
 | [0080](0080-fix-magic-pack-mod-data-with-kubejs.md) | Fix broken mod data in the magic pack with KubeJS files, not patched jars | Accepted |
+| [0081](0081-pin-games-to-the-v-cache-die.md) | Pin games to the V-Cache die, and trial the driver's cache mode | Accepted, cache mode pending a live trial |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)
