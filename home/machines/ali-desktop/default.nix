@@ -304,9 +304,9 @@
   programs.steamCommandRunner = {
     enable = true;
     preCommand = "obs-gamecapture gamemoderun";
-    # Not gamemoderun: its GPU level "high" would replace the VR session's
-    # LACT profile, which needs "manual" (docs/adr/0081).
-    vr.preCommand = "${lib.getExe pkgs.steamvr-ready} obs-gamecapture ${lib.getExe pkgs.vcache-run}";
+    # gamemoderun goes last: it registers every process started inside it as a
+    # game, and steamvr-ready can start SteamVR.
+    vr.preCommand = "${lib.getExe pkgs.steamvr-ready} obs-gamecapture ${lib.getExe pkgs.vcache-run} gamemoderun";
     defaultProton = "DW-Proton Latest";
     shimDebug = true;
     innerEnv = {

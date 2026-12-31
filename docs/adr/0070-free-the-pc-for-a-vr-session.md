@@ -35,7 +35,7 @@ nix-daemon.service CPUQuota=` without `--runtime`. That writes
 the first GameMode game removed the declared 2880% cap for good.
 
 Later (2026-12-31): steam-command-runner now tells VR launches apart and
-wraps them itself, without GameMode (ADR 0081). It also stays up until the
+wraps them itself (ADR 0081). It also stays up until the
 game exits. It still sees only the games launched through it, so the session
 watcher stands.
 
