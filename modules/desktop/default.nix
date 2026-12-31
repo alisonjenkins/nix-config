@@ -502,6 +502,7 @@ in
     inputs.stylix.nixosModules.stylix
     ./craft-apps.nix
     ./flicker-free-boot.nix
+    ./game-priority.nix
     ./gamemode-nix-daemon-cap.nix
   ] ++ romModules;
 
@@ -1607,6 +1608,8 @@ in
       rm -f /etc/systemd/system.control/nix-daemon.service.d/50-CPUQuota.conf
     '';
 
+    modules.gamePriority.enable = mkIf cfg.gaming.enable true;
+
     # Throttle nix-daemon while a game runs.
     modules.gamemodeNixDaemonCap.enable = mkIf cfg.gaming.enable true;
 
@@ -1928,7 +1931,6 @@ in
               igpu_desiredgov = "powersave";
               igpu_power_threshold = "0.3";
               softrealtime = "auto";
-              renice = 10;
               ioprio = 0;
               inhibit_screensaver = 1;
               disable_splitlock = 1;
@@ -2090,7 +2092,7 @@ in
       ananicy = {
         enable = mkDefault true;
         package = pkgs.ananicy-cpp;
-        rulesProvider = pkgs.ananicy-rules-cachyos;
+        rulesProvider = mkDefault pkgs.ananicy-rules-cachyos;
 
         # Custom rules for compilers and build tools to prevent stuttering during compilation
         extraRules = [
@@ -2166,10 +2168,7 @@ in
           { name = "chrome"; nice = -7; ioclass = "best-effort"; ionice = 0; latency_nice = -7; }
 
           # Games and Wine/Proton - high priority
-          { name = "wine-preloader"; nice = -5; ioclass = "realtime"; }
-          { name = "wine64-preloader"; nice = -5; ioclass = "realtime"; }
           { name = "wineserver"; nice = -10; ioclass = "realtime"; }
-          { name = "proton"; nice = -5; ioclass = "realtime"; }
           { name = "pressure-vessel"; nice = -5; }
           { name = "reaper"; nice = -5; }
           { name = "gamescope"; nice = -15; ioclass = "realtime"; }

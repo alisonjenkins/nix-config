@@ -1,0 +1,37 @@
+Renice a game that starts with a weaker boost than the configured one.
+
+GameMode only renices a client whose nice is exactly 0. A game launched from
+Steam inherits a negative nice (ananicy-cpp gives Steam -5), so GameMode
+refused every one of them. Raise a client whose nice is between the
+configured value and 0, leave a stronger one alone, and still refuse a
+positive one, which marks deliberate background work.
+
+--- a/daemon/gamemode-sched.c
++++ b/daemon/gamemode-sched.c
+@@ -90,7 +90,8 @@
+ 
+ 	/* When expected is non-zero, we should try and remove the renice only if it doesn't match the
+ 	 * expected value */
+-	if (expected != 0) {
++	const bool entering = expected == 0;
++	if (!entering) {
+ 		expected = (int)renice;
+ 		renice = 0;
+ 	}
+@@ -125,10 +126,15 @@
+ 			          client,
+ 			          tid,
+ 			          strerror(errno));
+-		} else if (prio != expected) {
++		} else if (entering && prio <= renice) {
++			/* Already at least as favoured as we would make it */
++			continue;
++		} else if (entering ? prio > 0 : prio != expected) {
+ 			/*
+ 			 * Don't adjust priority if it does not match the expected value
+ 			 * ie. Another process has changed it, or it began non-standard
++			 * A negative nice on entry is a weaker boost, such as one inherited
++			 * from the launcher, so only a positive one counts as deliberate
+ 			 */
+ 			LOG_ERROR("Refused to renice client [%d,%d]: prio was (%d) but we expected (%d)\n",
+ 			          client,
