@@ -46,6 +46,7 @@ public final class Switches {
     public static final String DENSITY_SUMS = "densitySums";
     public static final String SPLINE_POINTS = "splinePoints";
     public static final String FLUID_HOOKS = "fluidHooks";
+    public static final String FLUID_HORIZONTAL = "fluidHorizontal";
     public static final String TEMPLATE_POSITIONS = "templatePositions";
     public static final String OWO_SKIP_WRAPPER = "owoSkipWrapper";
     public static final String[] PATCHES = {
@@ -64,6 +65,7 @@ public final class Switches {
         DENSITY_SUMS,
         SPLINE_POINTS,
         FLUID_HOOKS,
+        FLUID_HORIZONTAL,
         TEMPLATE_POSITIONS,
         OWO_SKIP_WRAPPER,
     };

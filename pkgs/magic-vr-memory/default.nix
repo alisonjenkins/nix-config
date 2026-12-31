@@ -102,7 +102,9 @@ stdenvNoCC.mkDerivation {
       "$testDir/DhQuads.java" "$testDir/DhQuadSortTest.java" "$testDir/DhQuadMergeTest.java" \
       "$testDir/MapGridTest.java" "$testDir/TintPositionTest.java" \
       "$testDir/DensitySumTest.java" "$testDir/FluidHookTest.java" \
-      "$testDir/SmallGridTest.java" "$testDir/OwoWrapperTest.java"
+      "$testDir/SmallGridTest.java" "$testDir/OwoWrapperTest.java" \
+      "$testDir/HorizontalLoopTest.java" "$testDir/FakePlane.java" "$testDir/FakeFaces.java" \
+      "$testDir/WalkSample.java" "$testDir/WalkOdd.java"
     java -Dmagicvrmemory.resources=src/main/resources -cp "build/tests:$testClasspath" \
       magicvrmemory.test.LogicTest build/test-tmp
     java -cp "build/tests:$testClasspath" magicvrmemory.test.DhQuadSortTest
@@ -113,6 +115,7 @@ stdenvNoCC.mkDerivation {
     java -cp "build/tests:$testClasspath" magicvrmemory.test.FluidHookTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.SmallGridTest
     java -cp "build/tests:$testClasspath" magicvrmemory.test.OwoWrapperTest
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.HorizontalLoopTest
     java -XX:+UseZGC -XX:+ZGenerational -Xms64m -Xmx7g -XX:SoftMaxHeapSize=3584m \
       -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest pack
     java -XX:+UseZGC -XX:+ZGenerational -Xmx3g -XX:SoftMaxHeapSize=1g \

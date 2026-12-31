@@ -45,6 +45,7 @@
     "PathPackResourcesMixin",
     "owo.DerivedComponentMapMixin",
     "owo.ItemStackWrapperMixin",
+    "FlowingFluidHorizontalMixin",
     "terrain.StructureTemplateMixin",
     "terrain.NoiseChunkHooksMixin",
     "terrain.NoiseChunkPointMixin",
