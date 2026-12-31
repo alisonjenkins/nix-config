@@ -148,6 +148,10 @@
         {
           "rev": "3ded50f18026ddde8eb903e35db591d2b1719ad6",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "3b26cf0a6f3d31a72231d30355f1b44dbde1df63",
+          "first_seen": "2026-12-31"
         }
       ]
     },
@@ -236,6 +240,10 @@
         {
           "rev": "2e99380b326b8007a24c3ab27551a9de8c652e1c",
           "first_seen": "2026-12-23"
+        },
+        {
+          "rev": "8eca3aab851775a085ffac33064f23d25af1ae5d",
+          "first_seen": "2026-12-31"
         }
       ]
     },
@@ -509,6 +517,15 @@
         }
       ]
     },
+    "ncro": {
+      "source": "github:manic-systems/ncro",
+      "seen": [
+        {
+          "rev": "45aa2149b43dee4f14e149999e6553194c0e20c1",
+          "first_seen": "2026-12-31"
+        }
+      ]
+    },
     "niks3": {
       "source": "github:mic92/niks3@v1.15.0",
       "seen": [
@@ -600,6 +617,10 @@
         {
           "rev": "916ab0abcf2f5cb1021fd9c8e10689c01908aa54",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "3f60840880056a66f33aba950c3b2d46b3351ded",
+          "first_seen": "2026-12-31"
         }
       ]
     },
@@ -993,6 +1014,10 @@
         {
           "rev": "2a4be9a25a087d890accb0897398fdbb73b93168",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "b0e7b7044655e7851d8b936ea998b273fac85859",
+          "first_seen": "2026-12-31"
         }
       ]
     },
@@ -1399,6 +1424,10 @@
         {
           "rev": "427d56059e168b3a71391bc4307e0f38a5dff9dc",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "67d1a4de84bec7ceb3fd8c005ee51fc15d13efb7",
+          "first_seen": "2026-12-31"
         }
       ]
     },
@@ -1513,6 +1542,10 @@
         {
           "rev": "2b032b49b3b1396aec12bbbee01dfa8d1e479f46",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "2394aa5b84cffd83f97de233ad169c81af8c19e0",
+          "first_seen": "2026-12-31"
         }
       ]
     },
@@ -1612,6 +1645,10 @@
         {
           "rev": "2968f1adbf953d522a5eb2b2c463b887a8c048de",
           "first_seen": "2026-12-29"
+        },
+        {
+          "rev": "ea203a8785f52d878311aca7d60f87952c66297a",
+          "first_seen": "2026-12-31"
         }
       ]
     },
