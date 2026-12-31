@@ -5,18 +5,18 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 ## Install
 
 1. Import this zip in Prism Launcher (`Add Instance` → `Import`) or the CurseForge launcher.
-2. Set the JVM arguments in `JVM-ARGS.md`. Java 21.0.13.1+ is required.
+2. Pick Java 21.0.13.1 or newer. Prism sets the memory and Java arguments from the pack. In the CurseForge launcher, set them by hand from `JVM-ARGS.md`.
 3. Launch once without VR to check the pack loads.
 
 ## Updating in Prism Launcher
 
 Update the instance you already have. A new instance starts with no map, waypoints or distant terrain.
 
-1. Close the game. If you have changed the instance's settings in Prism, note them down.
+1. Close the game. If you have changed the instance's settings in Prism, note them down. The update puts back the pack's own memory and Java arguments, and clears your other changes.
 2. Choose `Add Instance` → `Import` and paste the link to the new `magic-vr-pack-client.zip` from the release page. Leave the name as it is.
 3. Choose `Update existing instance`.
 4. Tick the trust box and press `OK`.
-5. Set the Java options in `JVM-ARGS.md` again. Prism 12.0.0 resets the instance's own settings on every update.
+5. If you had picked a Java version for this instance, pick it again. The memory and Java arguments are already set.
 
 If Prism does not offer `Update existing instance`, cancel the import. It finds the instance by the zip's file name, so a second download named `magic-vr-pack-client(1).zip` does not match.
 
@@ -125,6 +125,25 @@ Updates replace these.
 - `l2configs/l2hostility-server.toml`: L2 Hostility with per-section difficulty off (`allowSectionDifficulty = false`), the same file the server ships.
 - `thaumaturge-common.toml`: Thaumaturge with no Crimson Cult patrols (`crimsonPatrolChance = 0.0`) and rare fixed Crimson portals in new land (`crimsonPortalRarity = 600`), the same file the server ships.
 - `betterdays-common.toml`: Better Days passes the night quickly while anyone sleeps, and crops, furnaces and other block entities catch up (`randomTickEffect` and `blockEntityEffect` set to `SLEEPING`), the same file the server ships.
+
+- `modernfix-mixins.properties`: ModernFix loads block and item models when they are needed (`mixin.perf.dynamic_resources=true`), which saves over 1 GB. An update also replaces any ModernFix options you set yourself.
+
+## Memory use
+
+The pack includes `magic-vr-memory`, a small client mod written for it. It frees or shares data that the game and its mods hold more than once, and removes no feature.
+
+Each of its patches has a switch. If something looks wrong, create `config/magicvrmemory.properties` and turn patches off one at a time, then restart. Updates keep this file.
+
+| Line to add | What to check for |
+|---|---|
+| `spriteMips=false` | Block and item textures |
+| `geckoDedup=false` | Boss, armour and creature animations |
+| `dhLight=false`, `dhTextureCache=false` | Distant Horizons terrain light and colour |
+| `jeiLazyStacks=false`, `jeiPatchPool=false`, `jeiStartCache=false`, `jeiFocusLists=false` | Recipe viewer |
+| `blockStateShapes=false` | Missing or see-through block faces |
+| `lazyResourcePaths=false` | Missing textures, sounds or models |
+| `owoDerivedMaps=false` | Item tooltips and item data |
+| `mixinTrees=false`, `scanData=false` | Crashes while loading or changing dimension |
 
 ## L2 Hostility difficulty
 

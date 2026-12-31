@@ -1,0 +1,72 @@
+# magic-vr-memory
+
+A client-only NeoForge mod that lowers the memory use of the magic-vr-pack client.
+It frees or shares data that the game and its mods hold more than once.
+It changes no other mod's jar, and players should see no difference.
+
+## Turn a patch off
+
+Every patch is on by default. If something looks wrong, turn patches off one at a time.
+
+- In `config/magicvrmemory.properties` (create the file): `dhLight=false`
+- Or as a JVM argument, which wins over the file: `-Dmagicvrmemory.dhLight=false`
+
+## Patches
+
+| Switch | Applies to | What it does |
+|---|---|---|
+| `spriteMips` | Minecraft | Frees the smaller mip levels of static sprites in system RAM once they are on the GPU. |
+| `mixinTrees` | Mixin | Drops the class trees of mixins that have finished applying. Runs at the title screen. |
+| `scanData` | NeoForge | Clears the per-mod class lists after loading. Annotations stay, because JEI reads them again. Runs at the title screen. |
+| `lazyResourcePaths` | NeoForge | Keeps a resource's name instead of a resolved path, and resolves it on open. |
+| `blockStateShapes` | MoreCulling | Shares equal culling shapes between block states. |
+| `dhLight` | Distant Horizons | Starts each lighting stack small and lets it grow. |
+| `dhTextureCache` | Distant Horizons | Drops a block's cached texture once the block is registered. |
+| `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
+| `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
+| `jeiPatchPool` | JEI | Shares equal item component patches. |
+| `jeiStartCache` | JEI | Clears a start-up cache once JEI has started. |
+| `jeiFocusLists` | JEI | Trims the lists behind linked recipe slots. |
+| `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
+| `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
+
+A patch for a mod that isn't installed is skipped. So is one whose target changed in a mod
+update: it then saves nothing, without an error. After updating one of these mods, check
+the log for lines from `magicvrmemory`.
+
+## Build
+
+```bash
+nix build .#magic-vr-memory
+```
+
+The build compiles against `stubs/`, which holds Minecraft and NeoForge signatures with no
+code in them. The real client jars contain Mojang's code, so they must not reach the binary
+cache.
+
+## After a Minecraft or NeoForge update
+
+The build can't tell when a stub no longer matches the real game. Check it by hand, with a
+JDK 21 on `PATH` and `CP` set to the classpath of an installed client: its libraries,
+including `neoforge-*-client.jar` and the `*-srg.jar`, and the pack's mod jars.
+
+1. Compare the stubs with the real classes. It should report `mismatches=0`.
+
+   ```bash
+   python3 -I check-stubs.py --real "$CP"
+   ```
+
+2. Compile `src/main/java` and `src/test/java` against `CP`, and run `MinecraftTest` and
+   `ShapePoolTest`. The build only runs `LogicTest` and `SoftHeapTest`, which need no Minecraft classes.
+
+   ```bash
+   mkdir -p build/dev build/tmp
+   javac --release 21 -proc:none -d build/dev -cp "$CP" $(find src/main/java src/test/java -name '*.java')
+   java --add-opens java.base/java.lang.invoke=ALL-UNNAMED \
+     --add-opens java.base/java.util.jar=ALL-UNNAMED \
+     -Dmagicvrmemory.testJar=<any mod jar> -cp "build/dev:$CP" \
+     magicvrmemory.test.MinecraftTest build/tmp
+   java -Xmx1500m -cp "build/dev:$CP" magicvrmemory.test.ShapePoolTest
+   ```
+
+3. Start the client and look for `magicvrmemory` warnings in `logs/latest.log`.

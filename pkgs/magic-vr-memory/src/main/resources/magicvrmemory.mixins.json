@@ -1,0 +1,33 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "magicvrmemory.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "magicvrmemory.plugin.MagicVrMemoryPlugin",
+  "client": [
+    "BlockStateShapesMixin",
+    "IntegratedServerMixin",
+    "PathPackResourcesMixin",
+    "SliceShapeAccessor",
+    "VoxelShapeAccessor",
+    "SpriteMipsMixin",
+    "TitleScreenMixin",
+    "dh.DhBlockRenderRegistryMixin",
+    "dh.DhLightStackCapacityMixin",
+    "dh.DhTextureCacheAccessor",
+    "gecko.BakedAnimationsAdapterMixin",
+    "jei.AnvilRecipeMakerMixin",
+    "jei.FocusLinkSlotAccessor",
+    "jei.GrindstoneRecipeMakerMixin",
+    "jei.IngredientSupplierBuilderMixin",
+    "jei.JeiStarterMixin",
+    "jei.NormalizedTypedItemStackMixin",
+    "jei.TypedItemStackAccessor",
+    "owo.DerivedComponentMapMixin"
+  ],
+  "server": [],
+  "mixins": [],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
