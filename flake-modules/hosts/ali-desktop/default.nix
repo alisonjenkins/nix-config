@@ -133,6 +133,14 @@ in {
 
           # Removes landed worktrees and branches under ~/git every day (ADR 0081).
           modules.worktreeTidy.enable = true;
+          # Long-lived build and mutation-test folders: they sit on commits
+          # already in main, so they look finished when they are not.
+          modules.worktreeTidy.keep = [
+            "dev-hot"
+            "mut-confirm"
+            "009-0b-mutants"
+            "agent-a90848c49ff8790f7"
+          ];
 
           # Kobo Libra Colour annotations into the vault over Wi-Fi.
           # Kobo side: Cobalt setup (SSH key ~/.ssh/kobo_cobalt).
