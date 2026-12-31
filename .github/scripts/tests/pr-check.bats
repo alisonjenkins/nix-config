@@ -262,6 +262,18 @@ EOF
   done
 }
 
+@test "changing the hire-your-mck package or its test runs its check" {
+  for f in home/programs/claude-code/hire-your-mck.nix \
+    flake-modules/skills-hire-your-mck-tests.py; do
+    : >"$WORK/nix.log"
+    export STUB_DIFF="$f"$'\n'
+    run bash .github/scripts/pr-check-x86_64-linux.sh
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"hire-your-mck skill, end to end: ok"* ]]
+    grep -q "checks.x86_64-linux.skills-hire-your-mck" "$WORK/nix.log"
+  done
+}
+
 @test "a failing skill check fails the section and is named, with its log" {
   export STUB_DIFF=$'home/skills/delegation/SKILL.md\n'
   export STUB_CHECK_FAIL=skills-mutation

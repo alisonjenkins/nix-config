@@ -440,6 +440,7 @@ section_skills() {
         skills-docs-audit skills-local-llm-setup skills-behaviour-evals \
         skills-mutation skills-nix
 }
+section_hire_your_mck() { build_check skills-hire-your-mck; }
 section_hetzner_bats() { build_check hetzner-volume-verify-bats; }
 section_pr_check_bats() { build_check pr-check-bats; }
 section_try_pr_bats() { build_check try-pr-bats; }
@@ -493,6 +494,8 @@ want "packages.${TARGET_SYSTEM} (evaluated; changed ones built)" section_package
 want "copilot-cli script tests (bats)" section_copilot_bats touches home/programs/copilot-cli/
 want "delegation script tests (bats)" section_delegation_bats touches home/skills/delegation/
 want "shared skills (lint, triggers, script tests)" section_skills touches home/skills/
+want "hire-your-mck skill, end to end" section_hire_your_mck \
+    touches home/programs/claude-code/hire-your-mck.nix flake-modules/skills-hire-your-mck-tests.
 want "hetzner-volume-verify script tests (bats)" section_hetzner_bats touches scripts/hetzner-volume-verify/
 want "pr-check script tests (bats)" section_pr_check_bats touches .github/scripts/
 want "try-pr script tests (bats)" section_try_pr_bats touches scripts/try-pr/

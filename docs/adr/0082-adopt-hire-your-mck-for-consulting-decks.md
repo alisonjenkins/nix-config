@@ -67,7 +67,8 @@ Ship version 1.5.0 as a third-party skill, built by
 ## Evidence
 
 - `nix build .#checks.x86_64-linux.skills-hire-your-mck` runs the packaged
-  scripts offline, with no Python on `PATH`, and opens both output files.
+  scripts offline, with no Python on `PATH`, and opens both output files. PR CI
+  runs it when the package or its test changes.
 
 ## Revisit when
 
