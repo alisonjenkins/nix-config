@@ -55,6 +55,19 @@ in
       '';
     };
 
+    keep = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "bench-*" ];
+      description = ''
+        Shell globs matched against the branch name, the worktree path and the
+        end of that path, in every repository. A match is never removed, by
+        this timer or by `worktree-tidy --clean` run by hand. For a worktree
+        that looks landed but is still wanted, such as a long-lived build
+        folder. Use `git config --add worktree-tidy.keep` for one repository.
+      '';
+    };
+
     idleHours = lib.mkOption {
       type = lib.types.ints.positive;
       default = 48;
@@ -75,6 +88,10 @@ in
 
   config = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
     home.packages = [ script ];
+
+    programs.git.settings = lib.mkIf (cfg.keep != [ ]) {
+      worktree-tidy.keep = cfg.keep;
+    };
 
     systemd.user.services.worktree-tidy = {
       Unit = {

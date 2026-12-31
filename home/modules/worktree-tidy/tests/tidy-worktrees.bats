@@ -132,3 +132,16 @@ make_repo() {
   run bash "$SCRIPT" --list
   [ "$status" -eq 2 ]
 }
+
+@test "keeps a landed worktree matched by a keep glob in the global git config" {
+  make_repo one
+  make_repo two
+  git config --global --add worktree-tidy.keep other
+  git config --global --add worktree-tidy.keep one-landed
+  run bash "$SCRIPT" "$T/root"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ -d "$T/one-landed" ]
+  git -C "$T/root/one" show-ref --verify --quiet refs/heads/landed
+  [ ! -e "$T/two-landed" ]
+}

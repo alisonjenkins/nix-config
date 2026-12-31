@@ -39,4 +39,7 @@ hook has 1.5 seconds, and the merge often lands after the session has ended.
 - Repos without an `origin` remote are skipped, and so are repos that have
   stale branches but no linked worktree. Run `worktree-tidy` there by hand.
 - `git worktree lock <path>` or `git config --add worktree-tidy.keep '<glob>'`
-  protects an entry. `tidy-worktrees --list ~/git` previews a run.
+  protects an entry in one repo. `modules.worktreeTidy.keep` does it in every
+  repo, for worktrees that look landed but are still wanted, such as a build
+  folder parked on a commit of main. `tidy-worktrees --list ~/git` previews a
+  run.
