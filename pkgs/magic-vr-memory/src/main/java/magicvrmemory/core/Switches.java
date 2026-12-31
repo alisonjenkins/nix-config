@@ -30,6 +30,7 @@ public final class Switches {
     public static final String LAZY_RESOURCE_PATHS = "lazyResourcePaths";
     public static final String BLOCK_STATE_SHAPES = "blockStateShapes";
     public static final String SOFT_HEAP = "softHeap";
+    public static final String SOFT_HEAP_BY_RAM = "softHeapByRam";
     public static final String KUBEJS_WEB_IDLE = "kubejsWebIdle";
     public static final String DH_CHUNK_HASH = "dhChunkHash";
     public static final String SAMPLER_NAMES = "samplerNames";
@@ -37,7 +38,7 @@ public final class Switches {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
         JEI_LAZY_STACKS, OWO_DERIVED_MAPS, JEI_PATCH_POOL, JEI_START_CACHE, JEI_FOCUS_LISTS,
-        LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, SOFT_HEAP, KUBEJS_WEB_IDLE,
+        LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, SOFT_HEAP, SOFT_HEAP_BY_RAM, KUBEJS_WEB_IDLE,
         DH_CHUNK_HASH, SAMPLER_NAMES,
     };
 

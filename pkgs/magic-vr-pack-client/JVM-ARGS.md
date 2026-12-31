@@ -27,8 +27,9 @@ In Prism, the Java tab shows the version of each detected JDK.
 | Java arguments | `-XX:+UseZGC -XX:+ZGenerational -XX:SoftMaxHeapSize=3584m -XX:ZUncommitDelay=30 -XX:-UseBASE64Intrinsics` |
 
 - ZGC is the garbage collector: the part of Java that frees unused memory. It keeps its pauses very short, which matters most in VR. Distant Horizons shows a warning in chat if Java uses G1, the default, instead.
-- `SoftMaxHeapSize` is the size Java tries to stay under. On a server that is 3.5 GB, so about half of the 7 GB maximum goes unused.
-- In singleplayer the pack raises that limit to 6 GB while the world is open, because your PC also runs the world. It lowers it again when you leave.
+- `SoftMaxHeapSize` is the size Java tries to stay under. The setting is 3.5 GB, which suits a PC with 8 GB of RAM.
+- On a PC with 16 GB of RAM or more, the pack raises that limit when the game starts, so Java cleans up less often. The limit becomes 4.5 GB with 16 GB of RAM, and 6 GB with 24 GB or more. PCs with less than 16 GB keep 3.5 GB. So does a 16 GB PC that reports less than 15 GB, for example because its graphics chip reserves some. If you set a different limit yourself, the pack keeps yours. To keep 3.5 GB, set `softHeapByRam=false` in `config/magicvrmemory.properties`.
+- In singleplayer the limit is 6 GB on every PC while the world is open, because your PC also runs the world. It goes back when you leave.
 - `ZUncommitDelay` makes Java give unused memory back after 30 seconds. The default is 5 minutes.
 
 Measured on Linux, for the whole game, at render distance 8 with Distant Horizons on:
@@ -36,8 +37,11 @@ Measured on Linux, for the whole game, at render distance 8 with Distant Horizon
 | Playing on | Highest | Typical |
 |---|---|---|
 | Server | 7.0 GB, while joining | 6.1 GB |
+| Server, with the 4.5 GB limit | 8.3 GB | 7.6 GB |
 | Server, with shaders | 6.8 GB, while joining | 6.0 GB |
 | Singleplayer | 10.4 GB | 9.6 GB |
+
+The other two server rows use the 3.5 GB limit. The 6 GB limit has not been measured on a server; expect roughly 1.5 GB more than the 4.5 GB row, so about 10 GB at the highest.
 
 Windows, macOS and VR have not been measured.
 

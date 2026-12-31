@@ -32,6 +32,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
 | `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
+| `softHeapByRam` | Java (ZGC only) | Raises `SoftMaxHeapSize` when the game starts, on a PC with 16 GB of RAM or more, so Java collects garbage less often. 16 GB (reports at least 15 GiB): 4.5 GiB. 24 GB and up (at least 23 GiB): 6 GiB. Less RAM keeps the pack's 3.5 GiB, and any other limit was set by hand and stays. Never closer than 1 GiB to the maximum. |
 
 A patch for a mod that isn't installed is skipped. So is one whose target changed in a mod
 update: it then saves nothing, without an error. After updating one of these mods, check

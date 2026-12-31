@@ -98,8 +98,10 @@ stdenvNoCC.mkDerivation {
       "$testDir/LogicTest.java" "$testDir/SoftHeapTest.java" "$testDir/Checks.java"
     java -Dmagicvrmemory.resources=src/main/resources -cp "build/tests:$testClasspath" \
       magicvrmemory.test.LogicTest build/test-tmp
+    java -XX:+UseZGC -XX:+ZGenerational -Xms64m -Xmx7g -XX:SoftMaxHeapSize=3584m \
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest pack
     java -XX:+UseZGC -XX:+ZGenerational -Xmx3g -XX:SoftMaxHeapSize=1g \
-      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest raised
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest byhand
     java -XX:+UseZGC -XX:+ZGenerational -Xmx3g \
       -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest untouched
     java -XX:+UseG1GC -Xmx3g -XX:SoftMaxHeapSize=1g \
