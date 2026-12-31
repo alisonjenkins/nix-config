@@ -47,6 +47,7 @@ public final class Switches {
     public static final String SPLINE_POINTS = "splinePoints";
     public static final String FLUID_HOOKS = "fluidHooks";
     public static final String TEMPLATE_POSITIONS = "templatePositions";
+    public static final String OWO_SKIP_WRAPPER = "owoSkipWrapper";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -64,6 +65,7 @@ public final class Switches {
         SPLINE_POINTS,
         FLUID_HOOKS,
         TEMPLATE_POSITIONS,
+        OWO_SKIP_WRAPPER,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

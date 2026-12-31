@@ -40,7 +40,8 @@
     "jei.NormalizedTypedItemStackMixin",
     "jei.TypedItemStackAccessor",
     "kubejs.HttpServerIdleMixin",
-    "owo.DerivedComponentMapMixin"
+    "owo.DerivedComponentMapMixin",
+    "owo.ItemStackWrapperMixin"
   ],
   "server": [],
   "mixins": [

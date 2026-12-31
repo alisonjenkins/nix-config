@@ -55,6 +55,7 @@ public final class MixinTable {
             Map.entry("AnvilRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
             Map.entry("GrindstoneRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
             Map.entry("DerivedComponentMapMixin", new Entry("owo", List.of(Switches.OWO_DERIVED_MAPS))),
+            Map.entry("ItemStackWrapperMixin", new Entry("owo", List.of(Switches.OWO_SKIP_WRAPPER))),
             Map.entry("NormalizedTypedItemStackMixin", new Entry("jei", List.of(Switches.JEI_PATCH_POOL))),
             Map.entry("JeiStarterMixin", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("TypedItemStackAccessor", new Entry("jei", List.of(Switches.JEI_START_CACHE))),

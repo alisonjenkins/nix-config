@@ -43,6 +43,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `jeiStartCache` | JEI | Clears a start-up cache once JEI has started. |
 | `jeiFocusLists` | JEI | Trims the lists behind linked recipe slots. |
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
+| `owoSkipWrapper` | owo-lib | Leaves out the wrapper around an item's components when the item derives none. |
 | `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
 | `softHeapByRam` | Java (ZGC only) | Raises `SoftMaxHeapSize` when the game starts, on a PC with 16 GB of RAM or more, so Java collects garbage less often. 16 GB (reports at least 15 GiB): 4.5 GiB. 24 GB and up (at least 23 GiB): 6 GiB. Less RAM keeps the pack's 3.5 GiB, and any other limit was set by hand and stays. Never closer than 1 GiB to the maximum. |
