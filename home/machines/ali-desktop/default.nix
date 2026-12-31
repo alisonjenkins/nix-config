@@ -217,7 +217,8 @@
   home.packages = [
     pkgs.nbt-studio
     # VR games' launch options: `steamvr-ready %command%`, so SteamVR is up
-    # before the game's OpenXR loader looks for it.
+    # before the game's OpenXR loader looks for it. It pins the game to the
+    # V-Cache die too.
     pkgs.steamvr-ready
     # The same pin for a flat game that skips GameMode: `vcache-run %command%`.
     pkgs.vcache-run
