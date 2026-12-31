@@ -86,8 +86,8 @@ stdenvNoCC.mkDerivation {
     runHook postBuild
   '';
 
-  # LogicTest needs no Minecraft classes. The other tests do; README.md says
-  # how to run them by hand.
+  # MinecraftTest and ShapePoolTest need Minecraft classes, so README.md says how
+  # to run them by hand.
   doCheck = true;
   checkPhase = ''
     runHook preCheck
@@ -95,9 +95,11 @@ stdenvNoCC.mkDerivation {
     testClasspath="build/classes:build/stubs:${asm}:$classpath"
     mkdir -p build/tests build/test-tmp
     javac --release 21 -proc:none -encoding UTF-8 -d build/tests -cp "$testClasspath" \
-      "$testDir/LogicTest.java" "$testDir/SoftHeapTest.java" "$testDir/Checks.java"
+      "$testDir/LogicTest.java" "$testDir/SoftHeapTest.java" "$testDir/Checks.java" \
+      "$testDir/DhQuads.java" "$testDir/DhQuadSortTest.java"
     java -Dmagicvrmemory.resources=src/main/resources -cp "build/tests:$testClasspath" \
       magicvrmemory.test.LogicTest build/test-tmp
+    java -cp "build/tests:$testClasspath" magicvrmemory.test.DhQuadSortTest
     java -XX:+UseZGC -XX:+ZGenerational -Xms64m -Xmx7g -XX:SoftMaxHeapSize=3584m \
       -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest pack
     java -XX:+UseZGC -XX:+ZGenerational -Xmx3g -XX:SoftMaxHeapSize=1g \

@@ -15,6 +15,7 @@
     "TitleScreenMixin",
     "dh.DhBlockRenderRegistryMixin",
     "dh.DhChunkPosMixin",
+    "dh.DhQuadSortMixin",
     "dh.DhLightStackCapacityMixin",
     "dh.DhTextureCacheAccessor",
     "gecko.BakedAnimationsAdapterMixin",

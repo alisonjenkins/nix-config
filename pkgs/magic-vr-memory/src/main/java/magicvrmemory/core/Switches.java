@@ -34,12 +34,14 @@ public final class Switches {
     public static final String KUBEJS_WEB_IDLE = "kubejsWebIdle";
     public static final String DH_CHUNK_HASH = "dhChunkHash";
     public static final String SAMPLER_NAMES = "samplerNames";
+    public static final String DH_QUAD_SORT = "dhQuadSort";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
         JEI_LAZY_STACKS, OWO_DERIVED_MAPS, JEI_PATCH_POOL, JEI_START_CACHE, JEI_FOCUS_LISTS,
         LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, SOFT_HEAP, SOFT_HEAP_BY_RAM, KUBEJS_WEB_IDLE,
         DH_CHUNK_HASH, SAMPLER_NAMES,
+        DH_QUAD_SORT,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());
