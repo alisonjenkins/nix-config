@@ -169,6 +169,7 @@ under Claude Code context.
 | [0064](0064-keep-skill-adrs-at-two-levels.md) | Keep skill ADRs at two levels, outside the skill files | Accepted |
 | [0065](0065-skill-behaviour-evals-with-claude-plugin-eval.md) | Skill behaviour evals with `claude plugin eval`, one plugin per skill | Accepted, live baseline pending |
 | [0066](0066-incremental-mutation-testing-for-skill-scripts.md) | Incremental mutation testing for skill scripts, keyed on script and test hashes | Accepted |
+| [0082](0082-adopt-hire-your-mck-for-consulting-decks.md) | Adopt the hire-your-mck skill for consulting-style decks, pinned and patched for Nix | Accepted |
 
 ## Token efficiency and observability
 
