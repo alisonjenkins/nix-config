@@ -83,15 +83,15 @@ Windows, VR, large bases and long sessions are not tested.
 1. Right-click the instance, then choose `Edit`.
 2. Open `Settings`, then `Java`.
 3. Pick a Java 21.0.13.1+ install under `Java installation`.
-4. Tick `Java arguments` and paste the line above.
-5. Under `Memory`, check `Maximum memory allocation` is 10240 MiB (8192 at least).
+4. Tick `Java arguments` and paste the ZGC line from [Arguments](#arguments), or the line for [8 GB PCs](#pcs-with-8-gb-of-ram).
+5. Under `Memory`, check `Maximum memory allocation` is 10240 MiB (8192 at least), or 3584 MiB on an 8 GB PC.
 
 ## CurseForge launcher
 
 1. Open Settings, then `Minecraft`.
-2. Set `Maximum RAM` to 10240 (8192 at least).
+2. Set `Maximum RAM` to 10240 (8192 at least), or 3584 on an 8 GB PC.
 3. Under `Java settings`, set a Java 21.0.13.1+ install.
-4. Paste the line above into `Additional Arguments`.
+4. Paste the ZGC line from [Arguments](#arguments), or the line for [8 GB PCs](#pcs-with-8-gb-of-ram), into `Additional Arguments`.
 
 ## Check it worked
 
