@@ -46,6 +46,8 @@ something is wrong.
 | [0079](0079-start-a-root-unit-from-gamemode-hooks.md) | Cap nix-daemon from GameMode through a root unit, not set-property | Accepted |
 | [0080](0080-fix-magic-pack-mod-data-with-kubejs.md) | Fix broken mod data in the magic pack with KubeJS files, not patched jars | Accepted |
 | [0083](0083-record-mains-host-evaluation-on-each-push.md) | Record main's host evaluation on each push, not only on merge trains | Accepted |
+| [0084](0084-evaluate-cve-scan-hosts-with-iets.md) | Evaluate the CVE scan's hosts with iets, falling back to Nix | Accepted |
+| [0085](0085-evaluate-the-pr-check-with-iets.md) | Evaluate the PR check with iets, falling back to Nix | Accepted |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)
@@ -168,6 +170,7 @@ under Claude Code context.
 | [0064](0064-keep-skill-adrs-at-two-levels.md) | Keep skill ADRs at two levels, outside the skill files | Accepted |
 | [0065](0065-skill-behaviour-evals-with-claude-plugin-eval.md) | Skill behaviour evals with `claude plugin eval`, one plugin per skill | Accepted, live baseline pending |
 | [0066](0066-incremental-mutation-testing-for-skill-scripts.md) | Incremental mutation testing for skill scripts, keyed on script and test hashes | Accepted |
+| [0082](0082-adopt-hire-your-mck-for-consulting-decks.md) | Adopt the hire-your-mck skill for consulting-style decks, pinned and patched for Nix | Accepted |
 
 ## Token efficiency and observability
 
