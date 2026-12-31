@@ -93,9 +93,15 @@ stdenvNoCC.mkDerivation {
     testClasspath="build/classes:build/stubs:${asm}:$classpath"
     mkdir -p build/tests build/test-tmp
     javac --release 21 -proc:none -encoding UTF-8 -d build/tests -cp "$testClasspath" \
-      "$testDir/LogicTest.java" "$testDir/Checks.java"
+      "$testDir/LogicTest.java" "$testDir/SoftHeapTest.java" "$testDir/Checks.java"
     java -Dmagicvrmemory.resources=src/main/resources -cp "build/tests:$testClasspath" \
       magicvrmemory.test.LogicTest build/test-tmp
+    java -XX:+UseZGC -XX:+ZGenerational -Xmx3g -XX:SoftMaxHeapSize=1g \
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest raised
+    java -XX:+UseZGC -XX:+ZGenerational -Xmx3g \
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest untouched
+    java -XX:+UseG1GC -Xmx3g -XX:SoftMaxHeapSize=1g \
+      -cp "build/tests:$testClasspath" magicvrmemory.test.SoftHeapTest untouched
     runHook postCheck
   '';
 

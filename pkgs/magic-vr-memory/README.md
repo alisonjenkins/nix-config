@@ -28,6 +28,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `jeiStartCache` | JEI | Clears a start-up cache once JEI has started. |
 | `jeiFocusLists` | JEI | Trims the lists behind linked recipe slots. |
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
+| `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
 
 A patch for a mod that isn't installed is skipped. So is one whose target changed in a mod
 update: it then saves nothing, without an error. After updating one of these mods, check
@@ -56,7 +57,7 @@ including `neoforge-*-client.jar` and the `*-srg.jar`, and the pack's mod jars.
    ```
 
 2. Compile `src/main/java` and `src/test/java` against `CP`, and run `MinecraftTest` and
-   `ShapePoolTest`. The build only runs `LogicTest`, which needs no Minecraft classes.
+   `ShapePoolTest`. The build only runs `LogicTest` and `SoftHeapTest`, which need no Minecraft classes.
 
    ```bash
    mkdir -p build/dev build/tmp

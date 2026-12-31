@@ -6,6 +6,7 @@
   "plugin": "magicvrmemory.plugin.MagicVrMemoryPlugin",
   "client": [
     "BlockStateShapesMixin",
+    "IntegratedServerMixin",
     "PathPackResourcesMixin",
     "SliceShapeAccessor",
     "VoxelShapeAccessor",
