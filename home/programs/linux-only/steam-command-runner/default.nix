@@ -5,6 +5,7 @@ let
 
   tomlConfig =
     lib.optionalAttrs (cfg.preCommand != "") { pre_command = cfg.preCommand; }
+    // lib.optionalAttrs (cfg.vr.preCommand != "") { vr.pre_command = cfg.vr.preCommand; }
     // lib.optionalAttrs (cfg.defaultProton != null) { default_proton = cfg.defaultProton; }
     // {
       default_mode = cfg.defaultMode;
@@ -32,6 +33,18 @@ in
         inner wrapper's own exec, so order between env-setting shims rarely
         matters, but keep the one whose exit code or output Steam should see
         last.
+      '';
+    };
+
+    vr.preCommand = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      example = "steamvr-ready inherit";
+      description = ''
+        Command to prepend to a VR launch, in place of `preCommand`. The word
+        `inherit` stands for `preCommand`. Empty means VR launches use
+        `preCommand` too. The runner decides which launches are VR; set
+        `game_type` in `games` to decide it for one game.
       '';
     };
 
@@ -105,7 +118,7 @@ in
         `~/.config/steam-command-runner/games/<appid>.toml` — field names
         match `GameConfig` in the runner's own source
         (`src/config/game.rs`: `hooks.pre_launch`/`hooks.post_exit`,
-        `mode`, `proton`, `env`, `launch_args`, ...), not this module's own
+        `game_type`, `mode`, `proton`, `env`, `launch_args`, ...), not this module's own
         camelCase option names.
       '';
     };
