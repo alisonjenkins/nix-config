@@ -78,6 +78,8 @@ profile's `performance_level` to `auto` first.
   in light games.
 - Games at -10 outrank the browser and Signal, which ananicy puts at -7.
 - When SteamVR closes mid-game, the boost returns within 30 seconds.
+- If GameMode itself crashes mid-game, the card stays at `high` until the next
+  game ends, like the nix-daemon cap in ADR 0079.
 - A VR game is only pinned when its Steam launch options go through the
   runner (`gamescope -- %command%`), and only with a runner that has ADR 0013.
 - A pinned game gets 8 cores and 16 threads. One that needs more may slow.
