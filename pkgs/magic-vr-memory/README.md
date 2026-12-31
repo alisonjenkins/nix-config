@@ -34,6 +34,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `dhColumnViews` | Distant Horizons | Keeps returned column views on their own thread first, so returning one creates nothing. |
 | `dhTintPos` | Distant Horizons | Reuses the block position it passes to its colour lookup. |
 | `densitySums` | Minecraft | Reuses the number array that world generation needs each time it adds two noise values together. |
+| `splinePoints` | Minecraft | Reuses the wrapper that world generation puts around a chunk for every height curve it reads. |
 | `geckoDedup` | GeckoLib | Shares equal animation keyframes. |
 | `jeiLazyStacks` | JEI | Builds anvil and grindstone output stacks when they are read. |
 | `jeiPatchPool` | JEI | Shares equal item component patches. |

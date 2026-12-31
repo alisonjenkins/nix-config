@@ -30,6 +30,8 @@ public final class MixinTable {
             Map.entry("DhColorPositionMixin", new Entry("distanthorizons", List.of(Switches.DH_TINT_POS))),
             Map.entry("DhTintPositionMixin", new Entry("distanthorizons", List.of(Switches.DH_TINT_POS))),
             Map.entry("DensitySumMixin", new Entry(null, List.of(Switches.DENSITY_SUMS))),
+            Map.entry("NoiseChunkPointMixin", new Entry(null, List.of(Switches.SPLINE_POINTS))),
+            Map.entry("SplineMixin", new Entry(null, List.of(Switches.SPLINE_POINTS))),
             Map.entry("ResourceLocationMixin", new Entry(null, List.of(Switches.PATH_CHARS))),
             Map.entry("FlowingFluidMixin", new Entry(null, List.of(Switches.FACE_KEYS))),
             Map.entry("BlockOcclusionCacheAccessor", new Entry("moreculling", List.of(Switches.FACE_KEYS))),
