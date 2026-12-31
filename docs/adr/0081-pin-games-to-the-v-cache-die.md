@@ -15,8 +15,8 @@ is 1.42 times, so lavd takes the cache cores for little cores and steers
 performance-critical tasks away from them. No lavd option changes that.
 
 GameMode's `pin_cores` puts a game on the cache die, but only games launched
-through it. Its GPU setting also gets in the way of VR: it forces the level
-to `high`, while the VR session's LACT profile (ADR 0070) needs `manual`.
+through it. It also sets the GPU level to `high`, while the VR session's LACT
+profile (ADR 0070) needs `manual`.
 
 ## Decision
 
@@ -37,8 +37,12 @@ to `high`, while the VR session's LACT profile (ADR 0070) needs `manual`.
 Confirmed: the driver takes `x3d_mode`; `vcache-run` pins to 0-7,16-23 on
 ali-desktop; both boot entries evaluate.
 
+Also confirmed, with a stand-in game and SteamVR down: the runner calls the
+VR-only games VR and pins them, and calls the mixed ones flat.
+
 Assumed until the trial: that `cache` mode flips lavd's big and little cores,
-and that either change improves frame times.
+that GameMode's `high` would undo the LACT VR profile, and that any of this
+improves frame times. No VR game has been launched this way in a headset yet.
 
 ## Consequences
 
