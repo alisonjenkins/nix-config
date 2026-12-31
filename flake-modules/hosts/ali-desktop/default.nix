@@ -110,7 +110,7 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${specialArgs.username} = {
-          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d self.homeModules.merge-train self.homeModules.kobo-sync ];
+          imports = [ self.homeModules.home-linux self.homeModules.vr self.homeModules.subnautica-vr self.homeModules.beatsaber self.homeModules.helldivers2-mods self.homeModules.delegate-to-local self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.overseer self.homeModules.printing-3d self.homeModules.merge-train self.homeModules.worktree-tidy self.homeModules.kobo-sync ];
 
           programs.rea.enable = true;
           modules.printing3d.enable = true;
@@ -130,6 +130,9 @@ in {
             worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
             requiredChecks = [ "flake-check" "cve-scan" ];
           };
+
+          # Removes landed worktrees and branches under ~/git every day (ADR 0081).
+          modules.worktreeTidy.enable = true;
 
           # Kobo Libra Colour annotations into the vault over Wi-Fi.
           # Kobo side: Cobalt setup (SSH key ~/.ssh/kobo_cobalt).
