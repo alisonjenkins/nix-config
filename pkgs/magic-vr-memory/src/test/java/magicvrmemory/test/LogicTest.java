@@ -33,6 +33,7 @@ import magicvrmemory.core.SpriteMipPlan;
 import magicvrmemory.core.Switches;
 import magicvrmemory.core.Trusted;
 import magicvrmemory.core.WeakPool;
+import magicvrmemory.dh.ViewRing;
 import magicvrmemory.ftb.ColorCache;
 import magicvrmemory.jei.GrindstoneBottoms;
 import magicvrmemory.jei.LazyStackList;
@@ -50,6 +51,7 @@ public final class LogicTest {
         switchTests(tmp);
         pathCharTests();
         colorCacheTests();
+        viewRingTests();
         mixinTableTests();
         mixinTreeTests();
         poolTests();
@@ -173,7 +175,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 25 patches", Switches.PATCHES.length == 25);
+        check("switch: 26 patches", Switches.PATCHES.length == 26);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -308,6 +310,40 @@ public final class LogicTest {
         check("ftbColors: pack keeps the four parts apart", ColorCache.pack(0x12, 0x34, 0x56, 0xFF) == 0xFF123456);
     }
 
+    private static void viewRingTests() throws InterruptedException {
+        java.util.ArrayDeque<Integer> plain = new java.util.ArrayDeque<>();
+        java.util.concurrent.ConcurrentLinkedQueue<Integer> shared = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        java.util.Random random = new java.util.Random(2);
+        int wrong = 0;
+        for (int i = 0; i < 100_000; i++) {
+            if (plain.size() < 60 && random.nextBoolean()) {
+                plain.add(i);
+                ViewRing.give(shared, i);
+            } else {
+                wrong += java.util.Objects.equals(plain.poll(), ViewRing.take(shared)) ? 0 : 1;
+            }
+        }
+        check("dhColumnViews: same order as the plain queue", wrong == 0);
+        check("dhColumnViews: the shared queue stays unused", shared.isEmpty());
+        while (ViewRing.take(shared) != null) {
+            plain.poll();
+        }
+        for (int i = 0; i < 200; i++) {
+            ViewRing.give(shared, i);
+        }
+        check("dhColumnViews: extra items go to the shared queue", shared.size() == 136);
+        Object[] other = new Object[1];
+        Thread thread = new Thread(() -> other[0] = ViewRing.take(shared));
+        thread.start();
+        thread.join();
+        check("dhColumnViews: another thread gets those", Integer.valueOf(64).equals(other[0]));
+        Set<Object> seen = new java.util.HashSet<>();
+        for (Object item = ViewRing.take(shared); item != null; item = ViewRing.take(shared)) {
+            seen.add(item);
+        }
+        check("dhColumnViews: every item comes back once", seen.size() == 199);
+    }
+
     private static void mixinTableTests() throws IOException, URISyntaxException {
         check("table: SpriteMipsMixin is vanilla", MixinTable.entry("SpriteMipsMixin") != null
                 && MixinTable.entry("SpriteMipsMixin").modId() == null);
@@ -319,7 +355,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 33 mixin classes listed", MixinTable.names().size() == 33);
+        check("table: 34 mixin classes listed", MixinTable.names().size() == 34);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(

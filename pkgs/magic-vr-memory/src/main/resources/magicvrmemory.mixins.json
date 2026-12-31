@@ -11,6 +11,7 @@
     "CullingUtilsMixin",
     "FlowingFluidMixin",
     "ResourceLocationMixin",
+    "dh.DhColumnViewPoolMixin",
     "ftb.Color4IAccessor",
     "ftb.Color4IMixin",
     "ftb.RenderMapImageTaskMixin",
