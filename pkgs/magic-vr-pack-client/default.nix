@@ -21,6 +21,24 @@ let
   nobleShaderpack = lib.findFirst (m: m.slug == "noble")
     (throw "magic-vr-pack-client: noble shaderpack missing") shaderpacks;
 
+  # MiB. JVM-ARGS.md has the same figure and arguments for other launchers.
+  heapMiB = 5120;
+  jvmArgs = [ "-XX:-UseBASE64Intrinsics" ];
+
+  # Prism applies this on import and on every update. On a fresh import the
+  # manifest's recommendedRam wins, so both must carry heapMiB.
+  instanceCfg = lib.generators.toINI { } {
+    General = {
+      ConfigVersion = "1.3";
+      InstanceType = "OneSix";
+      OverrideJavaArgs = true;
+      JvmArgs = lib.concatStringsSep " " jvmArgs;
+      OverrideMemory = true;
+      MinMemAlloc = 512;
+      MaxMemAlloc = heapMiB;
+    };
+  };
+
   manifest = builtins.toJSON {
     manifestType = "minecraftModpack";
     manifestVersion = 1;
@@ -31,9 +49,7 @@ let
     minecraft = {
       version = minecraftVersion;
       modLoaders = [ { id = "neoforge-${neoforgeVersion}"; primary = true; } ];
-      # MiB. Prism sets the max heap from this on a fresh import; JVM-ARGS.md
-      # has the same figure for everyone else.
-      recommendedRam = 10240;
+      recommendedRam = heapMiB;
     };
     files = map (m: { projectID = m.projectID; fileID = m.fileID; required = true; }) cfMods;
   };
@@ -55,8 +71,8 @@ stdenvNoCC.mkDerivation {
 
   nativeBuildInputs = [ zip jq python3 ];
 
-  passAsFile = [ "manifest" "modlistHtml" ];
-  inherit manifest modlistHtml;
+  passAsFile = [ "manifest" "modlistHtml" "instanceCfg" ];
+  inherit manifest modlistHtml instanceCfg;
 
   installPhase = ''
     runHook preInstall
@@ -66,6 +82,7 @@ stdenvNoCC.mkDerivation {
 
     jq . "$manifestPath" > manifest.json
     cp "$modlistHtmlPath" modlist.html
+    cp "$instanceCfgPath" instance.cfg
 
     ${lib.concatMapStrings (m: ''
       install -m644 "${m.jar}" "overrides/mods/${m.filename}"
@@ -132,7 +149,7 @@ stdenvNoCC.mkDerivation {
     # No version in the name: Prism finds the instance to update by zip name,
     # so a versioned one makes a new instance without the player's maps.
     zip -qr "$out/magic-vr-pack-client.zip" \
-      manifest.json modlist.html JVM-ARGS.md README.md overrides
+      manifest.json modlist.html instance.cfg JVM-ARGS.md README.md overrides
 
     runHook postInstall
   '';

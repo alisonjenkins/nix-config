@@ -5,18 +5,18 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 ## Install
 
 1. Import this zip in Prism Launcher (`Add Instance` → `Import`) or the CurseForge launcher.
-2. Set the JVM arguments in `JVM-ARGS.md`. Java 21.0.13.1+ is required.
+2. Pick Java 21.0.13.1 or newer. Prism sets the memory and Java arguments from the pack. In the CurseForge launcher, set them by hand from `JVM-ARGS.md`.
 3. Launch once without VR to check the pack loads.
 
 ## Updating in Prism Launcher
 
 Update the instance you already have. A new instance starts with no map, waypoints or distant terrain.
 
-1. Close the game. If you have changed the instance's settings in Prism, note them down.
+1. Close the game. If you have changed the instance's settings in Prism, note them down. The update puts back the pack's own memory and Java arguments, and clears your other changes.
 2. Choose `Add Instance` → `Import` and paste the link to the new `magic-vr-pack-client.zip` from the release page. Leave the name as it is.
 3. Choose `Update existing instance`.
 4. Tick the trust box and press `OK`.
-5. Set the Java options in `JVM-ARGS.md` again. Prism 12.0.0 resets the instance's own settings on every update.
+5. If you had picked a Java version for this instance, pick it again. The memory and Java arguments are already set.
 
 If Prism does not offer `Update existing instance`, cancel the import. It finds the instance by the zip's file name, so a second download named `magic-vr-pack-client(1).zip` does not match.
 
