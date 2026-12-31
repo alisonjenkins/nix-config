@@ -640,6 +640,41 @@ class OsvFetchTest(unittest.TestCase):
                 mock.patch.object(cve_diff.time, "sleep"), redirect_stdout(io.StringIO()):
             return cve_diff.fetch_osv(crates), post.call_count
 
+    # The batch query names every asked crate as having something listed, so
+    # each is then asked for in full.
+    listed = {"results": [{"vulns": [{"id": "x"}]}]}
+
+    def test_crates_with_nothing_listed_cost_one_request_together(self):
+        crates = {(f"c{i}", "1") for i in range(200)}
+        got, calls = self.fetch({"results": [{}] * 200}, crates=crates)
+        self.assertEqual(got, {c: [] for c in crates})
+        self.assertEqual(calls, 1)
+
+    def test_only_listed_crates_are_asked_for_in_full(self):
+        batch = {"results": [{}, {"vulns": [{"id": "GHSA-a"}]}, {"next_page_token": "p2"}]}
+        full = {"vulns": [{"id": "GHSA-a", "database_specific": {"severity": "HIGH"}}]}
+        got, calls = self.fetch(batch, full, full, crates={("a", "1"), ("b", "1"), ("c", "1")})
+        self.assertEqual(got[("a", "1")], [])
+        self.assertEqual([a.id for a in got[("b", "1")]], ["GHSA-a"])
+        self.assertEqual([a.id for a in got[("c", "1")]], ["GHSA-a"])
+        self.assertEqual(calls, 3)
+
+    def test_batches_hold_at_most_1000_crates(self):
+        crates = {(f"c{i}", "1") for i in range(1500)}
+        got, calls = self.fetch({"results": [{}] * 1000}, {"results": [{}] * 500}, crates=crates)
+        self.assertEqual(len(got), 1500)
+        self.assertEqual(calls, 2)
+
+    def test_no_batch_is_sent_after_the_deadline(self):
+        with mock.patch.object(cve_diff, "OSV_DEADLINE", -1):
+            got, calls = self.fetch()
+        self.assertEqual(got, {})
+        self.assertEqual(calls, 0)
+
+    def test_a_short_batch_answer_is_not_taken_as_nothing_listed(self):
+        got, _ = self.fetch(*[{"results": []}] * 3, {"vulns": [{"id": "GHSA-a"}]})
+        self.assertEqual([a.id for a in got[("cmov", "0.5.3")]], ["GHSA-a"])
+
     def test_pages_are_followed_and_aliases_make_one_advisory(self):
         pages = [
             {"vulns": [{"id": "GHSA-a", "aliases": ["CVE-2026-1"],
@@ -650,28 +685,28 @@ class OsvFetchTest(unittest.TestCase):
                         "affected": [{"database_specific": {"informational": "unsound"}}]},
                        {"id": "GHSA-b", "database_specific": {"severity": "LOW"}}]},
         ]
-        got, _ = self.fetch(*pages)
+        got, _ = self.fetch(self.listed, *pages)
         self.assertEqual(
             {(a.id, a.kind) for a in got[("cmov", "0.5.3")]},
             {("CVE-2026-1", "vulnerability"), ("RUSTSEC-2026-3", "unsound"), ("GHSA-b", "low")},
         )
 
     def test_high_severity_outweighs_an_informational_alias(self):
-        got, _ = self.fetch({"vulns": [
+        got, _ = self.fetch(self.listed, {"vulns": [
             {"id": "RUSTSEC-2026-1", "affected": [{"database_specific": {"informational": "unsound"}}]},
             {"id": "GHSA-a", "aliases": ["RUSTSEC-2026-1"], "database_specific": {"severity": "CRITICAL"}},
         ]})
         self.assertEqual([a.kind for a in got[("cmov", "0.5.3")]], ["vulnerability"])
 
     def test_failed_lookup_has_no_answer(self):
-        got, _ = self.fetch(*[OSError("down")] * 3)
+        got, _ = self.fetch(*[OSError("down")] * 6)
         self.assertEqual(got, {})
 
     def test_an_outage_stops_the_lookups(self):
         crates = {(f"c{i}", "1") for i in range(200)}
         got, calls = self.fetch(*[OSError("down")] * 600, crates=crates)
         self.assertEqual(got, {})
-        self.assertLess(calls, 60)
+        self.assertLess(calls, 63)
 
 
 if __name__ == "__main__":

@@ -117,6 +117,8 @@ KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulner
 EPSS_URL = "https://api.first.org/data/v1/epss"
 EPSS_BATCH = 50
 OSV_URL = "https://api.osv.dev/v1/query"
+OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
+OSV_BATCH = 1000  # the most queries OSV takes in one batch
 OSV_TRIES = 3  # rides out a short outage; a lasting one only keeps findings
 OSV_PARALLEL = 8
 OSV_GIVE_UP = 5  # crates failing in a row: OSV is down, stop asking
@@ -255,9 +257,43 @@ def advisories(vulns: list[dict]) -> list[Advisory]:
     return out
 
 
+def _osv_crate(name: str, version: str) -> dict:
+    return {"package": {"name": name, "ecosystem": "crates.io"}, "version": version}
+
+
+def osv_unlisted(crates: list[tuple[str, str]], deadline: float) -> set[tuple[str, str]]:
+    """The crates OSV answers it lists nothing for, asked many at a time.
+
+    A batch answer holds only ids, so a crate with any has to be asked for in
+    full; so has one in a batch that got no usable answer.
+    """
+    unlisted: set[tuple[str, str]] = set()
+    for start in range(0, len(crates), OSV_BATCH):
+        if time.monotonic() > deadline:
+            break
+        chunk = crates[start:start + OSV_BATCH]
+        body = {"queries": [_osv_crate(*c) for c in chunk]}
+        for attempt in range(1, OSV_TRIES + 1):
+            try:
+                results = _post_json(OSV_BATCH_URL, body)["results"]
+                if len(results) != len(chunk):
+                    raise ValueError(f"{len(results)} results for {len(chunk)} queries")
+                unlisted |= {
+                    c for c, r in zip(chunk, results)
+                    if not r.get("vulns") and not r.get("next_page_token")
+                }
+                break
+            except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as e:
+                if attempt == OSV_TRIES:
+                    print(f"notice: OSV did not answer a batch of {len(chunk)} crates ({e!r})", file=sys.stderr)
+                else:
+                    time.sleep(2 ** attempt)
+    return unlisted
+
+
 def osv_query(name: str, version: str) -> list[Advisory] | None:
     """What OSV lists for this crate version; None when it cannot say."""
-    query = {"package": {"name": name, "ecosystem": "crates.io"}, "version": version}
+    query = _osv_crate(name, version)
     vulns: list[dict] = []
     token, failures = None, 0
     while True:
@@ -288,9 +324,11 @@ def fetch_osv(crates: set[tuple[str, str]]) -> dict[tuple[str, str], list[Adviso
         in_a_row = 0 if answer is not None else in_a_row + 1
         return answer
 
-    wanted = sorted(crates)
+    unlisted = osv_unlisted(sorted(crates), deadline)
+    wanted = sorted(crates - unlisted)
     with ThreadPoolExecutor(OSV_PARALLEL) as pool:
-        return {c: a for c, a in zip(wanted, pool.map(ask, wanted)) if a is not None}
+        full = {c: a for c, a in zip(wanted, pool.map(ask, wanted)) if a is not None}
+    return {c: [] for c in unlisted} | full
 
 
 def read_osv(path: Path) -> dict[tuple[str, str], list[Advisory]]:
