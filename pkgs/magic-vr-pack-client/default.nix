@@ -22,8 +22,16 @@ let
     (throw "magic-vr-pack-client: noble shaderpack missing") shaderpacks;
 
   # MiB. JVM-ARGS.md has the same figure and arguments for other launchers.
-  heapMiB = 5120;
-  jvmArgs = [ "-XX:+UseZGC" "-XX:+ZGenerational" "-XX:-UseBASE64Intrinsics" ];
+  # The soft limit is what a client on a server settles at. magic-vr-memory
+  # raises it for singleplayer, which needs most of heapMiB.
+  heapMiB = 7168;
+  jvmArgs = [
+    "-XX:+UseZGC"
+    "-XX:+ZGenerational"
+    "-XX:SoftMaxHeapSize=3584m"
+    "-XX:ZUncommitDelay=30"
+    "-XX:-UseBASE64Intrinsics"
+  ];
 
   # Prism applies this on import and on every update. On a fresh import the
   # manifest's recommendedRam wins, so both must carry heapMiB.
