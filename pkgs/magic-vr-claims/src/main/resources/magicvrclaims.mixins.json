@@ -14,7 +14,8 @@
     "PlacementMirrorItemMixin",
     "PortalRiftEntityMixin",
     "ReinforcedPhialItemMixin",
-    "RemotePlacerBlockEntityMixin"
+    "RemotePlacerBlockEntityMixin",
+    "SmeltEffectMixin"
   ],
   "injectors": {
     "defaultRequire": 0

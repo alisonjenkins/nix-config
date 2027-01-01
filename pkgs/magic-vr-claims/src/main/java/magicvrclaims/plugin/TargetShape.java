@@ -46,6 +46,9 @@ public final class TargetShape {
             Map.entry("PlacementMirrorItemMixin", List.of(
                     new Call("useOn", "(Lnet/minecraft/world/item/context/UseOnContext;)"
                             + "Lnet/minecraft/world/InteractionResult;", SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1))),
+            Map.entry("SmeltEffectMixin", List.of(
+                    new Call("smelt", "(" + CAST_CONTEXT + "Lnet/minecraft/core/BlockPos;)V",
+                            SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1))),
             Map.entry("ImbuedFireBlockMixin", List.of(
                     fireTick("setBlockAndUpdate", SET_BLOCK, 2),
                     fireTick("playSound", "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;"
