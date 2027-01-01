@@ -31,7 +31,8 @@ Nothing is used up, lost or copied when a change is refused.
   team that has its team's owner as an ally.
 - So fire, a rift or a dislocator on **unclaimed** land can't change your own claim. Put it inside the claim.
 
-`fire_spread_protection` does not matter here: Imbued Fire never enters another team's claim.
+`fire_spread_protection` does not matter here: Imbued Fire follows the rule above whatever it is set to.
+So it enters another team's claim only if that claim is open to everyone, or open to its allies and the fire's team is one.
 
 Stormbreaker's rupture needs no check here. FTB Chunks already stops its blast and fire inside a claim.
 
