@@ -63,6 +63,9 @@
   magic-vr-memory = pkgs.callPackage ./magic-vr-memory { inherit magic-vr-pack-server; };
   magic-vr-claims = pkgs.callPackage ./magic-vr-claims { inherit magic-vr-memory magic-vr-pack-server; };
   magic-vr-pack-client = pkgs.callPackage ./magic-vr-pack-client { inherit magic-vr-pack-server; };
+  # Test build. Prism matches a pack by its file name, so another name makes a
+  # separate instance and leaves the released pack's own alone.
+  magic-vr-pack-thaumation-client = magic-vr-pack-client.override { packName = "magic-vr-pack-thaumation"; };
   beatsaber-mods = pkgs.callPackage ./beatsaber-mods {};
   nbt-studio = pkgs.callPackage ./nbt-studio {};
   claude-desktop = pkgs.callPackage ./claude-desktop {};
