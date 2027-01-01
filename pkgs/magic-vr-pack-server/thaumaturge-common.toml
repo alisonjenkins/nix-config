@@ -176,3 +176,7 @@
 	# Default: 4
 	# Range: 1 ~ 1024
 	essentiaCapacity = 4
+
+[warding]
+	#Allows the Warding focus to protect blocks with block entities, such as machines and containers. Warding does not replace their block state or block entity.
+	allowBlockEntities = false

@@ -1,6 +1,7 @@
 { stdenvNoCC, stdenv, lib, fetchurl, writeText, bash, cacert, curl, python3, openjdk21_headless, minecraft-modpack-tools
 , magic-vr-memory
 , magic-vr-claims
+, thaumation
 , # Groups (see groups.nix) baked into the server tree. Narrow it to bisect:
   #   .override { enabledGroups = [ "core-libs" "magic" ]; }
   enabledGroups ? lib.attrNames
@@ -9,7 +10,7 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.20";
+  version = "0.2.21";
   minecraftVersion = "1.21.1";
   neoforgeVersion = "21.1.269";
   minJavaVersion = "21.0.13.1";
@@ -140,8 +141,9 @@ stdenvNoCC.mkDerivation {
       ln -s "${m.jar}" "$out/mods/${m.filename}"
     '') bundledMods}
     ln -s "${neoVelocity}" "$out/mods/neovelocity-1.2.6-nocrossstitch.jar"
-    # Not in `mods`: the client pack installs its own copy.
+    # Not in `mods`: the client pack installs its own copies of these two.
     ln -s "${magic-vr-memory}/${magic-vr-memory.filename}" "$out/mods/${magic-vr-memory.filename}"
+    ln -s "${thaumation}/${thaumation.filename}" "$out/mods/${thaumation.filename}"
     # Server only: clients can join without it.
     ln -s "${magic-vr-claims}/${magic-vr-claims.filename}" "$out/mods/${magic-vr-claims.filename}"
 

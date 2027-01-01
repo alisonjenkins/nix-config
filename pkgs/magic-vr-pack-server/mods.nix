@@ -891,16 +891,16 @@
     title     = "Thaumaturge";
     source    = "curseforge";
     projectID = 1628024;
-    fileID    = 9815157;
-    version   = "thaumaturge-1.21.1-NeoForge-1.1.1.jar";  # release
+    fileID    = 10744799;
+    version   = "thaumaturge-1.21.1-NeoForge-1.2.1.jar";  # release
     group     = "magic";
     kind      = "mod";
     side      = "both";
-    filename  = "thaumaturge-1.21.1-NeoForge-1.1.1.jar";
+    filename  = "thaumaturge-1.21.1-NeoForge-1.2.1.jar";
     jar = fetchurl {
-      url    = "https://mediafilez.forgecdn.net/files/9815/157/thaumaturge-1.21.1-NeoForge-1.1.1.jar";
-      name   = "thaumaturge-1.21.1-NeoForge-1.1.1.jar";
-      sha256 = "1pv39n8x73r87ijalkjq519w3dyl22f8mzvl863sz9i4y3hpyn2j";
+      url    = "https://mediafilez.forgecdn.net/files/10744/799/thaumaturge-1.21.1-NeoForge-1.2.1.jar";
+      name   = "thaumaturge-1.21.1-NeoForge-1.2.1.jar";
+      sha256 = "1s3v0n5f2x2x2xvsjw550r7ai4cib2p3icidci03cjlv7n88djia";
     };
   }
   {
