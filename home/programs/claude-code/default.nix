@@ -21,8 +21,6 @@ let
   hasFable = args.hasFable or true;
   topTierModel = if hasFable then "fable" else "opus";
 
-  autoCompactWindow = args.autoCompactWindow or 200000;
-
   # Work MCP server (work only): read via `args ... or` for the same reason as
   # hasFable above. It's a remote HTTP-only MCP server, so something has to
   # hold its bearer token. A Claude Code `http`-type entry would make Claude
@@ -544,7 +542,7 @@ in
       alwaysThinkingEnabled = true;
 
       # Tokens, capped at the model's window: pulls compaction forward on 1M-window models.
-      inherit autoCompactWindow;
+      autoCompactWindow = 350000;
 
       # Sonnet always, including plan mode: it is the fastest model that
       # isn't Haiku, and Haiku can't run auto mode. Everything Sonnet cannot
