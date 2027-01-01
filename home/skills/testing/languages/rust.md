@@ -41,15 +41,17 @@ silently dropped. A linker choice such as `-C link-arg=-fuse-ld=lld` (or
 mold) falls back to the default linker, usually `ld.bfd`: slower, and far
 more memory per link, times `--jobs`.
 - **Detect:** `grep encoded_rustflags mutants.out/debug.log` shows only
-  `--cap-lints=warn`. Or a test binary built during the run lacks `Linker:
-  LLD` in `readelf -p .comment`.
+  `--cap-lints=warn`. Or a test binary built during the run lacks the
+  linker's name (`mold`, or `Linker: LLD`) in `readelf -p .comment`.
 - **Fix:** choose the linker with `linker`, which is not a rustflag. Commit a
   wrapper that execs the driver the config already uses (`cc`, or `clang` if
   `linker = "clang"`) plus the `-fuse-ld=` that was in rustflags, e.g.
-  `tools/cc-lld` containing `exec "${CC:-cc}" -fuse-ld=lld "$@"`, and set
-  `[target.<triple>] linker = "tools/cc-lld"` (relative to the directory
-  holding `.cargo/`). Other flags you must keep go in `RUSTFLAGS` for the run;
-  cargo-mutants appends to it, splitting on spaces.
+  `tools/cc-mold` containing `exec "${CC:-cc}" "$@" -fuse-ld=mold`, and set
+  `[target.<triple>] linker = "tools/cc-mold"` (relative to the directory
+  holding `.cargo/`). Keep the flag after `"$@"`: official toolchains on
+  x86_64 Linux pass their own `-fuse-ld=lld`, and the last one wins.
+  Other flags you must keep go in `RUSTFLAGS` for the run; cargo-mutants
+  appends to it, splitting on spaces.
 
 ## Traps
 - Tests that share a global (env vars, static state, a fixed port) fail only

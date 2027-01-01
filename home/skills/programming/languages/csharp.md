@@ -23,6 +23,8 @@ say which.
   `msbuild -version` reports only the installed SDK/MSBuild version, not what
   the project targets, so it says nothing about which features this project
   can use.
+- Native AOT (`PublishAot`) on Linux: prefer mold through `LinkerFlavor`; see
+  `../linking.md`.
 
 ## Guard rails (mandatory)
 - **`<Nullable>enable</Nullable>`** in every `.csproj` that can have it

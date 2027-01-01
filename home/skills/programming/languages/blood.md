@@ -23,6 +23,7 @@ invented. The installed compiler is the only reliable reference.
   source rewrites before applying them, and needs a clean tree.
 - If Nix (or another package manager) supplies `blood`, bump that package
   instead. `blood update` and `blood toolchain` do not manage it.
+- Faster dev and test links on Linux: opt in to mold, see `../linking.md`.
 
 ## Guard rails (mandatory)
 - **Ask for the narrowest service**: `needs { std.sys.Fs }`, not
