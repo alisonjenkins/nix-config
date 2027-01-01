@@ -5,9 +5,12 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "magicvrclaims.plugin.MagicVrClaimsPlugin",
   "mixins": [
+    "DimensionalCutterItemMixin",
     "DislocateEffectMixin",
     "DislocatorBlockEntityMixin",
-    "ImbuedFireBlockMixin"
+    "ImbuedFireBlockMixin",
+    "PortalRiftEntityMixin",
+    "ReinforcedPhialItemMixin"
   ],
   "injectors": {
     "defaultRequire": 0

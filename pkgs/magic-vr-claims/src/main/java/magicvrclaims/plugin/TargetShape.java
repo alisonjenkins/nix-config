@@ -18,6 +18,9 @@ public final class TargetShape {
     private static final String LIVING_ENTITY = "Lnet/minecraft/world/entity/LivingEntity;";
     private static final String BLOCK_MOVER = "com/thaumaturgictinkerer/device/BlockMover";
 
+    private static final String DIMENSION_KIND = "Lcom/thaumaturgictinkerer/kami/DimensionHop$Kind;";
+    private static final String CUTTER = "com/thaumaturgictinkerer/kami/DimensionalCutterItem";
+
     /** A method must make exactly {@code count} calls to {@code owner.name desc}. */
     public record Call(String method, String methodDesc, String owner, String name, String desc, int count) {
     }
@@ -37,7 +40,22 @@ public final class TargetShape {
                             SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1),
                     new Call("place", "(" + CAST_CONTEXT + LIVING_ENTITY + "L" + BLOCK_MOVER
                             + ";Lnet/minecraft/world/phys/BlockHitResult;)V",
-                            SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1)));
+                            SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1)),
+            "PortalRiftEntityMixin", List.of(
+                    new Call("eat", "(L" + SERVER_LEVEL + ";)V", SERVER_LEVEL, "levelEvent",
+                            "(ILnet/minecraft/core/BlockPos;I)V", 1),
+                    new Call("eat", "(L" + SERVER_LEVEL + ";)V", SERVER_LEVEL, "setBlockAndUpdate", SET_BLOCK, 1)),
+            "ReinforcedPhialItemMixin", List.of(
+                    usePhial(SERVER_LEVEL, "destroyBlock", "(Lnet/minecraft/core/BlockPos;Z)Z"),
+                    usePhial(SERVER_LEVEL, "setBlockAndUpdate", SET_BLOCK),
+                    usePhial("com/thaumaturgictinkerer/kami/PortalRiftEntity", "open",
+                            "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;" + DIMENSION_KIND + ")V")),
+            "DimensionalCutterItemMixin", List.of(
+                    cut(SERVER_LEVEL, "explode", "(Lnet/minecraft/world/entity/Entity;DDDF"
+                            + "Lnet/minecraft/world/level/Level$ExplosionInteraction;)Lnet/minecraft/world/level/Explosion;"),
+                    cut(CUTTER, "connected", "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;"
+                            + "Lnet/minecraft/world/level/block/Block;)Ljava/util/Set;"),
+                    cut(CUTTER, "frame", "(L" + SERVER_LEVEL + ";Ljava/util/Set;" + DIMENSION_KIND + ")Ljava/util/Set;")));
 
     private TargetShape() {
     }
@@ -45,6 +63,16 @@ public final class TargetShape {
     private static Call fireTick(String name, String desc, int count) {
         return new Call("tick", "(Lnet/minecraft/world/level/block/state/BlockState;L" + SERVER_LEVEL
                 + ";Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V", SERVER_LEVEL, name, desc, count);
+    }
+
+    private static Call usePhial(String owner, String name, String desc) {
+        return new Call("useOn", "(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;",
+                owner, name, desc, 1);
+    }
+
+    private static Call cut(String owner, String name, String desc) {
+        return new Call("releaseUsing", "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;"
+                + LIVING_ENTITY + "I)V", owner, name, desc, 1);
     }
 
     /** Returns what is different from what the mixin expects, or null when nothing is. */

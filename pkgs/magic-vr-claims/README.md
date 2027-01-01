@@ -10,6 +10,9 @@ Without it, these items change blocks inside another team's claim:
 | Imbued Fire, all kinds | Each block it lights or converts | The claim the fire burns in |
 | Transvector Dislocator | Both ends, at every swap | The claim the dislocator stands in |
 | Dislocation focus | The block picked up, and the place it is put down | The casting player |
+| Portal Rift | Each block it eats | The claim the rift stands in |
+| Nether and End phials | Where the rift opens, or the block that is cut | The player using the phial |
+| Dimensional Cutter | Every portal and frame block. One protected block refuses the whole cut | The player using the cutter |
 
 Nothing is used up, lost or copied when a change is refused.
 
@@ -20,9 +23,11 @@ Nothing is used up, lost or copied when a change is refused.
 - Without a player, the source has the rights of the claim it stands in.
   It may change its own team's claims, unclaimed land, claims open to everyone, and claims of a
   team that has its team's owner as an ally.
-- So fire or a dislocator on **unclaimed** land can't change your own claim. Put it inside the claim.
+- So fire, a rift or a dislocator on **unclaimed** land can't change your own claim. Put it inside the claim.
 
 `fire_spread_protection` does not matter here: Imbued Fire never enters another team's claim.
+
+Stormbreaker's rupture needs no check here. FTB Chunks already stops its blast and fire inside a claim.
 
 ## If something is missing or has changed
 
