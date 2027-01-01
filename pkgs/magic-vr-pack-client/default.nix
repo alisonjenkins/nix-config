@@ -1,4 +1,8 @@
-{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server, magic-vr-memory }:
+{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server, magic-vr-memory
+, # Prism imports a pack under another name as a separate instance, so a test
+  # build can sit beside the one in use.
+  packName ? "magic-vr-pack"
+}:
 let
   server = magic-vr-pack-server;
   inherit (server) version neoforgeVersion minecraftVersion;
@@ -52,7 +56,7 @@ let
   manifest = builtins.toJSON {
     manifestType = "minecraftModpack";
     manifestVersion = 1;
-    name = "magic-vr-pack";
+    name = packName;
     inherit version;
     author = "alisonjenkins";
     overrides = "overrides";
@@ -160,7 +164,7 @@ stdenvNoCC.mkDerivation {
     mkdir -p $out
     # No version in the name: Prism finds the instance to update by zip name,
     # so a versioned one makes a new instance without the player's maps.
-    zip -qr "$out/magic-vr-pack-client.zip" \
+    zip -qr "$out/${packName}-client.zip" \
       manifest.json modlist.html instance.cfg JVM-ARGS.md README.md overrides
 
     runHook postInstall
