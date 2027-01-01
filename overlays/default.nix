@@ -15,6 +15,7 @@ in
 {
   # This one brings our custom packages from the 'pkgs' directory
   additions = final: prev: import ../pkgs { pkgs = final; }
+    // { thaumation = final.callPackage inputs.thaumation { }; }
     // prev.lib.optionalAttrs prev.stdenv.hostPlatform.isDarwin {
       # nixpkgs builds eden from source, but for Linux only.
       eden = final.callPackage ../pkgs/eden { };

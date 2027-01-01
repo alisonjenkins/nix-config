@@ -258,6 +258,13 @@
       inputs.nixpkgs.follows = "nixpkgs_unstable";
     };
 
+    # Minecraft mod in the magic VR pack. Newer version:
+    # nix flake update thaumation
+    thaumation = {
+      url = "github:alisonjenkins/Thaumation/playable";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     tmux-sessionizer = {
       url = "github:alisonjenkins/tmux-sessionizer";
       inputs = {
