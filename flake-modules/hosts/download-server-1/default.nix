@@ -2325,7 +2325,7 @@ EOF
 
         # radicle-node is flagged insecure only for *private* repos (traffic
         # unencrypted/unauthenticated). This host seeds public repos only.
-        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" "radicle-node-1.11.0" ];
+        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.11.0" "radicle-node-1.12.0" ];
 
         sops = {
           defaultSopsFile = self + "/secrets/main.enc.yaml";
