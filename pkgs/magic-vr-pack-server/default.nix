@@ -1,5 +1,6 @@
 { stdenvNoCC, stdenv, lib, fetchurl, bash, python3, openjdk21_headless, minecraft-modpack-tools
 , magic-vr-memory
+, magic-vr-claims
 , # Groups (see groups.nix) baked into the server tree. Narrow it to bisect:
   #   .override { enabledGroups = [ "core-libs" "magic" ]; }
   enabledGroups ? lib.attrNames
@@ -131,6 +132,8 @@ stdenvNoCC.mkDerivation {
     ln -s "${neoVelocity}" "$out/mods/neovelocity-1.2.6-nocrossstitch.jar"
     # Not in `mods`: the client pack installs its own copy.
     ln -s "${magic-vr-memory}/${magic-vr-memory.filename}" "$out/mods/${magic-vr-memory.filename}"
+    # Server only: clients can join without it.
+    ln -s "${magic-vr-claims}/${magic-vr-claims.filename}" "$out/mods/${magic-vr-claims.filename}"
 
     install -m644 ${eulaFile}          $out/eula.txt
     install -m644 ${jvmArgsFile}       $out/user_jvm_args.txt
@@ -143,6 +146,8 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./l2hostility-server.toml} $out/config/l2configs/l2hostility-server.toml
     # Crimson Cult: rare fixed portals instead of patrols that start on day 5.
     install -Dm644 ${./thaumaturge-common.toml} $out/config/thaumaturge-common.toml
+    # Thaumaturgic Tinkerer with KAMI, its overpowered endgame tier, on.
+    install -Dm644 ${./thaumaturgictinkerer-common.toml} $out/config/thaumaturgictinkerer-common.toml
     # Better Days: crops and block entities catch up while players sleep.
     install -Dm644 ${./betterdays-common.toml} $out/config/betterdays-common.toml
 

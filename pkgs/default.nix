@@ -61,6 +61,7 @@
     minecraft-modpack-tools = pkgs.callPackage ./minecraft-modpack-tools {};
   };
   magic-vr-memory = pkgs.callPackage ./magic-vr-memory { inherit magic-vr-pack-server; };
+  magic-vr-claims = pkgs.callPackage ./magic-vr-claims { inherit magic-vr-memory magic-vr-pack-server; };
   magic-vr-pack-client = pkgs.callPackage ./magic-vr-pack-client { inherit magic-vr-pack-server; };
   beatsaber-mods = pkgs.callPackage ./beatsaber-mods {};
   nbt-studio = pkgs.callPackage ./nbt-studio {};

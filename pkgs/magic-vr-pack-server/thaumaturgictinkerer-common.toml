@@ -1,0 +1,9 @@
+#Content groups. A group that is off registers nothing: no items, blocks, research, recipes or data.
+#Changing these needs a game restart. Worlds that already hold items from a group lose them when it is off.
+[groups]
+	#KAMI: ichor, ichorium, ichorcloth armour, awakened tools, rings and amulets, the Warp Gate,
+	#the Bedrock dimension, dimension shards, phials, the KAMI foci and Ichor Golems.
+	kami = true
+	#Molten ichorium casting recipes for Tinkers' Construct, Hephaestus and Modern Foundry.
+	#Needs kami on. Only does anything when one of those mods is installed.
+	ichorium_casting = true
