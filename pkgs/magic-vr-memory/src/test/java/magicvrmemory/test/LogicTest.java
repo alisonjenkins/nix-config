@@ -401,6 +401,7 @@ public final class LogicTest {
     /** Follows this mod's own classes from start and returns those that name a client-only Minecraft class. */
     private static Set<String> clientClassUsers(Path root, String start) throws IOException {
         Pattern own = Pattern.compile("magicvrmemory/[\\w/$]+");
+        Pattern clientClass = Pattern.compile("(net/minecraft/client|com/mojang/blaze3d)/\\w");
         Set<String> seen = new java.util.HashSet<>();
         Set<String> users = new java.util.HashSet<>();
         java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(List.of(start));
@@ -411,7 +412,7 @@ public final class LogicTest {
                 continue;
             }
             String bytes = Files.readString(file, StandardCharsets.ISO_8859_1);
-            if (bytes.contains("net/minecraft/client/") || bytes.contains("com/mojang/blaze3d/")) {
+            if (clientClass.matcher(bytes).find()) {
                 users.add(name);
             }
             own.matcher(bytes).results().forEach(match -> todo.add(match.group()));

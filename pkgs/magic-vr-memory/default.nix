@@ -140,7 +140,7 @@ stdenvNoCC.mkDerivation {
   passthru.filename = "magic-vr-memory-${version}.jar";
 
   meta = {
-    description = "Client-only NeoForge mod that lowers the magic-vr-pack client's memory use";
+    description = "NeoForge mod that lowers the magic-vr-pack client's and server's memory use";
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;
   };

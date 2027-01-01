@@ -8,7 +8,8 @@ version = "0.1.0"
 displayName = "Magic VR Memory"
 authors = "alisonjenkins"
 description = '''
-Lowers the memory use of the Magic VR pack's client without changing what players see. Client only.
+Lowers the memory use of the Magic VR pack without changing what players see.
+A dedicated server loads only the patches for shared code, such as world generation.
 Turn one patch off with config/magicvrmemory.properties or -Dmagicvrmemory.<patch>=false.
 '''
 

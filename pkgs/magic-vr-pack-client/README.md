@@ -130,7 +130,7 @@ Updates replace these.
 
 ## Memory use
 
-The pack includes `magic-vr-memory`, a small client mod written for it. It frees or shares data that the game and its mods hold more than once, and removes no feature.
+The pack includes `magic-vr-memory`, a small mod written for it. It frees or shares data that the game and its mods hold more than once, and removes no feature.
 
 Each of its patches has a switch. If something looks wrong, create `config/magicvrmemory.properties` and turn patches off one at a time, then restart. Updates keep this file.
 

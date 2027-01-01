@@ -1,4 +1,5 @@
 { stdenvNoCC, stdenv, lib, fetchurl, bash, python3, openjdk21_headless, minecraft-modpack-tools
+, magic-vr-memory
 , # Groups (see groups.nix) baked into the server tree. Narrow it to bisect:
   #   .override { enabledGroups = [ "core-libs" "magic" ]; }
   enabledGroups ? lib.attrNames
@@ -7,7 +8,7 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.17";
+  version = "0.2.18";
   minecraftVersion = "1.21.1";
   neoforgeVersion = "21.1.269";
   minJavaVersion = "21.0.13.1";
@@ -128,6 +129,8 @@ stdenvNoCC.mkDerivation {
       ln -s "${m.jar}" "$out/mods/${m.filename}"
     '') serverMods}
     ln -s "${neoVelocity}" "$out/mods/neovelocity-1.2.6-nocrossstitch.jar"
+    # Not in `mods`: the client pack installs its own copy.
+    ln -s "${magic-vr-memory}/${magic-vr-memory.filename}" "$out/mods/${magic-vr-memory.filename}"
 
     install -m644 ${eulaFile}          $out/eula.txt
     install -m644 ${jvmArgsFile}       $out/user_jvm_args.txt
