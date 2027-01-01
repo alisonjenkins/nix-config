@@ -82,6 +82,8 @@ Read the general file for the problem, then the language file.
 | Bash and POSIX shell | [languages/shell.md](languages/shell.md) |
 | Nix evaluation, builds, closure size | [languages/nix.md](languages/nix.md) |
 | C and C++ | [languages/cpp.md](languages/cpp.md) |
+| Java and the JVM | [languages/java.md](languages/java.md) |
+| A Minecraft mod (Fabric, NeoForge): tick time, frame time | [languages/java-minecraft.md](languages/java-minecraft.md), after java.md |
 | C# and .NET | [languages/csharp.md](languages/csharp.md) |
 | PostgreSQL and SQLite | [languages/sql.md](languages/sql.md) |
 

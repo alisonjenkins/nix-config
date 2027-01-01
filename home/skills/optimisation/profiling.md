@@ -33,6 +33,8 @@ often enough that "optimising" the wrong function is the default outcome.
 | Rust | `cargo flamegraph`, `samply` | `criterion` |
 | C, C++ | `perf`, `samply`, `heaptrack` | Google Benchmark |
 | Go | `pprof` (`go tool pprof`, `net/http/pprof`) | `go test -bench=.` (`testing.B`), `benchstat` |
+| Java, JVM | JFR, `async-profiler` | JMH |
+| Minecraft mod | `spark` | `/tick sprint`, with spark running |
 | C# | `dotnet-trace`, PerfView | `BenchmarkDotNet` |
 | Python | `py-spy`, `scalene` | `pyperf`, `pytest-benchmark` |
 | TypeScript, Node | `--cpu-prof`, `clinic.js`, `0x` | `mitata`, `tinybench` |

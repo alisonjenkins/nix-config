@@ -12,7 +12,9 @@
     "the page has a 400 ms INP when I open the menu",
     "read this flame graph and tell me what to fix",
     "which profiler should I use for a running node process",
-    "profile this go service, CPU is low but requests are slow"
+    "profile this go service, CPU is low but requests are slow",
+    "my minecraft mod drops the server to 12 TPS, profile the tick",
+    "optimise this java method, it allocates on every call"
   ],
   "not_fire": [
     "make it faster",
