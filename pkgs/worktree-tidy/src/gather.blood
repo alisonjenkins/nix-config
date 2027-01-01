@@ -136,7 +136,7 @@ pub fn look_at(repo: Repo, e: Entry, all: Vec<Entry>, in_use: Option<Vec<str>>, 
         for item in status.split("\0") {
             if item.is_empty() { continue }
             if after(item, "!! ") is .Some(p) {
-                if t.precious is .None && !is_rebuildable(p) && !is_link("${e.path}/$p") { t.precious = .Some(p) }
+                if t.precious is .None && !is_rebuildable(p) && !is_link("${e.path}/$p") && !is_settings_copy(repo, e.path, p) { t.precious = .Some(p) }
             } else { t.changed = .Yes }
         }
     }
@@ -152,6 +152,16 @@ pub fn look_at(repo: Repo, e: Entry, all: Vec<Entry>, in_use: Option<Vec<str>>, 
 priv fn is_link(path: str) -> bool needs { std.sys.Fs } {
     let s = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => { return false } }
     s.kind == std.sys.FileKind.Symlink
+}
+
+/// Claude Code copies the main worktree's local settings into each worktree it works in.
+priv const CLAUDE_SETTINGS: str = ".claude/settings.local.json"
+
+priv fn is_settings_copy(repo: Repo, tree: str, path: str) -> bool needs { std.sys.Fs } {
+    if path != CLAUDE_SETTINGS { return false }
+    let here = std.sys.Fs.read_text("$tree/$path") catch { std.sys.IoError { .. } | std.Malformed { .. } => { return false } }
+    let main = std.sys.Fs.read_text("${repo.dir}/$path") catch { std.sys.IoError { .. } | std.Malformed { .. } => { return false } }
+    here == main
 }
 
 priv fn operation(git_dir: str) -> Answer needs { std.sys.Fs } {

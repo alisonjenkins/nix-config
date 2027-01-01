@@ -13,7 +13,7 @@ priv fn fixture(dir: str) -> Repo needs { std.sys.Process, std.sys.Env, std.sys.
     let repo = Repo { dir: "$dir/main repo", env: move env }
     std.sys.Fs.make_dir_all(repo.dir)?
     read(repo, ["init", "-q", "-b", "main"])?
-    std.sys.write_text("${repo.dir}/.gitignore", "target\n.env\n")?
+    std.sys.write_text("${repo.dir}/.gitignore", "target\n.env\nsettings.local.json\n")?
     read(repo, ["add", "."])?
     read(repo, ["commit", "-qm", "start"])?
     repo.clone()
@@ -130,7 +130,7 @@ test "each kind of unfinished worktree is held" {
         let t = std.r#test.TempDir.with_prefix("worktree-tidy")?
         defer std.r#test.TempDir.close(move t)?
         let repo = fixture(t.path())?
-        let names: Vec<str> = ["built", "linked", "untracked", "edited", "secret", "hidden", "assumed", "locked", "busy", "outer", "gone", "used", "kept-a"]
+        let names: Vec<str> = ["built", "linked", "untracked", "edited", "secret", "hidden", "assumed", "locked", "busy", "outer", "gone", "used", "kept-a", "same-settings", "own-settings"]
         for n in names { landed_worktree(repo, t.join(n)?, n)? }
         std.sys.Fs.make_dir_all(t.join("built/target")?)?
         std.sys.write_text(t.join("built/target/out")?, "x")?
@@ -149,6 +149,12 @@ test "each kind of unfinished worktree is held" {
         read(repo, ["config", "worktree-tidy.keep", "kept-*"])?
         let open = std.sys.Fs.open(t.join("used/.git")?, std.sys.OpenHow.Append)?
         defer std.sys.Fs.close(move open)?
+        std.sys.Fs.create_dir("${repo.dir}/.claude")?
+        std.sys.write_text("${repo.dir}/.claude/settings.local.json", "{}")?
+        std.sys.Fs.create_dir(t.join("same-settings/.claude")?)?
+        std.sys.write_text(t.join("same-settings/.claude/settings.local.json")?, "{}")?
+        std.sys.Fs.create_dir(t.join("own-settings/.claude")?)?
+        std.sys.write_text(t.join("own-settings/.claude/settings.local.json")?, "{ }")?
         let found = Vec.new<str>()
         for n in names {
             found.push(match verdict_of(repo, always_idle(), n)? {
@@ -170,6 +176,8 @@ test "each kind of unfinished worktree is held" {
             "gone: the worktree directory is gone; see git worktree prune",
             "used: a program is using it, or that could not be checked",
             "kept-a: protected by worktree-tidy.keep",
+            "same-settings: ready",
+            "own-settings: removing it would delete the ignored file .claude/settings.local.json",
         ]
         assert found == expected
     }
