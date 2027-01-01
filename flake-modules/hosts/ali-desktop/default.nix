@@ -131,6 +131,15 @@ in {
             requiredChecks = [ "flake-check" "cve-scan" ];
           };
 
+          # rust-analyzer once grew this service to 47 GiB. The caps leave room
+          # for several workspaces and end a runaway before it fills swap
+          # (ADR 0086).
+          systemd.user.services.lspmux.Service = {
+            MemoryHigh = "14G";
+            MemoryMax = "16G";
+            MemorySwapMax = "4G";
+          };
+
           # Removes landed worktrees and branches under ~/git every day (ADR 0081).
           modules.worktreeTidy.enable = true;
           # Long-lived build and mutation-test folders: they sit on commits
