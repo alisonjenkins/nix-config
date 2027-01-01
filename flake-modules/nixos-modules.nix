@@ -17,6 +17,7 @@
     home-lan-hosts = import ../modules/home-lan-hosts.nix;
     k8s-dns-vip = import ../modules/k8s-dns-vip.nix;
     desktop = import ../modules/desktop;
+    claude-scratch = import ../modules/claude-scratch;
     docker = import ../modules/docker;
     emulation = import ../modules/emulation;
     github-actions-runner = import ../modules/github-actions-runner/nixos.nix;
