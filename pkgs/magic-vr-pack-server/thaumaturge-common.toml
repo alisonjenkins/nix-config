@@ -178,5 +178,5 @@
 	essentiaCapacity = 4
 
 [warding]
-	#Lets the Ward focus ward chests and machines. Off in this pack: the focus does not check land claims, so a player could lock another team's chest.
+	#Allows the Warding focus to protect blocks with block entities, such as machines and containers. Warding does not replace their block state or block entity.
 	allowBlockEntities = false
