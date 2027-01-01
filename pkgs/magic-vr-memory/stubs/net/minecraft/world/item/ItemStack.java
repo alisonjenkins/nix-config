@@ -15,4 +15,5 @@ public final class ItemStack implements net.minecraft.core.component.DataCompone
     public void applyComponents(net.minecraft.core.component.DataComponentPatch arg0) { throw new AssertionError(); }
     public void applyComponents(net.minecraft.core.component.DataComponentMap arg0) { throw new AssertionError(); }
     public int getCount() { throw new AssertionError(); }
+    public boolean is(net.minecraft.tags.TagKey<net.minecraft.world.item.Item> arg0) { throw new AssertionError(); }
 }

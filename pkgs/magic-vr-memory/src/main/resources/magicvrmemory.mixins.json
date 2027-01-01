@@ -52,7 +52,8 @@
     "terrain.NoiseChunkPointMixin",
     "terrain.SplineMixin",
     "terrain.DensitySumMixin",
-    "terrain.NamespacedRuleHooksMixin"
+    "terrain.NamespacedRuleHooksMixin",
+    "hexerei.WoodcutterRecipesMixin"
   ],
   "injectors": {
     "defaultRequire": 0
