@@ -44,7 +44,7 @@ The game still starts. The mod logs one warning and leaves the item as it was:
 
 The Nix build fails in two cases, so an update can't drop the protection unnoticed:
 
-- The pack's Thaumaturgic Tinkerer is not the version in `testedTinkerer` ([default.nix](default.nix)).
+- The pack's Thaumaturgic Tinkerer is not the version in `testedFiles` ([default.nix](default.nix)).
 - An item's code does not match [TargetShape.java](src/main/java/magicvrclaims/plugin/TargetShape.java).
 
 ## After a Thaumaturgic Tinkerer update
@@ -54,7 +54,7 @@ The Nix build fails in two cases, so an update can't drop the protection unnotic
 3. On a test server, claim a chunk with one player. Try every item in the table with another player:
    inside that claim, on unclaimed land, in the player's own claim, and as an ally.
    Only the first should be refused. Try a dislocator that was linked before the chunk was claimed.
-4. Put the new file name in `testedTinkerer`.
+4. Put the new file name in `testedFiles`.
 
 ## Adding another mod
 

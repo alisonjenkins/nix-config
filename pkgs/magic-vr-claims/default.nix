@@ -10,10 +10,12 @@ let
     magic-vr-pack-server.mods;
   modJar = slug: (packMod slug).jar;
 
-  # The claim tests in README.md passed with this version. After an update, run
-  # them again before changing it here: the checks below only see the code's shape.
-  testedTinkerer = "thaumaturgictinkerer-1.21.1-1.7.0.jar";
-  tinkerer = packMod "thaumaturgic-tinkerer";
+  # The claim tests in README.md passed with these versions. After an update, run
+  # them again before changing one here: the checks below only see the code's shape.
+  testedFiles = {
+    "thaumaturgic-tinkerer" = "thaumaturgictinkerer-1.21.1-1.7.0.jar";
+  };
+  untested = lib.filterAttrs (slug: file: (packMod slug).filename != file) testedFiles;
 
   compileJars = magic-vr-memory.platformJars ++ map modJar [
     "ftb-chunks-forge"
@@ -22,9 +24,10 @@ let
     "thaumaturgic-tinkerer"
   ];
 in
-assert lib.assertMsg (tinkerer.filename == testedTinkerer) ''
-  magic-vr-claims: the pack has ${tinkerer.filename}, but the claim checks were tested with ${testedTinkerer}.
-  Run the claim tests in pkgs/magic-vr-claims/README.md with the new version, then update testedTinkerer.
+assert lib.assertMsg (untested == { }) ''
+  magic-vr-claims: the claim checks were not tested with the pack's version of these mods:
+  ${lib.concatStringsSep "\n  " (lib.mapAttrsToList (slug: file: "${(packMod slug).filename} (tested: ${file})") untested)}
+  Run the claim tests in pkgs/magic-vr-claims/README.md with the new version, then update testedFiles.
 '';
 stdenvNoCC.mkDerivation {
   pname = "magic-vr-claims";
@@ -56,8 +59,10 @@ stdenvNoCC.mkDerivation {
     runHook preCheck
     compile tests src/test/java "build/classes:build/stubs:$classpath"
     java -cp "build/tests:build/classes:build/stubs:$classpath" magicvrclaims.test.ClaimRuleTest
-    java -cp "build/tests:build/classes:build/stubs:$classpath" magicvrclaims.test.TargetShapeTest \
-      ${modJar "thaumaturgic-tinkerer"} src/main/resources/magicvrclaims.mixins.json build/classes
+    shapeTest() {
+      java -cp "build/tests:build/classes:build/stubs:$classpath" magicvrclaims.test.TargetShapeTest "$@"
+    }
+    shapeTest tinkerer src/main/resources/magicvrclaims.mixins.json build/classes ${modJar "thaumaturgic-tinkerer"}
     runHook postCheck
   '';
 
