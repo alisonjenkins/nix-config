@@ -1989,8 +1989,12 @@ EOF
           # Seeding is manual: the default policy is block, so after deploy run
           # `rad seed <rid>` for each public repo. An allow-all policy would also
           # seed private repos, which is what the insecure-package permit warns about.
+          #
+          # Off: the node wrote about 350 GB a day to the
+          # hypervisor's SSD mirror. State and key are kept, so `enable = true`
+          # (plus lan0 access to port 8776 from ali-desktop) brings it back.
           radicle = {
-            enable = true;
+            enable = false;
             publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPjUHcochRmyBxxRq1WbFDfcXluVhKnLLVtrNnVX1Q+k";
             privateKey = config.sops.secrets."radicle/private_key".path;
             # rad rejects an empty config.json: `node` is required.
@@ -2261,9 +2265,6 @@ EOF
                 port = 9696;
                 sources = qbittorrentAllowedIPs;
               }
-              # Radicle node, from ali-desktop only. proxyVpnGateway's own input
-              # chain drops everything else, so node.openFirewall would not open it.
-              { port = 8776; sources = aliDesktopIPs; interfaces = [ "lan0" ]; }
               # Prometheus exporters (scraped by the k8s cluster + LAN admins)
               { port = 9100; sources = monitoringSources; }  # node exporter
               { port = 9558; sources = monitoringSources; }  # systemd exporter
@@ -2365,7 +2366,7 @@ EOF
               group = config.users.users.root.group;
               mode = "0400";
               owner = config.users.users.root.name;
-              restartUnits = ["radicle-node.service"];
+              restartUnits = lib.optional config.services.radicle.enable "radicle-node.service";
               sopsFile = ./secrets/radicle.yaml;
             };
 
