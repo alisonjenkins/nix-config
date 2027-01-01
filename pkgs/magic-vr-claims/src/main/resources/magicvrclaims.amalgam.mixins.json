@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "magicvrclaims.amalgam",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "magicvrclaims.plugin.AmalgamLibPlugin",
+  "mixins": [
+    "AmalgamBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

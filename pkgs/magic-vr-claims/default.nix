@@ -14,6 +14,8 @@ let
   # them again before changing one here: the checks below only see the code's shape.
   testedFiles = {
     "thaumaturgic-tinkerer" = "thaumaturgictinkerer-1.21.1-1.7.0.jar";
+    "amalgam-lib" = "amalgam_lib-1.21.1-0.3.0.jar";
+    "thaumic-decoration" = "thaumic_decoration-1.21.1-0.5.0.jar";
   };
   untested = lib.filterAttrs (slug: file: (packMod slug).filename != file) testedFiles;
 
@@ -63,6 +65,9 @@ stdenvNoCC.mkDerivation {
       java -cp "build/tests:build/classes:build/stubs:$classpath" magicvrclaims.test.TargetShapeTest "$@"
     }
     shapeTest tinkerer src/main/resources/magicvrclaims.mixins.json build/classes ${modJar "thaumaturgic-tinkerer"}
+    # No jar: these two may not be in the Nix store. README.md says how to check them by hand.
+    shapeTest amalgam src/main/resources/magicvrclaims.amalgam.mixins.json build/classes
+    shapeTest decoration src/main/resources/magicvrclaims.decoration.mixins.json build/classes
     runHook postCheck
   '';
 
@@ -77,7 +82,7 @@ stdenvNoCC.mkDerivation {
   passthru.filename = "magic-vr-claims-${version}.jar";
 
   meta = {
-    description = "NeoForge mod that makes Thaumaturgic Tinkerer items respect FTB Chunks claims";
+    description = "NeoForge mod that makes Thaumaturgic Tinkerer and Thaumic Decoration items respect FTB Chunks claims";
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;
   };

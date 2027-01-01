@@ -1,9 +1,9 @@
 # magic-vr-claims
 
 A small server-side mod for the [magic VR pack](../magic-vr-pack-server/).
-It makes some Thaumaturgic Tinkerer items respect FTB Chunks claims.
+It makes some Thaumaturgic Tinkerer and Thaumic Decoration items respect FTB Chunks claims.
 
-Without it, these items change blocks inside another team's claim:
+Without it, these Thaumaturgic Tinkerer items change blocks inside another team's claim:
 
 | Item | What is checked | Whose rights count |
 |---|---|---|
@@ -19,6 +19,14 @@ Without it, these items change blocks inside another team's claim:
 | Placement Mirror | Each block it places. Protected spots are skipped and use nothing up | The player using the mirror |
 | Smelting focus | The block it smelts | The casting player |
 | Aqua effect | Each lava block it turns to obsidian | The player with the effect |
+
+Thaumic Decoration puts several small pieces in one block, using Amalgam Lib. The player's rights count for these:
+
+| Action | What goes wrong without the check |
+|---|---|
+| Adding a piece to a block that already holds one | It works across a claim border. A glowing piece, such as vis crystals, is also copied: it is added, and the player keeps the item |
+| Stacking a label on a label | It works where a claim lets everyone interact but not edit |
+| Picking a piece, plate, brace or filter up by hand | The same |
 
 Nothing is used up, lost or copied when a change is refused.
 
@@ -39,13 +47,15 @@ Stormbreaker's rupture needs no check here. FTB Chunks already stops its blast a
 
 The game still starts. The mod logs one warning and leaves the item as it was:
 
-- FTB Chunks or Thaumaturgic Tinkerer is not installed.
+- FTB Chunks, Thaumaturgic Tinkerer, Amalgam Lib or Thaumic Decoration is not installed.
 - An item's code is no longer what the mod expects. The warning says `is NOT stopped by claims`.
 
 The Nix build fails in two cases, so an update can't drop the protection unnoticed:
 
-- The pack's Thaumaturgic Tinkerer is not the version in `testedFiles` ([default.nix](default.nix)).
-- An item's code does not match [TargetShape.java](src/main/java/magicvrclaims/plugin/TargetShape.java).
+- The pack's version of one of the three mods is not the one in `testedFiles` ([default.nix](default.nix)).
+- A Thaumaturgic Tinkerer item's code does not match [TargetShape.java](src/main/java/magicvrclaims/plugin/TargetShape.java).
+
+The build can't check the code of Amalgam Lib and Thaumic Decoration. Their licences keep their jars out of the Nix store.
 
 ## After a Thaumaturgic Tinkerer update
 
@@ -54,6 +64,17 @@ The Nix build fails in two cases, so an update can't drop the protection unnotic
 3. On a test server, claim a chunk with one player. Try every item in the table with another player:
    inside that claim, on unclaimed land, in the player's own claim, and as an ally.
    Only the first should be refused. Try a dislocator that was linked before the chunk was claimed.
+4. Put the new file name in `testedFiles`.
+
+## After an Amalgam Lib or Thaumic Decoration update
+
+1. Download the new jar yourself, outside this repo.
+2. Check it against [DecorationShapes.java](src/main/java/magicvrclaims/plugin/DecorationShapes.java).
+   Run `TargetShapeTest` the way `default.nix` does, with the jar as the last argument.
+   Use `amalgam` for Amalgam Lib and `decoration` for Thaumic Decoration.
+3. On a test server, try every action in the second table in the same places as above.
+   Also try a claim where everyone may interact but only allies may edit.
+   Add vis crystals from across a claim border, and count them afterwards.
 4. Put the new file name in `testedFiles`.
 
 ## Adding another mod
@@ -81,4 +102,4 @@ python3 -I ../magic-vr-memory/check-stubs.py --partial --src stubs --real "$CP"
 
 ## Licence
 
-The code here is original and MIT. No Thaumaturgic Tinkerer code is copied or shipped in it.
+The code here is original and MIT. No Thaumaturgic Tinkerer, Amalgam Lib or Thaumic Decoration code is copied or shipped in it.

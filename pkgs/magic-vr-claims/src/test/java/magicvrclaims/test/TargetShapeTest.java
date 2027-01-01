@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipFile;
+import magicvrclaims.plugin.DecorationShapes;
 import magicvrclaims.plugin.TargetShape;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Type;
@@ -26,7 +27,9 @@ import org.objectweb.asm.tree.MethodNode;
  */
 public final class TargetShapeTest {
     private static final Map<String, Map<String, List<TargetShape.Call>>> SHAPES = Map.of(
-            "tinkerer", TargetShape.EXPECTED);
+            "tinkerer", TargetShape.EXPECTED,
+            "amalgam", DecorationShapes.AMALGAM_LIB,
+            "decoration", DecorationShapes.THAUMIC_DECORATION);
 
     public static void main(String[] args) throws IOException {
         Map<String, List<TargetShape.Call>> expected = SHAPES.get(args[0]);
