@@ -1060,6 +1060,9 @@ in {
               # SnapRAID only skips the content files it is configured with. The
               # other disks still hold an old copy, which would be synced as data.
               "/snapraid.content*"
+              # 1.7 TB of old copies on the 6 TB Seagate, kept out of parity. Drop
+              # this line once the folder is deleted.
+              "/old-copies-ZCT2D6JS-2026-12-27/"
             ];
           };
         };
