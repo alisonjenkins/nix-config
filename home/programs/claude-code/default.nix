@@ -232,6 +232,24 @@ let
     args = [ "client" "--server-path" bin ];
   };
 
+  # rust-analyzer builds every Cargo project it finds one level below its root,
+  # so starting it in a folder of repositories runs cargo check in all of them.
+  rustLsp = pkgs.writeShellApplication {
+    name = "rust-lsp";
+    text = ''
+      dir=$PWD
+      until [[ -e $dir/.git || -e $dir/Cargo.toml || -e $dir/rust-project.json ]]; do
+        if [[ $dir == / ]]; then
+          printf 'event=rust_lsp_refused reason=not_in_a_project path=%q\n' "$PWD" >&2
+          exit 1
+        fi
+        dir=''${dir%/*}
+        dir=''${dir:-/}
+      done
+      exec ${lib.escapeShellArgs ([ (mux serverBinaries.rust).command ] ++ (mux serverBinaries.rust).args)}
+    '';
+  };
+
   # Claude-Code-specific extension-to-language mappings
   extensionMappings = {
     nix        = { ".nix" = "nix"; };
@@ -957,7 +975,8 @@ in
     # LSP servers shared with Neovim via lspmux — both editors connect to the
     # same LSP instances through the lspmux daemon
     lspServers = builtins.mapAttrs (name: bin:
-      mux bin // { extensionToLanguage = extensionMappings.${name}; }
+      (if name == "rust" then { command = lib.getExe rustLsp; } else mux bin)
+      // { extensionToLanguage = extensionMappings.${name}; }
     ) serverBinaries;
   };
 
