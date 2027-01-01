@@ -63,6 +63,12 @@ group = "magic"
 modrinth = "artifacts"
 group = "magic"
 
+# Thaumaturge JEI Research: client only, it registers nothing on the server.
+[[mod]]
+curseforge = 1837090
+group = "magic"
+side = "client"
+
 # Ars Elemental
 [[mod]]
 curseforge = 561470

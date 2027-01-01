@@ -888,6 +888,23 @@
     };
   }
   {
+    slug      = "thaumaturge-jei-research";
+    title     = "Thaumaturge JEI Research";
+    source    = "curseforge";
+    projectID = 1837090;
+    fileID    = 10590135;
+    version   = "Thaumaturge JEI Research 0.2.0 [NeoForge 1.21.1]";  # release
+    group     = "magic";
+    kind      = "mod";
+    side      = "client";
+    filename  = "thaumaturge_jei-1.21.1-neoforge-0.2.0.jar";
+    jar = fetchurl {
+      url    = "https://mediafilez.forgecdn.net/files/10590/135/thaumaturge_jei-1.21.1-neoforge-0.2.0.jar";
+      name   = "thaumaturge_jei-1.21.1-neoforge-0.2.0.jar";
+      sha256 = "0chcjirplg2cxkyhf07i4x5yxxvikafgcp5s4mlmwrfhxv65zg5l";
+    };
+  }
+  {
     slug      = "theurgy";
     title     = "Theurgy";
     source    = "modrinth";
