@@ -306,6 +306,8 @@ in {
           // {
             hostname = "ali-desktop";
             cheapDelegate = "gemini";
+            # Context after a compaction is ~140k here, too close to the shared 200000 (decision 0023).
+            autoCompactWindow = 350000;
             bluetoothHeadsetMac = bluetoothMacs.sonyHeadset;
             gitEmail = "1176328+alisonjenkins@users.noreply.github.com";
             gitGPGSigningKey = outputs.lib.sshKeys.primary;
