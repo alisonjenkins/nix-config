@@ -6,7 +6,13 @@
 # that commit, and its new build recipe (`npmRoot = "ui/lib/ui"`) no longer
 # fits the old source tree, so the pin is retired. The attribute stays because
 # memory-recall, scripts/retrieval-eval and CI build `.#llama-cpp-upstream`.
-llama-cpp.overrideAttrs (old: {
+#
+# Built without OpenBLAS. llama-server never passes its --threads to it, so each
+# matrix product over 32 or more tokens could run on every core: the 4-thread
+# embedding server spent about 42 s of CPU per hook run on ali-desktop instead of
+# about 90 ms (2027-01-01). ggml's own kernels obey --threads, and nixpkgs builds
+# them for every CPU level (GGML_CPU_ALL_VARIANTS), so AVX-512 is still used.
+(llama-cpp.override { blasSupport = false; }).overrideAttrs (old: {
   # These four tests each ran into ctest's 1500 s timeout in the sandbox
   # (test-save-load-state and test-recurrent-state-rollback loop over every
   # architecture; the two "model" tests do the same with larger fixtures), so

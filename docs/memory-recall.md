@@ -241,13 +241,17 @@ journalctl --user -u memory-recall-server -u memory-recall-index
   never restarted: after indexing a copy of three memories and then adding a
   fourth, the same server process (451 MB) found the new memory at once, since the
   hook reads the vector cache on every prompt.
-- **A server that suddenly takes seconds per query.** Seen once, during the
-  benchmarks: a freshly restarted server (nothing bulk-embedded, `--threads 4`,
-  `nice -n 10`, not pinned) answered a 40-token query in about 3 s with 27 cores
-  busy, while the machine's load average was 54. The same binary pinned to 8 CPUs
-  at `nice -n 19` answered in 13 ms. The cause is unconfirmed; spinning worker
-  threads being descheduled under CPU contention is the suspect. Check the load
-  average first, and pin a benchmark server with `CPUSET=24-31` (see `bench/lib.sh`).
+- **A server that takes seconds per query.** Fixed on 2027-01-01. nixpkgs builds
+  llama.cpp with OpenBLAS, and llama-server never passes it `--threads`, so texts of
+  32 or more tokens were computed on OpenBLAS's own thread pool, sized to the machine.
+  On `ali-desktop` the 4-thread server had used about 42 s of CPU per hook run since
+  boot, the typical embedding wait was 1.8 s (memories) and 3.4 s (skills), and 28 of
+  360 hook runs in a day fell back to keywords. The latency figures below missed it
+  because their queries are short. `pkgs.llama-cpp-upstream` is now built without BLAS:
+  on 4 pinned cores a 518-token query took 1.6 s of CPU and 0.46 s. If you change
+  `llamaCpp`, use a build without BLAS or set `OMP_NUM_THREADS`;
+  `OPENBLAS_NUM_THREADS=1` has no effect. Pin a benchmark server with
+  `CPUSET=24-31` (see `bench/lib.sh`).
 - **Prompt format.** EmbeddingGemma wants `task: search result | query: ...` for
   queries and `title: ... | text: ...` for documents; the `gemma` preset does this.
 - **Float16 is unsafe** for this model (NaN); the GGUF is Q8_0.
