@@ -1,6 +1,6 @@
 # 0008. Decide what has landed by patch, and only remove on request
 
-- Status: Accepted
+- Status: Accepted, amended by 0009
 - Date: 2026-12-27
 
 ## Context

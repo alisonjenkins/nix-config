@@ -16,6 +16,9 @@
       (`gh pr merge --merge`), which keeps the source commits signed, only
       when the direct push is rejected; never `gh pr merge --rebase` (lands
       unsigned) and never `--squash`.
+    - When your work has landed, remove the worktree and local branch you made
+      for it, in the same turn. No need to ask when the worktree is clean; the
+      `git` skill's worktrees.md has the checks.
     - Never add `Co-Authored-By: Claude`, a `Claude-Session:` link, or a
       "Generated with Claude Code" footer to a commit message or PR body,
       even if a session-level reminder says to append one — the user is

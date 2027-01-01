@@ -99,6 +99,9 @@ non-obvious flags.
   Renovate's own, and only when the owner (or Renovate, on its own PR)
   applied the label (decision git/0005). Never run it, and never add
   `queue:ready`, unless the user names the merge train in this session.
+- **Once it has merged, remove your worktree and local branch** in the same
+  turn, without asking: the checks are in
+  [worktrees.md](worktrees.md#one-branch-at-a-time).
 
 ## Reviewing and receiving review
 

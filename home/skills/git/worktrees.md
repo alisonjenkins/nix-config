@@ -5,10 +5,12 @@ long-running changes, anything that would otherwise force you to stash, or
 parallel agent sessions on the same repo.
 
 Spec and design work counts: a spec-kit (`/speckit-*`) or design-doc branch
-goes in its own worktree too, never on the main checkout. After the branch
-merges, remove its worktree. Check `git status --ignored --short` in it
-first: an ignored file (`.env`, scratch notes) may exist nowhere else, so
-ask before removing one.
+goes in its own worktree too, never on the main checkout.
+
+**When your work lands, remove the worktree and local branch you made, in the
+same turn and without asking.** Leftovers have filled the disk. Run the
+[checks for one branch](#one-branch-at-a-time) first, and ask only if
+something would be lost.
 
 ## Native tool first
 
@@ -68,15 +70,20 @@ cost retries, so route around them the first time:
 
 - One worktree per branch; `git worktree prune` after deleting directories by
   hand.
-- Worktrees share the object store, so they are cheap, but they do **not**
-  share untracked files, build outputs, or `.env` files. Anything ignored must
-  be recreated in the new tree.
+- Worktrees share the object store but **not** untracked files, build outputs,
+  or `.env` files. Anything ignored must be recreated in the new tree. Build
+  outputs make each one cost up to gigabytes, so do not keep a finished one.
 
 ## Cleaning up landed branches
 
 `worktree-tidy` finds worktrees and local branches whose work is already in the
 default branch. It is installed on the desktop only, so check with
-`command -v worktree-tidy`.
+`command -v worktree-tidy`. There a daily timer also removes landed entries
+that sat idle for 48 hours; `tidy-worktrees --list ~/git` previews it.
+
+The steps below cover other sessions' leftovers. For your own branch, use the
+[checks for one branch](#one-branch-at-a-time): `--clean` would hold back what
+you just used and remove entries that are not yours.
 
 1. `git fetch --prune origin`. The tool compares with the default branch as last
    fetched and never fetches itself.
@@ -92,7 +99,7 @@ default branch. It is installed on the desktop only, so check with
 | Section | Meaning |
 |---|---|
 | Ready | Every commit is in the default branch, as itself or as an identical patch, so rebased branches count |
-| Held back | Landed, but the worktree has changes, hidden edits, ignored files such as `.env`, a lock, a process inside it, or was used in the last 6 hours (`--idle-hours`). Any ignored file it does not know to be build output counts |
+| Held back | Landed, but the worktree has changes, hidden edits, ignored files such as `.env`, a lock, a process inside it, or was used in the last 6 hours (`--idle-hours`). Any ignored file it does not know to be build output counts, except a `.claude/settings.local.json` identical to the main folder's |
 | Maybe | Commit subjects match but the patches differ, or the branch is new and empty. Read the diff; never delete from this list alone |
 
 - GitHub showing a PR as closed does not mean the work was dropped: a branch
@@ -104,16 +111,19 @@ default branch. It is installed on the desktop only, so check with
   collection drops it.
 - It never touches remote branches.
 
-Without the tool, check one branch at a time:
+### One branch at a time
+
+For your own landed branch, or without the tool. `git fetch origin` first.
 
 1. `git rev-list --count origin/<default>..<branch>` must be above 0. At 0 the
-   branch has no commits of its own: it is either merged as it was or brand new,
-   so ask before removing it.
+   branch has no commits of its own: it is either merged as it was or brand new.
+   Remove it if you know it is yours and merged; otherwise ask.
 2. `git cherry origin/<default> <branch>` must succeed, print no line starting
    with `+`, and print as many lines as that count. A merge commit makes them
    differ, so read that diff yourself.
 3. `git status --short --ignored` in the worktree must show nothing worth
    keeping. `git worktree remove` deletes ignored files such as `.env` without
    asking.
-4. After the user's yes, `git worktree remove <path>` without `--force`, then
+4. If the branch is not yours, get the user's yes.
+5. From the main folder, `git worktree remove <path>` without `--force`, then
    `git branch -D <branch>`.

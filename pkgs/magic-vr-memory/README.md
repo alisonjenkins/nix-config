@@ -2,7 +2,8 @@
 
 A NeoForge mod that lowers the memory use of the magic-vr-pack client and server.
 It frees or shares data that the game and its mods hold more than once.
-It changes no other mod's jar, and players should see no difference.
+It changes no other mod's jar. Players should see no difference, except for one fix:
+`divinationRodOutline` brings back the block outline of Occultism's divination rod.
 
 ## On a dedicated server
 
@@ -57,6 +58,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
 | `owoSkipWrapper` | owo-lib | Leaves out the wrapper around an item's components when the item derives none. |
 | `woodcutterRecipes` | Hexerei | Gives Hexerei only the wooden crafting recipes when it builds its woodcutter recipes. It searches the list again for every kind of plank, so a full list delays the start of a world. The result is the same. |
+| `divinationRodOutline` | Occultism | Outlines the block a divination rod finds for 10 seconds, through walls. With Theurgy installed, Occultism only sends a particle towards it. The particle still appears. This is a fix, not a memory saving. |
 | `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
 | `softHeapByRam` | Java (ZGC only) | Raises `SoftMaxHeapSize` when the game starts, on a PC with 16 GB of RAM or more, so Java collects garbage less often. 16 GB (reports at least 15 GiB): 4.5 GiB. 24 GB and up (at least 23 GiB): 6 GiB. Less RAM keeps the pack's 3.5 GiB, and any other limit was set by hand and stays. Never closer than 1 GiB to the maximum. |

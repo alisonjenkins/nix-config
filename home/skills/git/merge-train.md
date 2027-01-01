@@ -76,6 +76,8 @@ makes a head with nothing but `skipped` checks wait.
 - After fixing a PR labelled `queue:conflict` or `queue:failed`, remove
   that label so the PR queues again (only when the user asked for the PR to
   go through the train).
+- A queued PR lands later. When you learn it has merged, remove your worktree
+  and local branch ([worktrees.md](worktrees.md#one-branch-at-a-time)).
 - Never start a second train for a repo that already has one (for example
   the ali-desktop timer for nix-config while the CronJob runs): both
   force-push `queue/train`.

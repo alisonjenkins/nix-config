@@ -9,6 +9,7 @@ displayName = "Magic VR Memory"
 authors = "alisonjenkins"
 description = '''
 Lowers the memory use of the Magic VR pack without changing what players see.
+One patch is a fix instead: Occultism's divination rod outlines the block it finds again.
 A dedicated server loads only the patches for shared code, such as world generation.
 Turn one patch off with config/magicvrmemory.properties or -Dmagicvrmemory.<patch>=false.
 '''

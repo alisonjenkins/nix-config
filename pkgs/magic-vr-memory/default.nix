@@ -64,6 +64,7 @@ let
     (modJar "kubejs")
     (modJar "ftb-chunks-forge")
     (modJar "ftb-library-forge")
+    (modJar "occultism")
   ];
 in
 stdenvNoCC.mkDerivation {
