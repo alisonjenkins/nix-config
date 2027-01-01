@@ -2172,11 +2172,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798811236,
-        "narHash": "sha256-MZzFIAPDA/S7xFlG+TOLTygAPlWazbffkl3Dsn7JlQ8=",
+        "lastModified": 1798827012,
+        "narHash": "sha256-HTCxHE/5wvFZlMjf/7/U5YfEA+gfAE7eXo7b1AW5oNY=",
         "owner": "alisonjenkins",
         "repo": "Thaumation",
-        "rev": "5ee322e39d59bf0d0fc6542445a9046ac3ea1358",
+        "rev": "0dd723c476c60761fb7f2c33bf65ebcd13b715bb",
         "type": "github"
       },
       "original": {
