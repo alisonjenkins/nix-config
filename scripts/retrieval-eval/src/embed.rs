@@ -26,6 +26,8 @@ pub enum Preset {
     GemmaQa,
     /// The symmetric "sentence similarity" prompt on both queries and documents.
     GemmaSim,
+    /// Instruction on the query only, plain documents (Harrier, Qwen3-Embedding).
+    Instruct,
 }
 
 impl Preset {
@@ -35,12 +37,15 @@ impl Preset {
             Self::Gemma => format!("task: search result | query: {query}"),
             Self::GemmaQa => format!("task: question answering | query: {query}"),
             Self::GemmaSim => format!("task: sentence similarity | query: {query}"),
+            Self::Instruct => format!(
+                "Instruct: Given a question or problem, retrieve notes that help with it\nQuery: {query}"
+            ),
         }
     }
 
     fn document(self, chunk: &Chunk) -> String {
         let text: String = match self {
-            Self::None => chunk.document(),
+            Self::None | Self::Instruct => chunk.document(),
             Self::Gemma | Self::GemmaQa => {
                 format!("title: {} | text: {}", chunk.title, chunk.text)
             }
@@ -56,7 +61,7 @@ impl Preset {
     /// can share one vector cache.
     pub fn doc_format(self) -> &'static str {
         match self {
-            Self::None => "plain-doc",
+            Self::None | Self::Instruct => "plain-doc",
             Self::Gemma | Self::GemmaQa => "gemma-doc",
             Self::GemmaSim => "gemma-sim-doc",
         }
@@ -96,9 +101,10 @@ impl FromStr for EmbedderSpec {
             "gemma" => Preset::Gemma,
             "gemma-qa" => Preset::GemmaQa,
             "gemma-sim" => Preset::GemmaSim,
+            "instruct" => Preset::Instruct,
             _ => {
                 return Err(fail(
-                    "preset must be `none`, `gemma`, `gemma-qa` or `gemma-sim`",
+                    "preset must be `none`, `gemma`, `gemma-qa`, `gemma-sim` or `instruct`",
                 ))
             }
         };
