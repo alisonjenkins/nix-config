@@ -1190,11 +1190,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798374655,
-        "narHash": "sha256-3PUiWNRQSuNEdjE2di4lgA2ByCunPdsGIsduA3jzLn4=",
+        "lastModified": 1798801561,
+        "narHash": "sha256-oDX3jnkCo9R+SIFbRQFmDzDHBiS/7HRTtekMlEyEMRk=",
         "owner": "alisonjenkins",
         "repo": "nix-selinux",
-        "rev": "1e7d9a4e7396be49c00fa578e1b73df4f18eccbe",
+        "rev": "e6e008f051742ccda115e1bf02c730771a8ae4ff",
         "type": "github"
       },
       "original": {
