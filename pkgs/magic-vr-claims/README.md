@@ -15,6 +15,7 @@ Without it, these items change blocks inside another team's claim:
 | Dimensional Cutter | Every portal and frame block. One protected block refuses the whole cut | The player using the cutter |
 | Mobilizer | Each step, before it picks anything up. It turns round as at a wall | The claim the Mobilizer stands in |
 | Remote Placer | The spot it places in. A refusal keeps the block in the placer | The claim the placer stands in |
+| Awakened Ichorcloth Boots | Each block they turn to grass | The player wearing them |
 
 Nothing is used up, lost or copied when a change is refused.
 

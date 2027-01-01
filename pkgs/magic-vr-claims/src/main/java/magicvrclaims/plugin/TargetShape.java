@@ -40,6 +40,9 @@ public final class TargetShape {
                             "net/minecraft/world/item/BlockItem", "place",
                             "(Lnet/minecraft/world/item/context/BlockPlaceContext;)"
                                     + "Lnet/minecraft/world/InteractionResult;", 1))),
+            Map.entry("IchorArmorItemMixin", List.of(
+                    new Call("tick", "(Lnet/minecraft/world/entity/player/Player;L" + SERVER_LEVEL + ";)V",
+                            SERVER_LEVEL, "setBlockAndUpdate", SET_BLOCK, 1))),
             Map.entry("ImbuedFireBlockMixin", List.of(
                     fireTick("setBlockAndUpdate", SET_BLOCK, 2),
                     fireTick("playSound", "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;"

@@ -8,6 +8,7 @@
     "DimensionalCutterItemMixin",
     "DislocateEffectMixin",
     "DislocatorBlockEntityMixin",
+    "IchorArmorItemMixin",
     "ImbuedFireBlockMixin",
     "MobilizerBlockEntityMixin",
     "PortalRiftEntityMixin",
