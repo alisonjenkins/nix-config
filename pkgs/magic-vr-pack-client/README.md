@@ -124,7 +124,7 @@ Updates replace these.
 - `ftbquests/`: the quest book (Archmage Veyla's guide), the same one the server ships.
 - `l2configs/l2hostility-server.toml`: L2 Hostility with per-section difficulty off (`allowSectionDifficulty = false`), the same file the server ships.
 - `thaumaturge-common.toml`: Thaumaturge with no Crimson Cult patrols (`crimsonPatrolChance = 0.0`) and rare fixed Crimson portals in new land (`crimsonPortalRarity = 600`), the same file the server ships.
-- `thaumaturgictinkerer-common.toml`: Thaumaturgic Tinkerer without KAMI, its endgame tier (`kami = false`), the same file the server ships. Keep it the same as the server's: the switch decides which items exist. Turning KAMI on later is safe; turning it off again deletes its items from the world.
+- `thaumaturgictinkerer-common.toml`: Thaumaturgic Tinkerer with KAMI, its endgame tier, on (`kami = true`), the same file the server ships. Keep it the same as the server's: the switch decides which items exist. Turning KAMI off deletes its items from the world.
 - `betterdays-common.toml`: Better Days passes the night quickly while anyone sleeps, and crops, furnaces and other block entities catch up (`randomTickEffect` and `blockEntityEffect` set to `SLEEPING`), the same file the server ships.
 
 - `modernfix-mixins.properties`: ModernFix loads block and item models when they are needed (`mixin.perf.dynamic_resources=true`), which saves over 1 GB. An update also replaces any ModernFix options you set yourself.
