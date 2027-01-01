@@ -261,7 +261,7 @@
     # Minecraft mod in the magic VR pack. Newer version:
     # nix flake update thaumation
     thaumation = {
-      url = "github:alisonjenkins/Thaumation/playable";
+      url = "github:alisonjenkins/Thaumation/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

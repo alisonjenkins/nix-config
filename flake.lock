@@ -2181,7 +2181,7 @@
       },
       "original": {
         "owner": "alisonjenkins",
-        "ref": "playable",
+        "ref": "main",
         "repo": "Thaumation",
         "type": "github"
       }
