@@ -417,6 +417,19 @@
         {
           "rev": "aa0a6b14241f00d344e1a56a9992a61be71b335a",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "0a8b6a3c81b1f10d5a1647229df97e0fbf57a421",
+          "first_seen": "2027-01-01"
+        }
+      ]
+    },
+    "iets": {
+      "source": "github:numtide/iets",
+      "seen": [
+        {
+          "rev": "d694b8524636cd7097a81709541d2d13e635d905",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -743,6 +756,10 @@
         {
           "rev": "e5d94979fb391482fa77bfc644cd4ead7cf256e8",
           "first_seen": "2026-12-26"
+        },
+        {
+          "rev": "c74322744e8e291a9c1c38f5046e2aed440e408a",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -800,6 +817,10 @@
         {
           "rev": "d53962be76d4a0852b24401eb6c65904cfb3b7fb",
           "first_seen": "2026-12-29"
+        },
+        {
+          "rev": "1f935ac7edd18a3a189d8e9cd81c19e7525dedd4",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -865,6 +886,10 @@
         {
           "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "32495c760d5d963a175b0048d9447612acc3574f",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -1018,6 +1043,10 @@
         {
           "rev": "b0e7b7044655e7851d8b936ea998b273fac85859",
           "first_seen": "2026-12-31"
+        },
+        {
+          "rev": "1e83e8e5beccf2eef383524261d1558225a3d083",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -1083,6 +1112,10 @@
         {
           "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
           "first_seen": "2026-12-30"
+        },
+        {
+          "rev": "32495c760d5d963a175b0048d9447612acc3574f",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -1275,6 +1308,10 @@
         {
           "rev": "1da7c408fbd34a815b65dc43bbe3d7e399c6338e",
           "first_seen": "2026-12-29"
+        },
+        {
+          "rev": "232ae079548e116cb886b84da1b94269efce79ac",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -1428,6 +1465,10 @@
         {
           "rev": "67d1a4de84bec7ceb3fd8c005ee51fc15d13efb7",
           "first_seen": "2026-12-31"
+        },
+        {
+          "rev": "d12807574185a8207fdff04042952be8356c96ec",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -1546,6 +1587,10 @@
         {
           "rev": "2394aa5b84cffd83f97de233ad169c81af8c19e0",
           "first_seen": "2026-12-31"
+        },
+        {
+          "rev": "3e8afb5d7eff56aff2ebb876e6b8459764eea8af",
+          "first_seen": "2027-01-01"
         }
       ]
     },
@@ -1615,6 +1660,10 @@
         {
           "rev": "52562cde11da54f2e0c66aa21451d95f8f3d5e6c",
           "first_seen": "2026-11-23"
+        },
+        {
+          "rev": "14d9609ba90d5ec4e18f1ac3af90810de786eed3",
+          "first_seen": "2027-01-01"
         }
       ]
     },
