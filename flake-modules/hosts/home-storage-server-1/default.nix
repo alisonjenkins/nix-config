@@ -835,7 +835,11 @@ in {
               mail.enable = true;
               wall.enable = true;
             };
-            defaults.monitored = "-a -o on -s (S/../.././02|L/../../6/03)";
+            # Short test daily at 02:00. Long test monthly, as each one reads the
+            # whole disk. ":036" starts each disk 36 h after the one before, from
+            # the 1st at 03:00, so the biggest disk (31 h) ends before the next
+            # starts. That spreads 19 disks over 27 days.
+            defaults.monitored = "-a -o on -s (S/../.././02|L/../01/./03:036)";
           };
 
           # NFS Server - runs alongside Samba for performance comparison
