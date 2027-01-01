@@ -34,6 +34,10 @@ Lives in the **`helldivers2-modding`** skill (`.claude/skills/helldivers2-moddin
 
 `modules.worktreeTidy` (`home/modules/worktree-tidy`, on for ali-desktop) runs `tidy-worktrees` once a day. It fetches every repo under `~/git` that has linked worktrees, then removes the worktrees and local branches whose work is on the default branch (`pkgs/worktree-tidy`). `tidy-worktrees --list ~/git` previews it, and `journalctl --user -u worktree-tidy` shows what it did. Why, and what it leaves alone: ADR 0081.
 
+## Claude scratch files
+
+`modules.claudeScratch` (`modules/claude-scratch`, on for ali-desktop) keeps Claude Code's scratch files on disk instead of the tmpfs root, through `CLAUDE_CODE_TMPDIR`. At boot, before logins, it removes session folders in which nothing changed for 3 days. `journalctl -u claude-scratch-clean` shows what it did. Why: ADR 0086.
+
 ## Cloud kit
 
 `packages.<linux>.cloud-kit` (`pkgs/cloud-kit`, `flake-modules/cloud-kit.nix`) carries the personal skills, the curated anthropics/skills subset, the user-level CLAUDE.md mandates, the agents and the skills' tools into Claude cloud sessions. CI pushes it to cache.nixcache.org and records its store path as the `cloud-kit` release asset; the cloud environment's setup script reads that path, substitutes it and runs its bootstrap. Setup, limits and how to change what it ships: `docs/cloud-kit.md`.

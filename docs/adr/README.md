@@ -48,6 +48,7 @@ something is wrong.
 | [0083](0083-record-mains-host-evaluation-on-each-push.md) | Record main's host evaluation on each push, not only on merge trains | Accepted |
 | [0084](0084-evaluate-cve-scan-hosts-with-iets.md) | Evaluate the CVE scan's hosts with iets, falling back to Nix | Accepted |
 | [0085](0085-evaluate-the-pr-check-with-iets.md) | Evaluate the PR check with iets, falling back to Nix | Accepted |
+| [0086](0086-stop-ali-desktop-running-out-of-swap.md) | Stop ali-desktop running out of swap | Accepted |
 
 steam-command-runner has its own records in its repo, `docs/adr/`. Its
 [0007](https://github.com/alisonjenkins/steam-command-runner/blob/main/docs/adr/0007-streamed-games-skip-gamescope.md)
