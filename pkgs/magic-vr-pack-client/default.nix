@@ -1,4 +1,4 @@
-{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server, magic-vr-memory
+{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server, magic-vr-memory, thaumation
 , # Prism imports a pack under another name as a separate instance, so a test
   # build can sit beside the one in use.
   packName ? "magic-vr-pack"
@@ -106,6 +106,7 @@ stdenvNoCC.mkDerivation {
     '') shaderpacks}
 
     install -m644 ${magic-vr-memory}/${magic-vr-memory.filename} overrides/mods/${magic-vr-memory.filename}
+    install -m644 ${thaumation}/${thaumation.filename} overrides/mods/${thaumation.filename}
     # ModernFix loads block and item models on demand instead of keeping them all.
     install -m644 ${./modernfix-mixins.properties} overrides/config/modernfix-mixins.properties
 
