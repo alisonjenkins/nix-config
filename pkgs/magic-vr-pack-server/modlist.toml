@@ -69,6 +69,11 @@ curseforge = 1837090
 group = "magic"
 side = "client"
 
+# Thaumic Decoration: no re-hosting, launchers must fetch it from CurseForge.
+[[mod]]
+curseforge = 1358460
+group = "magic"
+
 # Ars Elemental
 [[mod]]
 curseforge = 561470
@@ -549,6 +554,10 @@ side = "client"
 # --- core-libs listed by hand ---
 # CurseForge mods carry no dependency metadata, and some Modrinth projects
 # omit a required dep or mislabel a common library as client-only.
+
+[[mod]]
+curseforge = 1843707            # Amalgam Lib, for Thaumic Decoration; same no re-hosting terms
+group = "core-libs"
 
 [[mod]]
 modrinth = "architectury-api"   # FTB mods (CurseForge)
