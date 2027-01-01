@@ -14,8 +14,8 @@
     "node": "^22.19.0 || ^24.11.0 || >=26.0.0"
   },
   "dependencies": {
-    "@babel/parser": "8.1.7",
-    "@babel/types": "8.1.6",
+    "@babel/parser": "8.1.9",
+    "@babel/types": "8.1.8",
     "@clack/prompts": "1.9.0",
     "@electron/asar": "4.3.4",
     "@jridgewell/trace-mapping": "0.3.31",
@@ -45,7 +45,7 @@
     "smol-toml": "1.9.1",
     "stream-json": "3.9.0",
     "write-file-atomic": "8.0.0",
-    "ws": "8.23.2",
+    "ws": "8.23.4",
     "zod": "4.6.7",
     "evmole": "0.10.2",
     "yaml": "2.9.1"

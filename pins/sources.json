@@ -73,6 +73,11 @@
       "tier": "established"
     },
     {
+      "match": "github:numtide/iets",
+      "tier": "individual-code",
+      "note": "New evaluator, run by the CVE gate: a wrong evaluation could hide a vulnerability."
+    },
+    {
       "match": "github:cachix/*",
       "tier": "established"
     },

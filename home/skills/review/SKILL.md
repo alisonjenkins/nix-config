@@ -22,10 +22,10 @@ Ranked most severe first. Correctness beats style, always.
 Load the `programming` skill before judging anything: its general rules,
 the per-language file for the language under review, and the by-concern files
 that apply (`defensive.md`, `concurrency.md`, `security.md`,
-`observability.md`, `performance.md`). A convention documented there is not a
-style opinion; treat a violation as any other rubric finding, at the severity
-the rule implies. Full wording: [rubric.md](rubric.md). For existing code with
-no diff, see [codebase-audit.md](codebase-audit.md).
+`observability.md`), plus the `optimisation` skill for a speed or memory
+claim. A convention documented there is not a style opinion; treat a violation
+as any other rubric finding, at the severity the rule implies. Full wording: [rubric.md](rubric.md). For
+existing code with no diff, see [codebase-audit.md](codebase-audit.md).
 
 ## Rubric
 

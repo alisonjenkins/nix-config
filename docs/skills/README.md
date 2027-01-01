@@ -34,12 +34,19 @@ history.
 |---|---|---|
 | [0001](nix/adr/0001-detect-input-system-and-gate-tack.md) | A nix family skill whose inputs workflow detects flake.lock or tack before acting | Accepted |
 
+## optimisation
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](optimisation/adr/0001-give-performance-work-its-own-family.md) | Give performance work its own family, measured first | Accepted |
+
 ## programming
 
 | # | Decision | Status |
 |---|---|---|
 | [0001](programming/adr/0001-derive-the-dev-shell-from-the-package.md) | Derive the dev shell from the package, not a second input list | Accepted |
 | [0002](programming/adr/0002-keep-the-blood-entry-thin.md) | Keep the Blood entries thin and send readers to `blood guide` | Accepted |
+| [0003](programming/adr/0003-prefer-the-mold-linker.md) | Prefer the mold linker | Accepted |
 
 ## testing
 

@@ -43,7 +43,7 @@ below, or the baseline digest (`cc-obs-query digest --baseline --since 7d`).
 | cache-hit-low-sessions | Sessions with a low cache hit ratio | Find what invalidates the cache (editing early context, timeouts) |
 | subagent-overhead | Sub-agent types using the most tokens | Do the task inline or use a lighter agent type |
 | memory-injected-ignored | Recall services matching on under half of requests | Raise the recall floor |
-| compaction-frequency | Frequent compaction | Smaller tool outputs, earlier delegation |
+| compaction-frequency | Frequent compaction | Check the window first (see "Choosing the compaction window"), then smaller tool outputs, earlier delegation |
 | recall-failures | Recall errors | Fix the embedder, not the prompt |
 | agent-run-length | Sessions and sub-agents with 100 or more API requests (`top session --by requests`; needs the ledger's `cc_obs_ledger_requests_total`) | Cap or split a runaway agent, delegate in smaller steps |
 | agent-context-growth | Sessions and sub-agents whose context grew 200k or more from the first turn to the largest (`top session --by context-growth`) | Compact or restart earlier, return summaries from sub-agents |
@@ -68,6 +68,24 @@ One per finding, in `docs/token-efficiency/decisions/NNNN-slug.md` (front matter
 the host, the baseline figure and unit. Do not write `outcome` yourself on the day;
 a later review measures it with `cc-obs-query compare <question> --a <before> --b <after>`
 and proposes `effective`, `ineffective` or `inconclusive`.
+
+A decision about a recurring setting needs a rate as its metric, such as requests per
+compaction. A single session id stops moving when that session ends, so no later review can
+measure it.
+
+## Choosing the compaction window
+
+A small window is not always cheaper. Each compaction rewrites the cache, and a window close
+to the context left after a compaction makes sessions compact every few requests.
+
+    room   = sqrt(2 * growth per request * cost per compaction / cache-read price per token)
+    window = context after compaction + room + what the harness keeps free (about 32k)
+
+Take the three inputs from the transcripts of the host the setting is for. Hosts differ, so
+a shared value can suit one and hurt another. Measure again when the main model, the tool
+set or the harness changes: on ali-desktop the same window went from about 31 requests per
+compaction to 8 when the main model changed. The formula is a model, so confirm it
+with a week of real figures (decision 0023).
 
 ## Lessons from the first manual review (2026-10-16, ali-desktop)
 

@@ -11,7 +11,7 @@ the per-language file for whatever language is under review, and whichever
 by-concern files apply to what the code does (`defensive.md` for input and
 error paths, `concurrency.md` for anything threaded or async, `security.md`
 for untrusted input or secrets, `observability.md` for logging/tracing,
-`performance.md` for a claimed optimisation, SIMD, or a benchmark). A
+the `optimisation` skill for a claimed optimisation, SIMD, or a benchmark). A
 convention documented there (no `unwrap()` outside tests, one error enum
 per fallible function, structured log fields, profile-then-benchmark before
 a perf change) is not a style opinion; treat a violation as any other

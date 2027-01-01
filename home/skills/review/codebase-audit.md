@@ -53,7 +53,7 @@ existing code instead of new lines, weighted toward what a lint cannot catch:
   "optimized" or "faster" with no benchmark, a hand-rolled `time.time()`
   loop instead of a real harness, SIMD or manual vectorization with no
   comment on the aliasing/alignment assumption that makes it sound —
-  `performance.md`.
+  the `optimisation` skill.
 - **Domain primitives collapsed into bare types** — `defensive.md`'s
   "distinct domain concepts" rule and its per-language mechanism.
 

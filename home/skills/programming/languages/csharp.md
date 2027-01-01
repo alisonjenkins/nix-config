@@ -23,6 +23,8 @@ say which.
   `msbuild -version` reports only the installed SDK/MSBuild version, not what
   the project targets, so it says nothing about which features this project
   can use.
+- Native AOT (`PublishAot`) on Linux: prefer mold through `LinkerFlavor`; see
+  `../linking.md`.
 
 ## Guard rails (mandatory)
 - **`<Nullable>enable</Nullable>`** in every `.csproj` that can have it
@@ -121,6 +123,7 @@ say which.
   `../observability.md`.
 
 ## Performance
-- Profiling/benchmarking/zero-copy tools: see `../performance.md`'s tool
-  table first. Never a hand-rolled `Stopwatch` loop for benchmarking; it
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a C# file. Never a hand-rolled `Stopwatch` loop for
+  benchmarking; it
   misses the JIT warm-up and GC effects a real harness accounts for.

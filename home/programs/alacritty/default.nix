@@ -11,7 +11,7 @@
   ];
 
   home.file =
-    if config.programs.alacritty.enable && pkgs.stdenv.hostPlatform.isLinux && !builtins.pathExists /etc/NIXOS
+    if config.programs.alacritty.enable && config.targets.genericLinux.enable
     then {
       ".local/share/applications/Alacritty.desktop".text = ''
         [Desktop Entry]

@@ -53,6 +53,8 @@ jobs:
           - .#nixosConfigurations.home-k8s-server-1.config.system.build.toplevel
           - .#nixosConfigurations.home-kvm-hypervisor-1.config.system.build.toplevel
           - .#nixosConfigurations.home-storage-server-1.config.system.build.toplevel
+          # The CVE scan and PR check substitute iets and never build it.
+          - .#packages.x86_64-linux.iets
     permissions:
       contents: read
       id-token: write
@@ -87,10 +89,10 @@ jobs:
             echo "All derivations are cached — skipping build"
           fi
       - name: Install niks3
-        if: steps.dry-run.outputs.needs_build == 'true'
+        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         run: .github/scripts/install-niks3.sh
       - name: Build and push to cache in parallel
-        if: steps.dry-run.outputs.needs_build == 'true'
+        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         env:
           NIKS3_TOKEN: ${{ secrets.NIKS3_TOKEN }}
         run: |

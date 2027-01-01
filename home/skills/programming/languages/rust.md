@@ -9,8 +9,10 @@
   `flake.nix`, run `nix develop` before `cargo`.
 - `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are the
   bar; run both before claiming a change is done.
-- Profiling/benchmarking/SIMD/zero-copy tools: see `../performance.md`'s
-  tool table first.
+- Prefer the mold linker on Linux and macOS (beta there); config and traps
+  in `../linking.md`.
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a Rust file.
 - rust-analyzer only analyses crates it finds from the session's working
   directory. A crate not at that root (seen two levels down) had working
   `documentSymbol` but empty `hover`/`definition`; see `../lsp.md`.

@@ -19,11 +19,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1798616650,
-        "narHash": "sha256-IWoiNfVzO6FRM+AVM9ncsJpkqyb5LaDzVJXn5PSSkFg=",
+        "lastModified": 1798703224,
+        "narHash": "sha256-efLdKZxUJFJ22YBiF36/MubVh81ViDD8/mGeMjC1wwg=",
         "owner": "alisonjenkins",
         "repo": "neovim-nix-flake",
-        "rev": "3ded50f18026ddde8eb903e35db591d2b1719ad6",
+        "rev": "3b26cf0a6f3d31a72231d30355f1b44dbde1df63",
         "type": "github"
       },
       "original": {
@@ -157,6 +157,21 @@
     },
     "crane_2": {
       "locked": {
+        "lastModified": 1797626930,
+        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "crane_3": {
+      "locked": {
         "lastModified": 1793836618,
         "narHash": "sha256-TREenflwEjxOSq292FYwbc3kEm7TDRtXCZRNWEdjBmg=",
         "owner": "ipetkov",
@@ -170,7 +185,7 @@
         "type": "github"
       }
     },
-    "crane_3": {
+    "crane_4": {
       "locked": {
         "lastModified": 1798606803,
         "narHash": "sha256-r7jU7z5o2wDXeO22PmBfFRp/z1HHUij20sVSKat+RNI=",
@@ -185,7 +200,7 @@
         "type": "github"
       }
     },
-    "crane_4": {
+    "crane_5": {
       "locked": {
         "lastModified": 1760924934,
         "narHash": "sha256-tuuqY5aU7cUkR71sO2TraVKK2boYrdW3gCSXUkF4i44=",
@@ -814,6 +829,27 @@
         "type": "github"
       }
     },
+    "iets": {
+      "inputs": {
+        "crane": "crane_2",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798705254,
+        "narHash": "sha256-FMlnKHJraEHzu9hnuUD0qBBT+xU7g0/bPi/FCT/4Yjk=",
+        "owner": "numtide",
+        "repo": "iets",
+        "rev": "d694b8524636cd7097a81709541d2d13e635d905",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "iets",
+        "type": "github"
+      }
+    },
     "impermanence": {
       "inputs": {
         "home-manager": [
@@ -861,7 +897,7 @@
     },
     "lanzaboote": {
       "inputs": {
-        "crane": "crane_2",
+        "crane": "crane_3",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -1383,11 +1419,11 @@
     },
     "nixpkgs_master": {
       "locked": {
-        "lastModified": 1798359886,
-        "narHash": "sha256-8gE6vXNWIXb0sLfM0KnoM5artO/UIzLsyg2/ZXWsdgA=",
+        "lastModified": 1798449520,
+        "narHash": "sha256-yqvPE6VQdM9kFV/nKbE89wczZvpw0HcYdZh0WGozHvI=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "a13ed24200bf413fc8afd52bb8511babeb1282cc",
+        "rev": "e6379d581b217ed84d9ff944a37dc81c03edf8d2",
         "type": "github"
       },
       "original": {
@@ -1576,7 +1612,7 @@
     },
     "photon": {
       "inputs": {
-        "crane": "crane_3",
+        "crane": "crane_4",
         "flake-utils": "flake-utils_4",
         "nixpkgs": [
           "nixpkgs"
@@ -1584,11 +1620,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798636745,
-        "narHash": "sha256-ZtEEX2ALtsiOVYeno3I9fbIqG2esZ2OnLS089PcbLw4=",
+        "lastModified": 1798679388,
+        "narHash": "sha256-usF5NSa3VNP+rBYnm52yqD4O3Ep7clCUD0VsGUIKze4=",
         "owner": "alisonjenkins",
         "repo": "photon",
-        "rev": "2b032b49b3b1396aec12bbbee01dfa8d1e479f46",
+        "rev": "2394aa5b84cffd83f97de233ad169c81af8c19e0",
         "type": "github"
       },
       "original": {
@@ -1694,6 +1730,7 @@
         "framework-inputmodule-rs-flake": "framework-inputmodule-rs-flake",
         "haumea": "haumea",
         "home-manager": "home-manager",
+        "iets": "iets",
         "impermanence": "impermanence",
         "jovian-nixos": "jovian-nixos",
         "lanzaboote": "lanzaboote",
@@ -2193,7 +2230,7 @@
     },
     "tmux-sessionizer": {
       "inputs": {
-        "crane": "crane_4",
+        "crane": "crane_5",
         "flake-parts": "flake-parts_8",
         "nixpkgs": [
           "nixpkgs"

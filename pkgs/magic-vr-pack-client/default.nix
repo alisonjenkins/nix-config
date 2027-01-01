@@ -1,4 +1,4 @@
-{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server }:
+{ stdenvNoCC, lib, zip, jq, python3, magic-vr-pack-server, magic-vr-memory }:
 let
   server = magic-vr-pack-server;
   inherit (server) version neoforgeVersion minecraftVersion;
@@ -21,6 +21,34 @@ let
   nobleShaderpack = lib.findFirst (m: m.slug == "noble")
     (throw "magic-vr-pack-client: noble shaderpack missing") shaderpacks;
 
+  # MiB. JVM-ARGS.md has the same figure and arguments for other launchers.
+  # The soft limit is sized for an 8 GB PC. magic-vr-memory raises it at start
+  # on PCs with 16 GB or more, and to 6 GiB for singleplayer on every PC. It
+  # treats any other value as set by hand: keep PACK_LIMIT_BYTES in its
+  # SoftHeap.java the same.
+  heapMiB = 7168;
+  jvmArgs = [
+    "-XX:+UseZGC"
+    "-XX:+ZGenerational"
+    "-XX:SoftMaxHeapSize=3584m"
+    "-XX:ZUncommitDelay=30"
+    "-XX:-UseBASE64Intrinsics"
+  ];
+
+  # Prism applies this on import and on every update. On a fresh import the
+  # manifest's recommendedRam wins, so both must carry heapMiB.
+  instanceCfg = lib.generators.toINI { } {
+    General = {
+      ConfigVersion = "1.3";
+      InstanceType = "OneSix";
+      OverrideJavaArgs = true;
+      JvmArgs = lib.concatStringsSep " " jvmArgs;
+      OverrideMemory = true;
+      MinMemAlloc = 512;
+      MaxMemAlloc = heapMiB;
+    };
+  };
+
   manifest = builtins.toJSON {
     manifestType = "minecraftModpack";
     manifestVersion = 1;
@@ -31,9 +59,7 @@ let
     minecraft = {
       version = minecraftVersion;
       modLoaders = [ { id = "neoforge-${neoforgeVersion}"; primary = true; } ];
-      # MiB. Prism sets the max heap from this on a fresh import; JVM-ARGS.md
-      # has the same figure for everyone else.
-      recommendedRam = 10240;
+      recommendedRam = heapMiB;
     };
     files = map (m: { projectID = m.projectID; fileID = m.fileID; required = true; }) cfMods;
   };
@@ -55,8 +81,8 @@ stdenvNoCC.mkDerivation {
 
   nativeBuildInputs = [ zip jq python3 ];
 
-  passAsFile = [ "manifest" "modlistHtml" ];
-  inherit manifest modlistHtml;
+  passAsFile = [ "manifest" "modlistHtml" "instanceCfg" ];
+  inherit manifest modlistHtml instanceCfg;
 
   installPhase = ''
     runHook preInstall
@@ -66,6 +92,7 @@ stdenvNoCC.mkDerivation {
 
     jq . "$manifestPath" > manifest.json
     cp "$modlistHtmlPath" modlist.html
+    cp "$instanceCfgPath" instance.cfg
 
     ${lib.concatMapStrings (m: ''
       install -m644 "${m.jar}" "overrides/mods/${m.filename}"
@@ -73,6 +100,10 @@ stdenvNoCC.mkDerivation {
     ${lib.concatMapStrings (m: ''
       install -m644 "${m.jar}" "overrides/shaderpacks/${m.filename}"
     '') shaderpacks}
+
+    install -m644 ${magic-vr-memory}/${magic-vr-memory.filename} overrides/mods/${magic-vr-memory.filename}
+    # ModernFix loads block and item models on demand instead of keeping them all.
+    install -m644 ${./modernfix-mixins.properties} overrides/config/modernfix-mixins.properties
 
     # Same book as the server, so single-player worlds get it too.
     cp -r ${server}/config/ftbquests overrides/config/
@@ -128,7 +159,7 @@ stdenvNoCC.mkDerivation {
     # No version in the name: Prism finds the instance to update by zip name,
     # so a versioned one makes a new instance without the player's maps.
     zip -qr "$out/magic-vr-pack-client.zip" \
-      manifest.json modlist.html JVM-ARGS.md README.md overrides
+      manifest.json modlist.html instance.cfg JVM-ARGS.md README.md overrides
 
     runHook postInstall
   '';

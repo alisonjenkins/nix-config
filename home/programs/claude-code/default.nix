@@ -170,11 +170,13 @@ let
       --replace-fail '@specify@' '${lib.getExe pkgs.spec-kit}'
   '';
 
-  # Merge skill directories from three sources: the curated anthropics/skills
-  # subset (anthropic-skills.nix, shared with the cloud-kit package), the
-  # runtime-agnostic families in home/skills/, and the skill-shipping packages
-  # (caveman, claude-statusbar, spec-kit).
+  # Merge skill directories from four sources: the curated anthropics/skills
+  # subset (anthropic-skills.nix, shared with the cloud-kit package),
+  # hire-your-mck (hire-your-mck.nix), the runtime-agnostic families in
+  # home/skills/, and the skill-shipping packages (caveman, claude-statusbar,
+  # spec-kit).
   anthropicSkillsFarm = pkgs.callPackage ./anthropic-skills.nix { };
+  hireYourMckFarm = pkgs.callPackage ./hire-your-mck.nix { };
   # Locally-authored skills live at home/skills/, not under this module: they
   # carry agentskills.io spec frontmatter only and are linked into opencode too,
   # so no single agent runtime owns them. flake.lib.skills auto-discovers that
@@ -210,6 +212,7 @@ let
     name = "claude-code-skills";
     paths = [
       anthropicSkillsFarm
+      hireYourMckFarm
       sharedSkillsFarm
       "${cavemanPkg}/skills"
       "${claudeStatusbarPkg}/share/claude-statusbar/skills"
@@ -539,7 +542,7 @@ in
       alwaysThinkingEnabled = true;
 
       # Tokens, capped at the model's window: pulls compaction forward on 1M-window models.
-      autoCompactWindow = 200000;
+      autoCompactWindow = 350000;
 
       # Sonnet always, including plan mode: it is the fastest model that
       # isn't Haiku, and Haiku can't run auto mode. Everything Sonnet cannot
@@ -576,7 +579,7 @@ in
       #   token-efficiency -> mcp-builder
       #   delegation -> local-llm-setup, cavecrew
       #   review    -> security
-      #   documents -> slack-gif-creator
+      #   documents -> slack-gif-creator, hire-your-mck
       # "user-invocable-only" removes a skill from the model's listing but keeps
       # it in the / menu: for skills only the user ever starts. Skill-doctor on
       # 2026-10-27 showed the model had invoked none of these on either machine
@@ -588,6 +591,7 @@ in
         xlsx = "name-only";
         doc-coauthoring = "name-only";
         internal-comms = "name-only";
+        hire-your-mck = "name-only";
         frontend-design = "name-only";
         web-artifacts-builder = "name-only";
         webapp-testing = "name-only";
