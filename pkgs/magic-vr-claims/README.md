@@ -16,6 +16,7 @@ Without it, these items change blocks inside another team's claim:
 | Mobilizer | Each step, before it picks anything up. It turns round as at a wall | The claim the Mobilizer stands in |
 | Remote Placer | The spot it places in. A refusal keeps the block in the placer | The claim the placer stands in |
 | Awakened Ichorcloth Boots | Each block they turn to grass | The player wearing them |
+| Placement Mirror | Each block it places. Protected spots are skipped and use nothing up | The player using the mirror |
 
 Nothing is used up, lost or copied when a change is refused.
 

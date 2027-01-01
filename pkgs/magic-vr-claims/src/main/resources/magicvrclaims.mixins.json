@@ -11,6 +11,7 @@
     "IchorArmorItemMixin",
     "ImbuedFireBlockMixin",
     "MobilizerBlockEntityMixin",
+    "PlacementMirrorItemMixin",
     "PortalRiftEntityMixin",
     "ReinforcedPhialItemMixin",
     "RemotePlacerBlockEntityMixin"
