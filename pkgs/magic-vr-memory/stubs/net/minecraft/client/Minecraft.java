@@ -5,6 +5,7 @@ public class Minecraft extends net.minecraft.util.thread.ReentrantBlockableEvent
     private static final int MAX_TICKS_PER_UPDATE = 10;
     public static final java.lang.String UPDATE_DRIVERS_ADVICE = "Please make sure you have up-to-date drivers (see aka.ms/mcdriver for instructions).";
     public Minecraft(net.minecraft.client.main.GameConfig arg0) { super((java.lang.String) null); throw new AssertionError(); }
+    public static net.minecraft.client.Minecraft getInstance() { throw new AssertionError(); }
     public void close() { throw new AssertionError(); }
     public void resizeDisplay() { throw new AssertionError(); }
     public void cursorEntered() { throw new AssertionError(); }

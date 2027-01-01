@@ -61,6 +61,8 @@ public final class MixinTable {
             Map.entry("DerivedComponentMapMixin", new Entry("owo", List.of(Switches.OWO_DERIVED_MAPS))),
             Map.entry("ItemStackWrapperMixin", new Entry("owo", List.of(Switches.OWO_SKIP_WRAPPER))),
             Map.entry("WoodcutterRecipesMixin", new Entry("hexerei", List.of(Switches.WOODCUTTER_RECIPES))),
+            Map.entry("ClientBackpackShapesMixin",
+                    new Entry("sophisticatedbackpacks", List.of(Switches.LAZY_BACKPACK_SHAPES))),
             Map.entry("NormalizedTypedItemStackMixin", new Entry("jei", List.of(Switches.JEI_PATCH_POOL))),
             Map.entry("JeiStarterMixin", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("TypedItemStackAccessor", new Entry("jei", List.of(Switches.JEI_START_CACHE))),

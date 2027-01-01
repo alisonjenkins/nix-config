@@ -11,6 +11,7 @@ public abstract class BlockBehaviour implements net.minecraft.world.flag.Feature
         public net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(net.minecraft.world.level.BlockGetter arg0, net.minecraft.core.BlockPos arg1) { throw new AssertionError(); }
         public boolean canOcclude() { throw new AssertionError(); }
         public net.minecraft.world.phys.shapes.VoxelShape getOcclusionShape(net.minecraft.world.level.BlockGetter arg0, net.minecraft.core.BlockPos arg1) { throw new AssertionError(); }
+        public net.minecraft.world.phys.shapes.VoxelShape getShape(net.minecraft.world.level.BlockGetter arg0, net.minecraft.core.BlockPos arg1) { throw new AssertionError(); }
         public net.minecraft.world.phys.shapes.VoxelShape getFaceOcclusionShape(net.minecraft.world.level.BlockGetter arg0, net.minecraft.core.BlockPos arg1, net.minecraft.core.Direction arg2) { throw new AssertionError(); }
     }
     public static class Properties {

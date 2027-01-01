@@ -30,6 +30,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `lazyResourcePaths` | NeoForge | Keeps a resource's name instead of a resolved path, and resolves it on open. |
 | `blockStateShapes` | MoreCulling | Shares equal culling shapes between block states. |
 | `lazyCullingShapes` | MoreCulling | Works out a block state's culling shapes when it is first drawn. MoreCulling does it for every state in the game before the title screen. |
+| `lazyBackpackShapes` | Sophisticated Backpacks | Works out a placed backpack's outline when a player first points at it. The mod does it for every facing and upgrade of each backpack before the title screen. The outline is the same. |
 | `dhLight` | Distant Horizons | Starts each lighting stack small and lets it grow. |
 | `dhTextureCache` | Distant Horizons | Drops a block's cached texture once the block is registered. |
 | `dhChunkHash` | Distant Horizons | Hashes a chunk position without creating temporary objects. The result is the same. |

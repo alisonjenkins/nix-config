@@ -13,6 +13,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +25,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import magicvrmemory.core.ChunkPosHash;
+import magicvrmemory.core.LazyMap;
 import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.MixinTreePlan;
 import magicvrmemory.core.MixinTreePlan.Candidate;
@@ -57,6 +59,7 @@ public final class LogicTest {
         mixinTreeTests();
         poolTests();
         lazyStackTests();
+        lazyMapTests();
         nameTests();
         trustedTests();
         chunkPosHashTests();
@@ -176,7 +179,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 36 patches", Switches.PATCHES.length == 36);
+        check("switch: 37 patches", Switches.PATCHES.length == 37);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -356,7 +359,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 46 mixin classes listed", MixinTable.names().size() == 46);
+        check("table: 47 mixin classes listed", MixinTable.names().size() == 47);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(
@@ -466,6 +469,28 @@ public final class LogicTest {
         };
         List<String> fallback = LazyStackList.compact(input, mismatched);
         check("lazy: rebuild mismatch returns the original list", fallback == input);
+    }
+
+    // ---- map that works values out on demand -----------------------------
+
+    private static void lazyMapTests() {
+        List<String> asked = new ArrayList<>();
+        List<Throwable> failures = new ArrayList<>();
+        Map<String, String> map = new LazyMap<>(key -> {
+            asked.add(key);
+            if (key.equals("bad")) {
+                throw new IllegalStateException(key);
+            }
+            return key.equals("none") ? null : key + "!";
+        }, failures::add);
+        check("lazy map: nothing worked out up front", asked.isEmpty() && map.isEmpty());
+        check("lazy map: works a value out when asked", "a!".equals(map.get("a")));
+        check("lazy map: second read gives the same object", map.get("a") == map.get("a"));
+        check("lazy map: a null result reads as missing", map.get("none") == null && map.get("none") == null);
+        check("lazy map: a failure reads as missing", map.get("bad") == null && map.get("bad") == null);
+        check("lazy map: a failure is reported once", failures.size() == 1);
+        check("lazy map: each key worked out once", asked.equals(List.of("a", "none", "bad")));
+        check("lazy map: holds only the values found", map.equals(Map.of("a", "a!")));
     }
 
     // ---- reflection names (non-Minecraft owners) -------------------------

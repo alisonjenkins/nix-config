@@ -140,6 +140,7 @@ Each of its patches has a switch. If something looks wrong, create `config/magic
 | `geckoDedup=false` | Boss, armour and creature animations |
 | `dhLight=false`, `dhTextureCache=false` | Distant Horizons terrain light and colour |
 | `jeiLazyStacks=false`, `jeiPatchPool=false`, `jeiStartCache=false`, `jeiFocusLists=false` | Recipe viewer |
+| `lazyBackpackShapes=false` | Outline of a placed backpack |
 | `blockStateShapes=false`, `lazyCullingShapes=false` | Missing or see-through block faces |
 | `lazyResourcePaths=false` | Missing textures, sounds or models |
 | `owoDerivedMaps=false` | Item tooltips and item data |

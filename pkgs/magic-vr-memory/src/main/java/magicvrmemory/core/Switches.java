@@ -52,6 +52,7 @@ public final class Switches {
     public static final String OWO_SKIP_WRAPPER = "owoSkipWrapper";
     public static final String NAMESPACED_RULES = "namespacedRules";
     public static final String WOODCUTTER_RECIPES = "woodcutterRecipes";
+    public static final String LAZY_BACKPACK_SHAPES = "lazyBackpackShapes";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -73,6 +74,7 @@ public final class Switches {
         OWO_SKIP_WRAPPER,
         NAMESPACED_RULES,
         WOODCUTTER_RECIPES,
+        LAZY_BACKPACK_SHAPES,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

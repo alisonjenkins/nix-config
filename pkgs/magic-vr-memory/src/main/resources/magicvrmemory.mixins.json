@@ -36,7 +36,8 @@
     "jei.JeiStarterMixin",
     "jei.NormalizedTypedItemStackMixin",
     "jei.TypedItemStackAccessor",
-    "kubejs.HttpServerIdleMixin"
+    "kubejs.HttpServerIdleMixin",
+    "backpacks.ClientBackpackShapesMixin"
   ],
   "server": [],
   "mixins": [
