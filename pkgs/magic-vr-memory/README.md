@@ -1,8 +1,16 @@
 # magic-vr-memory
 
-A client-only NeoForge mod that lowers the memory use of the magic-vr-pack client.
+A NeoForge mod that lowers the memory use of the magic-vr-pack client and server.
 It frees or shares data that the game and its mods hold more than once.
 It changes no other mod's jar, and players should see no difference.
+
+## On a dedicated server
+
+A server loads only the patches for code that it shares with the client: `lazyResourcePaths`,
+`faceKeys`, `pathChars`, `densitySums`, `splinePoints`, `fluidHooks`, `fluidHorizontal`,
+`templatePositions`, `namespacedRules`, `owoDerivedMaps` and `owoSkipWrapper`.
+It keeps its own heap limit. The mod adds no blocks, items or network messages, so clients
+can join with or without it.
 
 ## Turn a patch off
 
