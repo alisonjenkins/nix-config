@@ -1,4 +1,4 @@
-# 0077. Share one cargo jobserver, and fit the poll guard to sub-agents
+# 0086. Share one cargo jobserver, and fit the poll guard to sub-agents
 
 - Status: Accepted
 - Date: 2026-12-19
