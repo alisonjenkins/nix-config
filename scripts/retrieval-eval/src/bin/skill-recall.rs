@@ -164,10 +164,10 @@ fn semantic_scores(
     timeout: Duration,
 ) -> Result<Vec<(String, f64)>> {
     let mut embedder = Embedder::with_budget(cli.embedder.clone(), timeout);
-    let identity = embedder
-        .cache_identity()
-        .context("ask the server for its model")?;
-    let (cache, discarded) = VectorCache::load_checked(&cli.cache, &identity)?;
+    let embedded = embedder
+        .embed_query(query)
+        .context("ask the server to embed the prompt")?;
+    let (cache, discarded) = VectorCache::load_checked(&cli.cache, &embedded.identity)?;
     let stats = embedder.load_cached(chunks, &cache);
     if stats.missing > 0 {
         warn!(
@@ -186,7 +186,7 @@ fn semantic_scores(
         // a new setup starting up, not an unavailable server.
         return Ok(Vec::new());
     }
-    Ok(embedder.search(query)?)
+    Ok(embedder.rank_embedded(&embedded)?)
 }
 
 /// A hook that cannot reach the server (restarting, crashed, not started yet) still
