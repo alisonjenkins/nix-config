@@ -16,7 +16,7 @@ Without it, these Thaumaturgic Tinkerer items change blocks inside another team'
 | Mobilizer | Each step, before it picks anything up. It turns round as at a wall | The claim the Mobilizer stands in |
 | Remote Placer | The spot it places in. A refusal keeps the block in the placer | The claim the placer stands in |
 | Awakened Ichorcloth Boots | Each block they turn to grass | The player wearing them |
-| Placement Mirror | Each block it places. Protected spots are skipped and use nothing up | The player using the mirror |
+| Placement Mirror | The spot each block is placed in. Protected spots are skipped and use nothing up | The player using the mirror |
 | Smelting focus | The block it smelts | The casting player |
 | Aqua effect | Each lava block it turns to obsidian | The player with the effect |
 
@@ -30,6 +30,10 @@ Thaumic Decoration puts several small pieces in one block, using Amalgam Lib. Th
 
 Nothing is used up, lost or copied when a change is refused.
 
+The Remote Placer and the Placement Mirror check only the spot a block is placed in. So the second half of
+a bed, or of another item that fills more than one block, can still cross the edge of a claim. FTB Chunks
+has the same gap when a player places a bed by hand.
+
 ## The rule
 
 - For a player, the mod asks FTB Chunks the same question as for breaking or placing a block.
@@ -39,7 +43,8 @@ Nothing is used up, lost or copied when a change is refused.
   team that has its team's owner as an ally.
 - So fire, a rift or a dislocator on **unclaimed** land can't change your own claim. Put it inside the claim.
 
-`fire_spread_protection` does not matter here: Imbued Fire never enters another team's claim.
+`fire_spread_protection` does not matter here: Imbued Fire follows the rule above whatever it is set to.
+So it enters another team's claim only if that claim is open to everyone, or open to its allies and the fire's team is one.
 
 Stormbreaker's rupture needs no check here. FTB Chunks already stops its blast and fire inside a claim.
 
