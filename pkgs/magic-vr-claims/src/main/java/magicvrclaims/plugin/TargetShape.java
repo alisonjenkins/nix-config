@@ -17,6 +17,8 @@ public final class TargetShape {
     private static final String CAST_CONTEXT = "Lcom/leclowndu93150/thaumaturge/api/spell/cast/CastContext;";
     private static final String LIVING_ENTITY = "Lnet/minecraft/world/entity/LivingEntity;";
     private static final String BLOCK_MOVER = "com/thaumaturgictinkerer/device/BlockMover";
+    private static final String MOBILIZER = "com/thaumaturgictinkerer/mobilizer/MobilizerBlockEntity";
+    private static final String CAN_MOVE = "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;ZLjava/util/List;)Z";
 
     private static final String DIMENSION_KIND = "Lcom/thaumaturgictinkerer/kami/DimensionHop$Kind;";
     private static final String CUTTER = "com/thaumaturgictinkerer/kami/DimensionalCutterItem";
@@ -27,6 +29,12 @@ public final class TargetShape {
 
     /** The Thaumaturgic Tinkerer mixins. */
     public static final Map<String, List<Call>> EXPECTED = Map.ofEntries(
+            Map.entry("MobilizerBlockEntityMixin", List.of(
+                    new Call("serverTick", "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;"
+                            + "Lnet/minecraft/world/level/block/state/BlockState;L" + MOBILIZER + ";)V",
+                            MOBILIZER, "canMove", CAN_MOVE, 2),
+                    new Call("canMove", CAN_MOVE, MOBILIZER, "between", "(Lnet/minecraft/core/BlockPos;"
+                            + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Z", 1))),
             Map.entry("ImbuedFireBlockMixin", List.of(
                     fireTick("setBlockAndUpdate", SET_BLOCK, 2),
                     fireTick("playSound", "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;"

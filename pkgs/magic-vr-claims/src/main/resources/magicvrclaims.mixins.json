@@ -9,6 +9,7 @@
     "DislocateEffectMixin",
     "DislocatorBlockEntityMixin",
     "ImbuedFireBlockMixin",
+    "MobilizerBlockEntityMixin",
     "PortalRiftEntityMixin",
     "ReinforcedPhialItemMixin"
   ],

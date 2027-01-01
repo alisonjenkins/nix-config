@@ -13,6 +13,7 @@ Without it, these items change blocks inside another team's claim:
 | Portal Rift | Each block it eats | The claim the rift stands in |
 | Nether and End phials | Where the rift opens, or the block that is cut | The player using the phial |
 | Dimensional Cutter | Every portal and frame block. One protected block refuses the whole cut | The player using the cutter |
+| Mobilizer | Each step, before it picks anything up. It turns round as at a wall | The claim the Mobilizer stands in |
 
 Nothing is used up, lost or copied when a change is refused.
 
