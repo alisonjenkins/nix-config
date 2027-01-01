@@ -18,6 +18,7 @@ Without it, these items change blocks inside another team's claim:
 | Awakened Ichorcloth Boots | Each block they turn to grass | The player wearing them |
 | Placement Mirror | Each block it places. Protected spots are skipped and use nothing up | The player using the mirror |
 | Smelting focus | The block it smelts | The casting player |
+| Aqua effect | Each lava block it turns to obsidian | The player with the effect |
 
 Nothing is used up, lost or copied when a change is refused.
 

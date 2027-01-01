@@ -49,6 +49,10 @@ public final class TargetShape {
             Map.entry("SmeltEffectMixin", List.of(
                     new Call("smelt", "(" + CAST_CONTEXT + "Lnet/minecraft/core/BlockPos;)V",
                             SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1))),
+            Map.entry("InfusedEffectsMixin", List.of(
+                    new Call("onPlayerTick", "(Lnet/neoforged/neoforge/event/tick/PlayerTickEvent$Post;)V",
+                            SERVER_LEVEL, "getFluidState", "(Lnet/minecraft/core/BlockPos;)"
+                                    + "Lnet/minecraft/world/level/material/FluidState;", 1))),
             Map.entry("ImbuedFireBlockMixin", List.of(
                     fireTick("setBlockAndUpdate", SET_BLOCK, 2),
                     fireTick("playSound", "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;"

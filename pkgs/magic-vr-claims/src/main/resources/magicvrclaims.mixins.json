@@ -10,6 +10,7 @@
     "DislocatorBlockEntityMixin",
     "IchorArmorItemMixin",
     "ImbuedFireBlockMixin",
+    "InfusedEffectsMixin",
     "MobilizerBlockEntityMixin",
     "PlacementMirrorItemMixin",
     "PortalRiftEntityMixin",
