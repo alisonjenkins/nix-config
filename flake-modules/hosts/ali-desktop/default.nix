@@ -79,6 +79,7 @@ in {
       self.nixosModules.docker
       self.nixosModules.locale
       self.nixosModules.niks3-cache-push
+      self.nixosModules.claude-scratch
       self.nixosModules.nohang
       self.nixosModules.opentrack
       self.nixosModules.uresourced
@@ -479,6 +480,12 @@ in {
             psi_excess_duration = "60";
             soft_threshold_max_psi = "60";
           };
+        };
+
+        # / is a 32G tmpfs; scratch files there end up filling swap (ADR 0086).
+        modules.claudeScratch = {
+          enable = true;
+          directory = "/persistence/claude-tmp";
         };
 
         modules.uresourced.enable = true;
