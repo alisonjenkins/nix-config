@@ -54,6 +54,7 @@ public final class Switches {
     public static final String WOODCUTTER_RECIPES = "woodcutterRecipes";
     public static final String LAZY_BACKPACK_SHAPES = "lazyBackpackShapes";
     public static final String DIVINATION_ROD_OUTLINE = "divinationRodOutline";
+    public static final String AMALGAM_MODELS = "amalgamModels";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
@@ -77,6 +78,7 @@ public final class Switches {
         WOODCUTTER_RECIPES,
         LAZY_BACKPACK_SHAPES,
         DIVINATION_ROD_OUTLINE,
+        AMALGAM_MODELS,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

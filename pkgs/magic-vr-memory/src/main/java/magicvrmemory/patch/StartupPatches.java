@@ -30,6 +30,9 @@ public final class StartupPatches {
         if (switches.isOn(Switches.LAZY_CULLING_SHAPES) && LazyCullingShapesPatch.CHECK) {
             guarded(Switches.LAZY_CULLING_SHAPES, () -> LazyCullingShapesPatch.check());
         }
+        if (switches.isOn(Switches.AMALGAM_MODELS)) {
+            guarded(Switches.AMALGAM_MODELS, () -> AmalgamModelsPatch.check());
+        }
         if (LazyBackpackShapesPatch.CHECK) {
             guarded(Switches.LAZY_BACKPACK_SHAPES, () -> LazyBackpackShapesPatch.check());
         }

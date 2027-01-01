@@ -8,5 +8,6 @@ public final class ResourceLocation implements java.lang.Comparable<net.minecraf
     private ResourceLocation(java.lang.String arg0, java.lang.String arg1) { throw new AssertionError(); }
     public static boolean validPathChar(char arg0) { throw new AssertionError(); }
     public java.lang.String getPath() { throw new AssertionError(); }
+    public net.minecraft.resources.ResourceLocation withPath(java.lang.String arg0) { throw new AssertionError(); }
     public int compareTo(net.minecraft.resources.ResourceLocation arg0) { throw new AssertionError(); }
 }

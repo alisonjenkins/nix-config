@@ -344,6 +344,22 @@
     };
   }
   {
+    slug      = "amalgam-lib";
+    title     = "Amalgam Lib";
+    source    = "curseforge";
+    projectID = 1843707;
+    fileID    = 10333324;
+    version   = "amalgam_lib-1.21.1-0.3.0.jar";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "both";
+    filename  = "amalgam_lib-1.21.1-0.3.0.jar";
+    download = {
+      url    = "https://mediafilez.forgecdn.net/files/10333/324/amalgam_lib-1.21.1-0.3.0.jar";
+      sha256 = "ea097b5720631cfe4c35bd7a74c581871868c1963d8e14391d1de3b13c37b6f4";
+    };
+  }
+  {
     slug      = "architectury-api";
     title     = "Architectury API";
     source    = "modrinth";
@@ -902,6 +918,22 @@
       url    = "https://mediafilez.forgecdn.net/files/10590/135/thaumaturge_jei-1.21.1-neoforge-0.2.0.jar";
       name   = "thaumaturge_jei-1.21.1-neoforge-0.2.0.jar";
       sha256 = "0chcjirplg2cxkyhf07i4x5yxxvikafgcp5s4mlmwrfhxv65zg5l";
+    };
+  }
+  {
+    slug      = "thaumic-decoration";
+    title     = "Thaumic Decoration";
+    source    = "curseforge";
+    projectID = 1358460;
+    fileID    = 10333694;
+    version   = "thaumic_decoration-1.21.1-0.5.0.jar";  # release
+    group     = "magic";
+    kind      = "mod";
+    side      = "both";
+    filename  = "thaumic_decoration-1.21.1-0.5.0.jar";
+    download = {
+      url    = "https://mediafilez.forgecdn.net/files/10333/694/thaumic_decoration-1.21.1-0.5.0.jar";
+      sha256 = "15f385029f025db13213bee99250be4ee4cbcdf377f65b936180305deb570a23";
     };
   }
   {

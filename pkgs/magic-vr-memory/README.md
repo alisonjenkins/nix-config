@@ -58,6 +58,7 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
 | `owoSkipWrapper` | owo-lib | Leaves out the wrapper around an item's components when the item derives none. |
 | `woodcutterRecipes` | Hexerei | Gives Hexerei only the wooden crafting recipes when it builds its woodcutter recipes. It searches the list again for every kind of plank, so a full list delays the start of a world. The result is the same. |
+| `amalgamModels` | Amalgam Lib | Gives Amalgam Lib its decoration models directly. Without it, the mod goes through every model in the game to find them, which loads them all before the title screen. ModernFix doesn't list decoration models, so it still finds none, and decorations show as pink and black cubes. Works with the Amalgam Lib version named in `default.nix`. With any other version the game still starts, without this fix, and logs one warning. |
 | `divinationRodOutline` | Occultism | Outlines the block a divination rod finds for 10 seconds, through walls. With Theurgy installed, Occultism only sends a particle towards it. The particle still appears. This is a fix, not a memory saving. |
 | `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
@@ -76,6 +77,17 @@ nix build .#magic-vr-memory
 The build compiles against `stubs/`, which holds Minecraft and NeoForge signatures with no
 code in them. The real client jars contain Mojang's code, so they must not reach the binary
 cache.
+
+## After an Amalgam Lib update
+
+The build stops when the pack has another Amalgam Lib version than the one `amalgamModels` was
+tested with. Its licence does not allow sharing the jar, so the build can't check it.
+
+1. Read `AmalgamClient.wrapModels` in the new jar with `javap -p -c`. It should call `Map.forEach`
+   once, and keep `standalone` models whose path starts with `amalgam/`. `registerModels` should
+   register one for each `.json` file in `models/amalgam`. If not, change `AmalgamModelsPatch`.
+2. Set the new version in `AmalgamModels.TESTED_VERSION` and `testedAmalgamLib` in `default.nix`.
+3. Start the client, place a few decorations, and compare them with `-Dmagicvrmemory.amalgamModels=false`.
 
 ## After a Minecraft or NeoForge update
 

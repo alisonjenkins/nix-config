@@ -1,0 +1,14 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "magicvrclaims.decoration",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "magicvrclaims.plugin.ThaumicDecorationPlugin",
+  "mixins": [
+    "LabelPieceMixin",
+    "ThaumaturgePlaceableBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

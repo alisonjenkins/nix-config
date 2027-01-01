@@ -29,6 +29,10 @@ for d in mods defaultconfigs; do
   fi
 done
 
+# shellcheck source=fetched-mods.sh
+source "${BASH_SOURCE[0]%/*}/fetched-mods.sh"
+fetch_mods /opt/server/fetched-mods.tsv @fetchedModsDir@ /data/mods
+
 for f in server.properties eula.txt; do
   if [ ! -e "$f" ] && [ -e "/opt/server/$f" ]; then
     cp "/opt/server/$f" "$f"

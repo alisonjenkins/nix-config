@@ -142,6 +142,7 @@ Each of its patches has a switch. If something looks wrong, create `config/magic
 | `dhLight=false`, `dhTextureCache=false` | Distant Horizons terrain light and colour |
 | `jeiLazyStacks=false`, `jeiPatchPool=false`, `jeiStartCache=false`, `jeiFocusLists=false` | Recipe viewer |
 | `lazyBackpackShapes=false` | Outline of a placed backpack |
+| `amalgamModels=false` | Missing or wrong Thaumic Decoration models |
 | `blockStateShapes=false`, `lazyCullingShapes=false` | Missing or see-through block faces |
 | `lazyResourcePaths=false` | Missing textures, sounds or models |
 | `owoDerivedMaps=false` | Item tooltips and item data |
