@@ -1022,11 +1022,17 @@ in {
               lib.strings.hasPrefix "/media/parity" mountPoint
             ) config.fileSystems;
 
-            # Data disks only. The parity disk is full to within a few GiB by the
-            # parity file itself, so a content file (3.6 GB, rewritten via a temp
-            # copy) there ran out of space and failed every sync; each data disk
-            # already holds its own copy.
-            contentFilesOpt = lib.lists.map (item: "${item}/snapraid.content") (builtins.attrNames dataDisks);
+            # Every sync rewrites every copy (about 4 GB each), so keep four, not
+            # one per disk. SnapRAID needs at least one more copy than it has
+            # parity files: two here. These disks reported no reallocated, pending
+            # or uncorrectable sectors on 2027-01-01.
+            contentCopyDisks = [
+              "ata-TOSHIBA_MG08ACA16TE_7190A01VFVGG-part1"
+              "ata-TOSHIBA_MG08ACA16TE_71W0A3GYFWTG-part1"
+              "ata-TOSHIBA_MN10ADA10TS_Z5S2A05QFNGL-part1"
+              "ata-ST6000DM003-2CY186_ZCT2D6JS-part1"
+            ];
+            contentFilesOpt = map (disk: "/media/disks/${disk}/snapraid.content") contentCopyDisks;
             parityFilesOpt = lib.lists.map (item: "${item}/snapraid.parity") (builtins.attrNames parityDisks);
 
             dataDisksOpt = builtins.map (mountPoint:
@@ -1049,9 +1055,33 @@ in {
             # qBittorrent's incomplete-download dir (download-server-1 TempPath).
             # Partial files change constantly and hold 1.7 TB on the two 16 TB
             # disks that size the parity file; they are re-fetched on failure.
-            exclude = [ "/downloads/downloading/" ];
+            exclude = [
+              "/downloads/downloading/"
+              # SnapRAID only skips the content files it is configured with. The
+              # other disks still hold an old copy, which would be synced as data.
+              "/snapraid.content*"
+            ];
           };
         };
+
+        assertions = lib.mkIf config.services.snapraid.enable (let
+          copyDirs = map builtins.dirOf config.services.snapraid.contentFiles;
+          dataDirs = builtins.attrValues config.services.snapraid.dataDisks;
+          strayDirs = lib.subtractLists dataDirs copyDirs;
+        in [
+          {
+            assertion = builtins.length (lib.unique copyDirs) >= 2;
+            message = "SnapRAID content files must be on at least 2 different disks; got: ${toString copyDirs}";
+          }
+          {
+            assertion = lib.allUnique copyDirs;
+            message = "SnapRAID content files must each be on a different disk; got: ${toString copyDirs}";
+          }
+          {
+            assertion = strayDirs == [ ];
+            message = "SnapRAID content files must be on configured data disks; not one: ${toString strayDirs}";
+          }
+        ]);
 
         # Defer the daily SnapRAID sync AND scrub while the array is busy (heavy
         # NFS downloads / Jellyfin scans saturate the spinning disks, and parity
