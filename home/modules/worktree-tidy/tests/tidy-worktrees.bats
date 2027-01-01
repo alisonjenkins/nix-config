@@ -101,6 +101,37 @@ make_repo() {
   [ ! -e "$T/b-good-landed" ]
 }
 
+@test "keeps work that is on the old default branch but not the new one" {
+  make_repo one
+  git -C "$T/one.git" branch trunk main~1
+  git -C "$T/one.git" symbolic-ref HEAD refs/heads/trunk
+  run bash "$SCRIPT" "$T/root"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$T/root/one" symbolic-ref --short refs/remotes/origin/HEAD)" = origin/trunk ]
+  [ -d "$T/one-landed" ]
+}
+
+@test "an unknown default branch is reported and nothing is removed" {
+  make_repo one
+  git -C "$T/one.git" symbolic-ref HEAD refs/heads/nowhere
+  run bash "$SCRIPT" "$T/root"
+  echo "$output"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"event=default-branch status=failed repo=$T/root/one"* ]]
+  [ -d "$T/one-landed" ]
+}
+
+@test "a root that is a symlink is followed" {
+  make_repo one
+  ln -s "$T/root" "$T/link"
+  run bash "$SCRIPT" "$T/link"
+  echo "$output"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"repos=1"* ]]
+  [ ! -e "$T/one-landed" ]
+}
+
 @test "a repository without origin is skipped, not failed" {
   make_repo one
   git -C "$T/root/one" remote remove origin

@@ -39,10 +39,11 @@ for root in "${roots[@]}"; do
     continue
   fi
   # find exits non-zero on any unreadable folder, which is common in build
-  # trees and does not make the rest of its answer wrong.
+  # trees and does not make the rest of its answer wrong. -H follows a ROOT
+  # that is itself a symlink, and no others.
   while IFS= read -r -d '' dir; do
     repos+=("${dir%/.git/worktrees}")
-  done < <(find "$root" "${prune[@]}" -path '*/.git/worktrees' -type d -prune ! -empty -print0 2>/dev/null || true)
+  done < <(find -H "$root" "${prune[@]}" -path '*/.git/worktrees' -type d -prune ! -empty -print0 2>/dev/null || true)
 done
 log "event=find status=ok repos=${#repos[@]}"
 
@@ -61,6 +62,13 @@ for repo in "${repos[@]}"; do
     # An old origin/main hides what has landed since.
     if ! timeout "$fetch_timeout" git -C "$repo" fetch --quiet origin </dev/null; then
       log "event=fetch status=failed repo=$name"
+      failed=1
+      continue
+    fi
+    # A plain fetch keeps the old origin/HEAD when the remote's default branch
+    # changes, and work only on the old default would then look landed.
+    if ! timeout "$fetch_timeout" git -C "$repo" remote set-head origin --auto </dev/null >/dev/null; then
+      log "event=default-branch status=failed repo=$name"
       failed=1
       continue
     fi
