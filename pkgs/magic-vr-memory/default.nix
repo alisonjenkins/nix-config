@@ -25,7 +25,7 @@ let
 
   # Minecraft's own classes come from ./stubs: signatures only, because the
   # real jars must not be redistributed through the binary cache.
-  compileJars = [
+  platformJars = [
     neoforgeUniversal
     (neoforgeMaven "net/neoforged/fancymodloader/loader/4.0.46/loader-4.0.46.jar"
       "sha256-Gvw3IDSkrgGdHDrRjj3KLDs0Zn/Pac9+TlYrmshv8Tk=")
@@ -53,6 +53,9 @@ let
       "sha256-XXvq5/8V2FFtZRcSHX8Sp5pqwYDfZLX87FXVviEFblM=")
     (minecraftMaven "org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar"
       "sha256-CBiTDcjX3rtAMgRhFpHaWOSdQsULb/z9zgLa23w8K2w=")
+  ];
+
+  compileJars = platformJars ++ [
     (modJar "distanthorizons")
     (modJar "geckolib")
     (modJar "moreculling")
@@ -137,7 +140,11 @@ stdenvNoCC.mkDerivation {
 
   dontFixup = true;
 
-  passthru.filename = "magic-vr-memory-${version}.jar";
+  passthru = {
+    filename = "magic-vr-memory-${version}.jar";
+    # magic-vr-claims compiles against the same jars.
+    inherit neoforgeUniversal platformJars;
+  };
 
   meta = {
     description = "NeoForge mod that lowers the magic-vr-pack client's and server's memory use";
