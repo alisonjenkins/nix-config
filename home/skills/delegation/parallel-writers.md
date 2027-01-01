@@ -66,4 +66,6 @@ real time in a long multi-agent run.
 - **Keep every commit green.** Wiring a check before the tests or status that
   make it pass leaves red commits mid-branch.
 - **Remove each writer's worktree and branch** once its commits are
-  cherry-picked and its tree is clean. Nothing else does it for you.
+  cherry-picked and its tree is clean. Nothing else does it for you. Check
+  `git status --short --ignored` there first: removal also deletes ignored
+  files such as `.env`. Ask the user if any is worth keeping.
