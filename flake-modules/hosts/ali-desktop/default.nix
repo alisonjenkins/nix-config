@@ -343,8 +343,9 @@ in {
                 };
               };
             };
-            # User unit radicle-node.service; outbound only (no listen).
-            services.radicle.node.enable = true;
+            # Off while download-server-1's node, its only peer, is off: it would
+            # only retry the connection. The rad CLI and identity still work.
+            services.radicle.node.enable = false;
           };
         })
 
