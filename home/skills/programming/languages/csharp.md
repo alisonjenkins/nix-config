@@ -121,6 +121,7 @@ say which.
   `../observability.md`.
 
 ## Performance
-- Profiling/benchmarking/zero-copy tools: see `../performance.md`'s tool
-  table first. Never a hand-rolled `Stopwatch` loop for benchmarking; it
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a C# file. Never a hand-rolled `Stopwatch` loop for
+  benchmarking; it
   misses the JIT warm-up and GC effects a real harness accounts for.

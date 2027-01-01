@@ -5,8 +5,8 @@
   devshell. Do not `pip install` into the user profile.
 - Format with `ruff format`, lint with `ruff check`. Type-check with `mypy`
   where the project already has annotations.
-- Profiling/benchmarking/vectorization/zero-copy tools: see
-  `../performance.md`'s tool table first.
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a Python file.
 - Guard rail: on a new project (or a module you can annotate fully), run
   `mypy --strict` rather than the default permissive mode. Python's type
   system only catches what you've told it to check; an unannotated function

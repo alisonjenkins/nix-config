@@ -34,6 +34,12 @@ history.
 |---|---|---|
 | [0001](nix/adr/0001-detect-input-system-and-gate-tack.md) | A nix family skill whose inputs workflow detects flake.lock or tack before acting | Accepted |
 
+## optimisation
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](optimisation/adr/0001-give-performance-work-its-own-family.md) | Give performance work its own family, measured first | Accepted |
+
 ## programming
 
 | # | Decision | Status |
