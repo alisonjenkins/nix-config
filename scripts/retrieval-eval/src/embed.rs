@@ -162,6 +162,13 @@ struct EmbedItem {
     embedding: Vec<f32>,
 }
 
+/// A query's vector and the cache identity of the server that embedded it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EmbeddedQuery {
+    vector: Vec<f32>,
+    pub identity: String,
+}
+
 /// Client for an OpenAI-compatible `/v1/embeddings` endpoint, i.e. `llama-server --embeddings`.
 pub struct Embedder {
     spec: EmbedderSpec,
@@ -193,8 +200,7 @@ impl Embedder {
         }
     }
 
-    /// Like `with_timeout`, but `budget` covers all requests together (a hook's
-    /// model probe and query must fit inside one wait, not one wait each).
+    /// Like `with_timeout`, but `budget` covers all requests together, not each one.
     pub fn with_budget(spec: EmbedderSpec, budget: Duration) -> Self {
         let mut embedder = Self::with_timeout(spec, budget);
         embedder.deadline = Instant::now().checked_add(budget);
@@ -262,12 +268,44 @@ impl Embedder {
 
     /// Names the model, prompt preset and dimensions a cached vector came from.
     pub fn cache_identity(&self) -> Result<String, RetrieveError> {
-        let model = self.model_id()?;
-        Ok(format!(
+        Ok(self.identity_for(&self.model_id()?))
+    }
+
+    fn identity_for(&self, model: &str) -> String {
+        format!(
             "{model}|{}|{:?}",
             self.spec.preset.doc_format(),
             self.spec.dims
-        ))
+        )
+    }
+
+    /// Embeds `query` and reads the cache identity off the same reply, so a hook
+    /// needs one request rather than a `cache_identity` probe and then the query.
+    pub fn embed_query(&self, query: &str) -> Result<EmbeddedQuery, RetrieveError> {
+        let wrapped = [self.spec.preset.query(query)];
+        let (vectors, model) = self.embed_with_model(&wrapped)?;
+        let Some(vector) = vectors.into_iter().next() else {
+            return Err(RetrieveError::BadResponse {
+                url: self.spec.base_url.clone(),
+                detail: "no embedding returned for the query".to_owned(),
+            });
+        };
+        Ok(EmbeddedQuery {
+            vector,
+            identity: self.identity_for(&model),
+        })
+    }
+
+    /// All chunk ids with their cosine score against an embedded query, best first.
+    pub fn rank_embedded(
+        &self,
+        query: &EmbeddedQuery,
+    ) -> Result<Vec<(String, f64)>, RetrieveError> {
+        if !self.indexed {
+            return Err(RetrieveError::NotIndexed);
+        }
+        let scores = cosine_scores(&self.matrix, &query.vector);
+        Ok(rank_scored(&self.ids, &scores))
     }
 
     /// All chunk ids with their cosine score, best first.
@@ -275,16 +313,7 @@ impl Embedder {
         if !self.indexed {
             return Err(RetrieveError::NotIndexed);
         }
-        let wrapped = [self.spec.preset.query(query)];
-        let vectors = self.embed(&wrapped)?;
-        let Some(query_vector) = vectors.first() else {
-            return Err(RetrieveError::BadResponse {
-                url: self.spec.base_url.clone(),
-                detail: "no embedding returned for the query".to_owned(),
-            });
-        };
-        let scores = cosine_scores(&self.matrix, query_vector);
-        Ok(rank_scored(&self.ids, &scores))
+        self.rank_embedded(&self.embed_query(query)?)
     }
 
     /// Index `chunks`, embedding only those whose text is new or changed.
@@ -600,6 +629,18 @@ mod tests {
             Embedder::new(spec).cache_identity().unwrap(),
             "fake-model|gemma-doc|Some(256)"
         );
+    }
+
+    #[test]
+    fn embed_query_gives_the_vector_and_identity_from_one_request() {
+        let (base, served) = serve_embeddings();
+        let mut spec = fake_spec(base);
+        spec.preset = Preset::Gemma;
+        spec.dims = Some(2);
+        let query = Embedder::new(spec).embed_query("alpha please").unwrap();
+        assert_eq!(query.identity, "fake-model|gemma-doc|Some(2)");
+        assert_eq!(query.vector, vec![1.0, 0.0]);
+        assert_eq!(served.load(Ordering::SeqCst), 1);
     }
 
     #[test]
