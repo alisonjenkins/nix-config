@@ -1387,11 +1387,11 @@
     },
     "nixpkgs_5": {
       "locked": {
-        "lastModified": 1798627441,
-        "narHash": "sha256-uL+VwtefSFGHFkQv2/jqwzHQB7WsnK2KZAVAA5dggV8=",
+        "lastModified": 1798703951,
+        "narHash": "sha256-nQAwnpTmcUIDa69zhFZA75nCjxIBDa08l4Eq1ZQAhQ0=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
+        "rev": "32495c760d5d963a175b0048d9447612acc3574f",
         "type": "github"
       },
       "original": {
@@ -1419,11 +1419,11 @@
     },
     "nixpkgs_master": {
       "locked": {
-        "lastModified": 1798449520,
-        "narHash": "sha256-yqvPE6VQdM9kFV/nKbE89wczZvpw0HcYdZh0WGozHvI=",
+        "lastModified": 1798535356,
+        "narHash": "sha256-oxznvmOwt7j3cPCgaIUhTQ2bYqFQIAA2NEc2iqwRYvI=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "e6379d581b217ed84d9ff944a37dc81c03edf8d2",
+        "rev": "2e08b1097274214229918537693315e15663b2f7",
         "type": "github"
       },
       "original": {
@@ -1450,11 +1450,11 @@
     },
     "nixpkgs_stable": {
       "locked": {
-        "lastModified": 1798627441,
-        "narHash": "sha256-uL+VwtefSFGHFkQv2/jqwzHQB7WsnK2KZAVAA5dggV8=",
+        "lastModified": 1798703951,
+        "narHash": "sha256-nQAwnpTmcUIDa69zhFZA75nCjxIBDa08l4Eq1ZQAhQ0=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "02a9f7a576edafdffba565cbfd9fabf5996e88f6",
+        "rev": "32495c760d5d963a175b0048d9447612acc3574f",
         "type": "github"
       },
       "original": {
@@ -1620,11 +1620,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1798679388,
-        "narHash": "sha256-usF5NSa3VNP+rBYnm52yqD4O3Ep7clCUD0VsGUIKze4=",
+        "lastModified": 1798784166,
+        "narHash": "sha256-LFmWa81/11eBuLsuknPN1uhQIWbbRcXsODG+RNQFtAc=",
         "owner": "alisonjenkins",
         "repo": "photon",
-        "rev": "2394aa5b84cffd83f97de233ad169c81af8c19e0",
+        "rev": "3e8afb5d7eff56aff2ebb876e6b8459764eea8af",
         "type": "github"
       },
       "original": {
@@ -1949,11 +1949,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1791112240,
-        "narHash": "sha256-i4ueS6cQZzemBePf59ddyEpLrLjfhvl2cfmrCb7pGAE=",
+        "lastModified": 1798714855,
+        "narHash": "sha256-UWIVfxSwJZPwsxr91gYXGM1bkxPSORkhZUGibDaRgNw=",
         "owner": "alisonjenkins",
         "repo": "steam-command-runner",
-        "rev": "52562cde11da54f2e0c66aa21451d95f8f3d5e6c",
+        "rev": "14d9609ba90d5ec4e18f1ac3af90810de786eed3",
         "type": "github"
       },
       "original": {
