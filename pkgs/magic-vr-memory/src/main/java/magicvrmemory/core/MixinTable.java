@@ -68,6 +68,7 @@ public final class MixinTable {
             Map.entry("TypedItemStackAccessor", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("IngredientSupplierBuilderMixin", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
             Map.entry("FocusLinkSlotAccessor", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
+            Map.entry("DivinationRodOutlineMixin", new Entry("occultism", List.of(Switches.DIVINATION_ROD_OUTLINE))),
             Map.entry("HttpServerIdleMixin", new Entry("kubejs", List.of(Switches.KUBEJS_WEB_IDLE))));
 
     private MixinTable() {
