@@ -28,7 +28,7 @@ public final class TargetShapeTest {
             for (String mixin : listed) {
                 String targetName = targetOf(Path.of(args[2], "magicvrclaims/mixin", mixin + ".class"));
                 byte[] target = jar.getInputStream(jar.getEntry(targetName + ".class")).readAllBytes();
-                String mismatch = TargetShape.mismatch(mixin, parse(target));
+                String mismatch = TargetShape.mismatch(TargetShape.EXPECTED, mixin, parse(target));
                 if (mismatch != null) {
                     throw new AssertionError(mixin + " no longer fits " + targetName + ": " + mismatch);
                 }
@@ -41,7 +41,7 @@ public final class TargetShapeTest {
     }
 
     private static void expectNoticed(String mixin, ClassNode changed, String change) {
-        if (TargetShape.mismatch(mixin, changed) == null) {
+        if (TargetShape.mismatch(TargetShape.EXPECTED, mixin, changed) == null) {
             throw new AssertionError(mixin + " did not notice " + change);
         }
     }

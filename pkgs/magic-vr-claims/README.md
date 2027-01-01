@@ -50,6 +50,19 @@ The Nix build fails in two cases, so an update can't drop the protection unnotic
    Only the first should be refused. Try a dislocator that was linked before the chunk was claimed.
 4. Put the new file name in `testedTinkerer`.
 
+## Adding another mod
+
+Each mod gets its own optional mixin config, so a problem with one leaves the others working.
+
+1. Call [Claims](src/main/java/magicvrclaims/claim/Claims.java) from the mixins. It knows nothing about any mod:
+   - `mayEdit(actor, pos)` when a player makes the change.
+   - `mayAffect(level, source, target)` when a block or entity does, without a player.
+2. Add a subclass of [ClaimsPlugin](src/main/java/magicvrclaims/plugin/ClaimsPlugin.java) with a no-argument constructor.
+   It passes the mod's id and a map of expected shapes, like `TargetShape.EXPECTED`.
+3. Add a `<name>.mixins.json` with that plugin, `"required": false` and `"defaultRequire": 0`.
+4. Add a `[[mixins]]` entry and an optional dependency to `neoforge.mods.toml`.
+5. In `default.nix`, pin the tested version. Give `TargetShapeTest` the new config, shapes and jar too.
+
 ## Stubs
 
 Minecraft's classes come from `stubs/`, which holds signatures only.

@@ -91,7 +91,7 @@ public final class Claims {
 
     private static void warnOnce(String what, Throwable e) {
         if (WARNED.add(what)) {
-            LOG.warn("magicvrclaims: the FTB Chunks {} failed, so some Thaumaturgic Tinkerer items may ignore claims", what, e);
+            LOG.warn("magicvrclaims: the FTB Chunks {} failed, so some items may ignore claims", what, e);
         }
     }
 }

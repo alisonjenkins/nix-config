@@ -25,37 +25,38 @@ public final class TargetShape {
     public record Call(String method, String methodDesc, String owner, String name, String desc, int count) {
     }
 
-    public static final Map<String, List<Call>> EXPECTED = Map.of(
-            "ImbuedFireBlockMixin", List.of(
+    /** The Thaumaturgic Tinkerer mixins. */
+    public static final Map<String, List<Call>> EXPECTED = Map.ofEntries(
+            Map.entry("ImbuedFireBlockMixin", List.of(
                     fireTick("setBlockAndUpdate", SET_BLOCK, 2),
                     fireTick("playSound", "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;"
-                            + "Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V", 1)),
-            "DislocatorBlockEntityMixin", List.of(
+                            + "Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V", 1))),
+            Map.entry("DislocatorBlockEntityMixin", List.of(
                     new Call("pulse", "()V", BLOCK_MOVER, "placeAt",
                             "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;)V", 2),
                     new Call("pulse", "()V", "com/thaumaturgictinkerer/transvector/DislocatorBlockEntity", "target",
-                            "()Lnet/minecraft/core/BlockPos;", 1)),
-            "DislocateEffectMixin", List.of(
+                            "()Lnet/minecraft/core/BlockPos;", 1))),
+            Map.entry("DislocateEffectMixin", List.of(
                     new Call("lift", "(" + CAST_CONTEXT + LIVING_ENTITY + "Lnet/minecraft/core/BlockPos;)V",
                             SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1),
                     new Call("place", "(" + CAST_CONTEXT + LIVING_ENTITY + "L" + BLOCK_MOVER
                             + ";Lnet/minecraft/world/phys/BlockHitResult;)V",
-                            SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1)),
-            "PortalRiftEntityMixin", List.of(
+                            SERVER_LEVEL, "mayInteract", MAY_INTERACT, 1))),
+            Map.entry("PortalRiftEntityMixin", List.of(
                     new Call("eat", "(L" + SERVER_LEVEL + ";)V", SERVER_LEVEL, "levelEvent",
                             "(ILnet/minecraft/core/BlockPos;I)V", 1),
-                    new Call("eat", "(L" + SERVER_LEVEL + ";)V", SERVER_LEVEL, "setBlockAndUpdate", SET_BLOCK, 1)),
-            "ReinforcedPhialItemMixin", List.of(
+                    new Call("eat", "(L" + SERVER_LEVEL + ";)V", SERVER_LEVEL, "setBlockAndUpdate", SET_BLOCK, 1))),
+            Map.entry("ReinforcedPhialItemMixin", List.of(
                     usePhial(SERVER_LEVEL, "destroyBlock", "(Lnet/minecraft/core/BlockPos;Z)Z"),
                     usePhial(SERVER_LEVEL, "setBlockAndUpdate", SET_BLOCK),
                     usePhial("com/thaumaturgictinkerer/kami/PortalRiftEntity", "open",
-                            "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;" + DIMENSION_KIND + ")V")),
-            "DimensionalCutterItemMixin", List.of(
+                            "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;" + DIMENSION_KIND + ")V"))),
+            Map.entry("DimensionalCutterItemMixin", List.of(
                     cut(SERVER_LEVEL, "explode", "(Lnet/minecraft/world/entity/Entity;DDDF"
                             + "Lnet/minecraft/world/level/Level$ExplosionInteraction;)Lnet/minecraft/world/level/Explosion;"),
                     cut(CUTTER, "connected", "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/BlockPos;"
                             + "Lnet/minecraft/world/level/block/Block;)Ljava/util/Set;"),
-                    cut(CUTTER, "frame", "(L" + SERVER_LEVEL + ";Ljava/util/Set;" + DIMENSION_KIND + ")Ljava/util/Set;")));
+                    cut(CUTTER, "frame", "(L" + SERVER_LEVEL + ";Ljava/util/Set;" + DIMENSION_KIND + ")Ljava/util/Set;"))));
 
     private TargetShape() {
     }
@@ -76,8 +77,8 @@ public final class TargetShape {
     }
 
     /** Returns what is different from what the mixin expects, or null when nothing is. */
-    public static String mismatch(String mixin, ClassNode target) {
-        List<Call> calls = EXPECTED.get(mixin);
+    public static String mismatch(Map<String, List<Call>> expected, String mixin, ClassNode target) {
+        List<Call> calls = expected.get(mixin);
         if (calls == null) {
             return "no expected shape for " + mixin;
         }
