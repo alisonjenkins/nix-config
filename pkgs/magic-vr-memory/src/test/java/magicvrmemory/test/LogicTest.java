@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import magicvrmemory.core.AmalgamModels;
 import magicvrmemory.core.ChunkPosHash;
 import magicvrmemory.core.LazyMap;
 import magicvrmemory.core.MixinTable;
@@ -64,8 +65,43 @@ public final class LogicTest {
         trustedTests();
         chunkPosHashTests();
         samplerNameTests();
+        amalgamModelTests();
 
         Checks.finish();
+    }
+
+    // ---- Amalgam Lib's models ---------------------------------------------
+
+    private static void amalgamModelTests() {
+        check("amalgamModels: names the model of a file",
+                AmalgamModels.modelPath("models/amalgam/thaumonomicon.json").equals("amalgam/thaumonomicon"));
+        check("amalgamModels: names the model of a file in a subfolder",
+                AmalgamModels.modelPath("models/amalgam/a/b.json").equals("amalgam/a/b"));
+
+        // ModernFix's map: it lists only block and item models, and loads any model on get.
+        List<String> loaded = new ArrayList<>();
+        Map<String, String> models = new HashMap<>(Map.of("block", "block model")) {
+            @Override
+            public String get(Object key) {
+                loaded.add((String) key);
+                return key.equals("gone") ? null : key + " model";
+            }
+
+            @Override
+            public Set<Map.Entry<String, String>> entrySet() {
+                throw new AssertionError("walks the map");
+            }
+        };
+        Map<String, String> kept = new HashMap<>();
+        AmalgamModels.forEachNamed(models, List.of("a", "gone", "b"), kept::put);
+        check("amalgamModels: hands over models that the map doesn't list",
+                kept.equals(Map.of("a", "a model", "b", "b model")));
+        check("amalgamModels: loads nothing else", loaded.equals(List.of("a", "gone", "b")));
+
+        check("amalgamModels: silent when it worked", AmalgamModels.warning("0.3.0", true) == null);
+        check("amalgamModels: warns when the call was not found", AmalgamModels.warning("0.3.0", false) != null);
+        check("amalgamModels: warns about an untested version, and names it",
+                AmalgamModels.warning("0.3.1", false).contains("0.3.1"));
     }
 
     // ---- chunk position hash ---------------------------------------------
@@ -179,7 +215,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 38 patches", Switches.PATCHES.length == 38);
+        check("switch: 39 patches", Switches.PATCHES.length == 39);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -359,7 +395,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 48 mixin classes listed", MixinTable.names().size() == 48);
+        check("table: 49 mixin classes listed", MixinTable.names().size() == 49);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(

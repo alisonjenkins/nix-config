@@ -37,6 +37,7 @@
     "jei.NormalizedTypedItemStackMixin",
     "jei.TypedItemStackAccessor",
     "kubejs.HttpServerIdleMixin",
+    "amalgam.AmalgamClientMixin",
     "backpacks.ClientBackpackShapesMixin",
     "occultism.DivinationRodOutlineMixin"
   ],
