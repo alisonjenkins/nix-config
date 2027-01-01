@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "magicvrclaims.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "magicvrclaims.plugin.MagicVrClaimsPlugin",
+  "mixins": [
+    "DislocateEffectMixin",
+    "DislocatorBlockEntityMixin",
+    "ImbuedFireBlockMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

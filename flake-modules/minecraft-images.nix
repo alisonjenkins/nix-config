@@ -169,6 +169,7 @@ in
         # server's pinned JDK has no Darwin build.
         magic-vr-pack-client = (pkgsFor system).magic-vr-pack-client;
         magic-vr-memory = (pkgsFor system).magic-vr-memory;
+        magic-vr-claims = (pkgsFor system).magic-vr-claims;
       }
       # Cross-platform: client zip is just metadata + jar shuffling, builds
       # on Darwin too. Exposed for both linux and darwin so a Mac dev can

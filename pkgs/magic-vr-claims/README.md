@@ -1,0 +1,60 @@
+# magic-vr-claims
+
+A small server-side mod for the [magic VR pack](../magic-vr-pack-server/).
+It makes some Thaumaturgic Tinkerer items respect FTB Chunks claims.
+
+Without it, these items change blocks inside another team's claim:
+
+| Item | What is checked | Whose rights count |
+|---|---|---|
+| Imbued Fire, all kinds | Each block it lights or converts | The claim the fire burns in |
+| Transvector Dislocator | Both ends, at every swap | The claim the dislocator stands in |
+| Dislocation focus | The block picked up, and the place it is put down | The casting player |
+
+Nothing is used up, lost or copied when a change is refused.
+
+## The rule
+
+- For a player, the mod asks FTB Chunks the same question as for breaking or placing a block.
+  Allies, public claims, fake players and admin bypass work as FTB Chunks is set up.
+- Without a player, the source has the rights of the claim it stands in.
+  It may change its own team's claims, unclaimed land, claims open to everyone, and claims of a
+  team that has its team's owner as an ally.
+- So fire or a dislocator on **unclaimed** land can't change your own claim. Put it inside the claim.
+
+`fire_spread_protection` does not matter here: Imbued Fire never enters another team's claim.
+
+## If something is missing or has changed
+
+The game still starts. The mod logs one warning and leaves the item as it was:
+
+- FTB Chunks or Thaumaturgic Tinkerer is not installed.
+- An item's code is no longer what the mod expects. The warning says `is NOT stopped by claims`.
+
+The Nix build fails in two cases, so an update can't drop the protection unnoticed:
+
+- The pack's Thaumaturgic Tinkerer is not the version in `testedTinkerer` ([default.nix](default.nix)).
+- An item's code does not match [TargetShape.java](src/main/java/magicvrclaims/plugin/TargetShape.java).
+
+## After a Thaumaturgic Tinkerer update
+
+1. Read what changed in the classes the mixins target.
+2. Fix the mixins and `TargetShape.java` if the build says so.
+3. On a test server, claim a chunk with one player. Try every item in the table with another player:
+   inside that claim, on unclaimed land, in the player's own claim, and as an ally.
+   Only the first should be refused. Try a dislocator that was linked before the chunk was claimed.
+4. Put the new file name in `testedTinkerer`.
+
+## Stubs
+
+Minecraft's classes come from `stubs/`, which holds signatures only.
+Check them by hand after a Minecraft or NeoForge update.
+[magic-vr-memory's README](../magic-vr-memory/README.md) explains how to get `$CP`:
+
+```sh
+python3 -I ../magic-vr-memory/check-stubs.py --partial --src stubs --real "$CP"
+```
+
+## Licence
+
+The code here is original and MIT. No Thaumaturgic Tinkerer code is copied or shipped in it.
