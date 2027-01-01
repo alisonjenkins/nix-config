@@ -73,6 +73,7 @@ side = "client"
 [[mod]]
 curseforge = 1358460
 group = "magic"
+redistribute = false
 
 # Ars Elemental
 [[mod]]
@@ -558,6 +559,7 @@ side = "client"
 [[mod]]
 curseforge = 1843707            # Amalgam Lib, for Thaumic Decoration; same no re-hosting terms
 group = "core-libs"
+redistribute = false
 
 [[mod]]
 modrinth = "architectury-api"   # FTB mods (CurseForge)

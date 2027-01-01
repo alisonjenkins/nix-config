@@ -354,10 +354,9 @@
     kind      = "mod";
     side      = "both";
     filename  = "amalgam_lib-1.21.1-0.3.0.jar";
-    jar = fetchurl {
+    download = {
       url    = "https://mediafilez.forgecdn.net/files/10333/324/amalgam_lib-1.21.1-0.3.0.jar";
-      name   = "amalgam_lib-1.21.1-0.3.0.jar";
-      sha256 = "1x5n6wyb3qqx3lwi93ixjv0nh647h72p8ymx6m6gw73341bpn2ga";
+      sha256 = "ea097b5720631cfe4c35bd7a74c581871868c1963d8e14391d1de3b13c37b6f4";
     };
   }
   {
@@ -932,10 +931,9 @@
     kind      = "mod";
     side      = "both";
     filename  = "thaumic_decoration-1.21.1-0.5.0.jar";
-    jar = fetchurl {
+    download = {
       url    = "https://mediafilez.forgecdn.net/files/10333/694/thaumic_decoration-1.21.1-0.5.0.jar";
-      name   = "thaumic_decoration-1.21.1-0.5.0.jar";
-      sha256 = "08qaazmmsc40c69mpxkpyg6wpr2fpr895sdy2crb2p82kw18bwqm";
+      sha256 = "15f385029f025db13213bee99250be4ee4cbcdf377f65b936180305deb570a23";
     };
   }
   {
