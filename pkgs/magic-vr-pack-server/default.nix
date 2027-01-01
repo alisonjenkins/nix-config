@@ -143,6 +143,8 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./l2hostility-server.toml} $out/config/l2configs/l2hostility-server.toml
     # Crimson Cult: rare fixed portals instead of patrols that start on day 5.
     install -Dm644 ${./thaumaturge-common.toml} $out/config/thaumaturge-common.toml
+    # Thaumaturgic Tinkerer without KAMI, its overpowered endgame tier.
+    install -Dm644 ${./thaumaturgictinkerer-common.toml} $out/config/thaumaturgictinkerer-common.toml
     # Better Days: crops and block entities catch up while players sleep.
     install -Dm644 ${./betterdays-common.toml} $out/config/betterdays-common.toml
 
