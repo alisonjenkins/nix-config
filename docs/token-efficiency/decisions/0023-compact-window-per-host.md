@@ -6,15 +6,16 @@ finding: 2027-01-01-ali-desktop#1
 decision: configure
 reason: "at autoCompactWindow 200000 sessions on ali-desktop compact every 6.6 requests, because the context left after a compaction is already 137-147k; raise the window to 350000 on this host only"
 metric: { question: compaction-frequency, key: ali-desktop, baseline: 6.6, unit: requests/compaction }
-acted_on: null
+acted_on: "a15e4538"
 outcome: null
 outcome_review: null
 ---
-Proposed. The setting does not change until the owner agrees.
+Proposed in a pull request. It takes effect when the owner merges it and switches
+ali-desktop.
 
 Decision 0012 lowered the shared `autoCompactWindow` from 350000 to 200000 for sessions on
 Alisons-MacBook-Pro that sat at 240k-300k tokens. This decision does not reverse it there.
-The value is shared by every host, so acting on this one needs a per-host override.
+The value is shared by every host, so it is now a per-host argument with 200000 as the default.
 
 The best window balances the cost of a compaction against re-reading a larger context:
 
