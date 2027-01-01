@@ -10,6 +10,8 @@
 - Module-aware (`go.mod`) by default; do not vendor unless the project
   already does. `go mod tidy` after adding or removing an import, not as a
   separate untracked step.
+- Prefer mold when cgo needs an external linker; pure Go never calls one. See
+  `../linking.md`.
 
 ## Guard rails (mandatory)
 - `errcheck` (via `golangci-lint`, or standalone) enabled and clean. Go's
@@ -53,7 +55,8 @@
   or unstructured `log.Println`: `slog.Error("order failed", "order_id",
   orderID, "err", err)` fields, not an interpolated string. See
   `../observability.md`.
-- Profiling/benchmarking tools: see `../performance.md`'s tool table first.
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a Go file.
 
 ## Concurrency
 - Every goroutine has an owner that can observe when it's done and

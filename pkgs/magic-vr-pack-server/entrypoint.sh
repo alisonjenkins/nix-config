@@ -29,6 +29,10 @@ for d in mods defaultconfigs; do
   fi
 done
 
+# shellcheck source=fetched-mods.sh
+source "${BASH_SOURCE[0]%/*}/fetched-mods.sh"
+fetch_mods /opt/server/fetched-mods.tsv @fetchedModsDir@ /data/mods
+
 for f in server.properties eula.txt; do
   if [ ! -e "$f" ] && [ -e "/opt/server/$f" ]; then
     cp "/opt/server/$f" "$f"
@@ -70,8 +74,10 @@ fi
 
 # Image-owned, overwritten every boot. fml.toml must keep
 # disableConfigWatcher=true (inotify budget with ~150 mods);
-# neovelocity-common.toml must keep reading the mounted forwarding secret.
-for f in fml.toml neovelocity-common.toml l2configs/l2hostility-server.toml thaumaturge-common.toml betterdays-common.toml; do
+# neovelocity-common.toml must keep reading the mounted forwarding secret;
+# thaumaturgictinkerer-common.toml must match the client's copy, because its
+# switch decides which items exist.
+for f in fml.toml neovelocity-common.toml l2configs/l2hostility-server.toml thaumaturge-common.toml thaumaturgictinkerer-common.toml betterdays-common.toml; do
   dest="config/$f"
   mkdir -p "${dest%/*}"
   cp -f "/opt/server/config/$f" "config/$f"

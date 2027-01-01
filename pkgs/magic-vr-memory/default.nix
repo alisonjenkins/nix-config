@@ -18,14 +18,19 @@ let
     "net/neoforged/neoforge/${neoforgeVersion}/neoforge-${neoforgeVersion}-universal.jar"
     "sha256-p0FLilDDxokKIXlAEKIVSvFdb4nqspKnnylmzoxBjHU=";
 
-  modJar = slug: (lib.findSingle (m: m.slug == slug)
+  packMod = slug: lib.findSingle (m: m.slug == slug)
     (throw "magic-vr-memory: ${slug} is not in the pack")
     (throw "magic-vr-memory: ${slug} is in the pack twice")
-    magic-vr-pack-server.mods).jar;
+    magic-vr-pack-server.mods;
+  modJar = slug: (packMod slug).jar;
+
+  # Amalgam Lib's licence keeps its jar out of this build, so the build can't
+  # check amalgamModels against the real class. README.md says what to check.
+  testedAmalgamLib = "amalgam_lib-1.21.1-0.3.0.jar";
 
   # Minecraft's own classes come from ./stubs: signatures only, because the
   # real jars must not be redistributed through the binary cache.
-  compileJars = [
+  platformJars = [
     neoforgeUniversal
     (neoforgeMaven "net/neoforged/fancymodloader/loader/4.0.46/loader-4.0.46.jar"
       "sha256-Gvw3IDSkrgGdHDrRjj3KLDs0Zn/Pac9+TlYrmshv8Tk=")
@@ -53,6 +58,9 @@ let
       "sha256-XXvq5/8V2FFtZRcSHX8Sp5pqwYDfZLX87FXVviEFblM=")
     (minecraftMaven "org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar"
       "sha256-CBiTDcjX3rtAMgRhFpHaWOSdQsULb/z9zgLa23w8K2w=")
+  ];
+
+  compileJars = platformJars ++ [
     (modJar "distanthorizons")
     (modJar "geckolib")
     (modJar "moreculling")
@@ -61,8 +69,13 @@ let
     (modJar "kubejs")
     (modJar "ftb-chunks-forge")
     (modJar "ftb-library-forge")
+    (modJar "occultism")
   ];
 in
+assert lib.assertMsg ((packMod "amalgam-lib").filename == testedAmalgamLib) ''
+  magic-vr-memory: amalgamModels was tested with ${testedAmalgamLib}, and the pack has ${(packMod "amalgam-lib").filename}.
+  Check it as pkgs/magic-vr-memory/README.md says, then update testedAmalgamLib and AmalgamModels.TESTED_VERSION.
+'';
 stdenvNoCC.mkDerivation {
   pname = "magic-vr-memory";
   inherit version;
@@ -137,7 +150,11 @@ stdenvNoCC.mkDerivation {
 
   dontFixup = true;
 
-  passthru.filename = "magic-vr-memory-${version}.jar";
+  passthru = {
+    filename = "magic-vr-memory-${version}.jar";
+    # magic-vr-claims compiles against the same jars.
+    inherit neoforgeUniversal platformJars;
+  };
 
   meta = {
     description = "NeoForge mod that lowers the magic-vr-pack client's and server's memory use";

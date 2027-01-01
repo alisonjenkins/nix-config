@@ -1,0 +1,28 @@
+{
+  "fire": [
+    "this rust parser takes 4 seconds on a 50 MB file, profile it",
+    "optimise this python loop, it is the hot path",
+    "optimize this function, the flamegraph says it is 60% of the time",
+    "the daemon sits at 2 GB of memory when idle, find out why",
+    "reduce memory use in this service, it gets OOM-killed",
+    "cut the CPU use of this polling loop",
+    "this postgres query is slow, here is the explain output",
+    "nix evaluation takes 40 seconds, speed it up",
+    "is this benchmark result real or noise",
+    "the page has a 400 ms INP when I open the menu",
+    "read this flame graph and tell me what to fix",
+    "which profiler should I use for a running node process",
+    "profile this go service, CPU is low but requests are slow",
+    "my minecraft mod drops the server to 12 TPS, profile the tick",
+    "optimise this java method, it allocates on every call"
+  ],
+  "not_fire": [
+    "make it faster",
+    "add caching",
+    "our GitHub Actions workflow is too slow",
+    "is the checkout service slow, check the traces",
+    "cargo mutants uses way more memory linking than cargo test",
+    "what is eating my context window",
+    "refactor this python function"
+  ]
+}

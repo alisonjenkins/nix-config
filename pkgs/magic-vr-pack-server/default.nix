@@ -1,5 +1,6 @@
-{ stdenvNoCC, stdenv, lib, fetchurl, bash, python3, openjdk21_headless, minecraft-modpack-tools
+{ stdenvNoCC, stdenv, lib, fetchurl, writeText, bash, cacert, curl, python3, openjdk21_headless, minecraft-modpack-tools
 , magic-vr-memory
+, magic-vr-claims
 , # Groups (see groups.nix) baked into the server tree. Narrow it to bisect:
   #   .override { enabledGroups = [ "core-libs" "magic" ]; }
   enabledGroups ? lib.attrNames
@@ -8,7 +9,7 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.18";
+  version = "0.2.20";
   minecraftVersion = "1.21.1";
   neoforgeVersion = "21.1.269";
   minJavaVersion = "21.0.13.1";
@@ -41,12 +42,22 @@ let
   isServerMod = m: m.kind == "mod" && m.side != "client";
   serverMods = lib.filter isServerMod enabledEntries;
 
+  # Mods with no re-hosting allowed (redistribute = false in modlist.toml).
+  # They have no `jar`: entrypoint.sh downloads them to the volume.
+  isFetched = m: m ? download;
+  bundledMods = lib.filter (m: !isFetched m) serverMods;
+  fetchedMods = lib.filter isFetched serverMods;
+  fetchedModsDir = "/data/fetched-mods";
+  fetchedModsList = writeText "fetched-mods.tsv" (lib.concatMapStrings
+    (m: "${m.download.sha256}\t${m.download.url}\t${m.filename}\n")
+    fetchedMods);
+
   # The quest book always covers the default groups. A narrowed bisect build
   # still checks its IDs against the default groups' jars, so it builds; the
   # quests for the left-out mods just show missing items in game.
   defaultGroups = lib.attrNames (lib.filterAttrs (_: g: g.enabledByDefault) groups);
   questOnlyJars = map (m: m.jar) (lib.filter
-    (m: isServerMod m && lib.elem m.group defaultGroups
+    (m: isServerMod m && !isFetched m && lib.elem m.group defaultGroups
       && !(lib.elem m.group enabledGroups) && !(lib.elem m.slug disabledSlugs))
     allEntries);
 
@@ -127,10 +138,12 @@ stdenvNoCC.mkDerivation {
     # so buildLayeredImage gives a mod bump its own OCI layer.
     ${lib.concatMapStrings (m: ''
       ln -s "${m.jar}" "$out/mods/${m.filename}"
-    '') serverMods}
+    '') bundledMods}
     ln -s "${neoVelocity}" "$out/mods/neovelocity-1.2.6-nocrossstitch.jar"
     # Not in `mods`: the client pack installs its own copy.
     ln -s "${magic-vr-memory}/${magic-vr-memory.filename}" "$out/mods/${magic-vr-memory.filename}"
+    # Server only: clients can join without it.
+    ln -s "${magic-vr-claims}/${magic-vr-claims.filename}" "$out/mods/${magic-vr-claims.filename}"
 
     install -m644 ${eulaFile}          $out/eula.txt
     install -m644 ${jvmArgsFile}       $out/user_jvm_args.txt
@@ -143,6 +156,8 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./l2hostility-server.toml} $out/config/l2configs/l2hostility-server.toml
     # Crimson Cult: rare fixed portals instead of patrols that start on day 5.
     install -Dm644 ${./thaumaturge-common.toml} $out/config/thaumaturge-common.toml
+    # Thaumaturgic Tinkerer with KAMI, its overpowered endgame tier, on.
+    install -Dm644 ${./thaumaturgictinkerer-common.toml} $out/config/thaumaturgictinkerer-common.toml
     # Better Days: crops and block entities catch up while players sleep.
     install -Dm644 ${./betterdays-common.toml} $out/config/betterdays-common.toml
 
@@ -160,10 +175,16 @@ stdenvNoCC.mkDerivation {
     install -m755 ${./entrypoint.sh} $out/entrypoint.sh
     install -m644 ${./rcon.sh}       $out/rcon.sh
     install -m644 ${./pack-files.sh} $out/pack-files.sh
+    install -m644 ${./fetched-mods.sh} $out/fetched-mods.sh
+    install -m644 ${fetchedModsList} $out/fetched-mods.tsv
     substituteInPlace $out/entrypoint.sh \
       --replace-fail '#!/usr/bin/env bash' '#!${bash}/bin/bash' \
       --replace-fail '@libstdcxxLib@'      '${stdenv.cc.cc.lib}/lib' \
-      --replace-fail '@neoforgeVersion@'   '${neoforgeVersion}'
+      --replace-fail '@neoforgeVersion@'   '${neoforgeVersion}' \
+      --replace-fail '@fetchedModsDir@'    '${fetchedModsDir}'
+    substituteInPlace $out/fetched-mods.sh \
+      --replace-fail '@curl@'   '${lib.getExe curl}' \
+      --replace-fail '@cacert@' '${cacert}/etc/ssl/certs/ca-bundle.crt'
 
     echo "[deps-check] running dep-tree on $out ..."
     if dep-tree --neoforge-version ${neoforgeVersion} "$out" > deps-check.log 2>&1; then
@@ -181,6 +202,12 @@ stdenvNoCC.mkDerivation {
       echo "[deps-check] FAIL: analyzer crashed" >&2
       exit 1
     fi
+
+    # After the checks above, which cannot read these jars: the links stay
+    # broken until entrypoint.sh has filled the volume.
+    ${lib.concatMapStrings (m: ''
+      ln -s "${fetchedModsDir}/${m.download.sha256}/${m.filename}" "$out/mods/${m.filename}"
+    '') fetchedMods}
 
     runHook postInstall
   '';

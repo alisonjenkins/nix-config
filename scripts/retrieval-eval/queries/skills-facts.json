@@ -123,7 +123,7 @@
   {
    "q": "what to do before trying to make code faster",
    "expect": [
-    "programming/performance.md#Profiling first"
+    "optimisation/profiling.md#Profiling first"
    ],
    "facts": [
     {
@@ -392,7 +392,7 @@
   {
    "q": "using SIMD to vectorize a hot loop",
    "expect": [
-    "programming/performance.md#SIMD"
+    "optimisation/techniques.md#SIMD"
    ],
    "facts": [
     {

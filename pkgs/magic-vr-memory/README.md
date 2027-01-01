@@ -2,13 +2,14 @@
 
 A NeoForge mod that lowers the memory use of the magic-vr-pack client and server.
 It frees or shares data that the game and its mods hold more than once.
-It changes no other mod's jar, and players should see no difference.
+It changes no other mod's jar. Players should see no difference, except for one fix:
+`divinationRodOutline` brings back the block outline of Occultism's divination rod.
 
 ## On a dedicated server
 
 A server loads only the patches for code that it shares with the client: `lazyResourcePaths`,
 `faceKeys`, `pathChars`, `densitySums`, `splinePoints`, `fluidHooks`, `fluidHorizontal`,
-`templatePositions`, `namespacedRules`, `owoDerivedMaps` and `owoSkipWrapper`.
+`templatePositions`, `namespacedRules`, `owoDerivedMaps`, `owoSkipWrapper` and `woodcutterRecipes`.
 It keeps its own heap limit. The mod adds no blocks, items or network messages, so clients
 can join with or without it.
 
@@ -29,6 +30,8 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `scanData` | NeoForge | Clears the per-mod class lists after loading. Annotations stay, because JEI reads them again. Runs at the title screen. |
 | `lazyResourcePaths` | NeoForge | Keeps a resource's name instead of a resolved path, and resolves it on open. |
 | `blockStateShapes` | MoreCulling | Shares equal culling shapes between block states. |
+| `lazyCullingShapes` | MoreCulling | Works out a block state's culling shapes when it is first drawn. MoreCulling does it for every state in the game before the title screen. |
+| `lazyBackpackShapes` | Sophisticated Backpacks | Works out a placed backpack's outline when a player first points at it. The mod does it for every facing and upgrade of each backpack before the title screen. The outline is the same. |
 | `dhLight` | Distant Horizons | Starts each lighting stack small and lets it grow. |
 | `dhTextureCache` | Distant Horizons | Drops a block's cached texture once the block is registered. |
 | `dhChunkHash` | Distant Horizons | Hashes a chunk position without creating temporary objects. The result is the same. |
@@ -54,6 +57,9 @@ Every patch is on by default. If something looks wrong, turn patches off one at 
 | `jeiFocusLists` | JEI | Trims the lists behind linked recipe slots. |
 | `owoDerivedMaps` | owo-lib | Creates the derived component map only for items that use one. |
 | `owoSkipWrapper` | owo-lib | Leaves out the wrapper around an item's components when the item derives none. |
+| `woodcutterRecipes` | Hexerei | Gives Hexerei only the wooden crafting recipes when it builds its woodcutter recipes. It searches the list again for every kind of plank, so a full list delays the start of a world. The result is the same. |
+| `amalgamModels` | Amalgam Lib | Gives Amalgam Lib its decoration models directly. Without it, the mod goes through every model in the game to find them, which loads them all before the title screen. ModernFix doesn't list decoration models, so it still finds none, and decorations show as pink and black cubes. Works with the Amalgam Lib version named in `default.nix`. With any other version the game still starts, without this fix, and logs one warning. |
+| `divinationRodOutline` | Occultism | Outlines the block a divination rod finds for 10 seconds, through walls. With Theurgy installed, Occultism only sends a particle towards it. The particle still appears. This is a fix, not a memory saving. |
 | `kubejsWebIdle` | KubeJS | Makes its local web page wait 10 ms between checks for a visitor. Without it, the checks keep one CPU core busy. |
 | `softHeap` | Java (ZGC only) | Raises `SoftMaxHeapSize` to 1 GiB under the maximum while a singleplayer world runs, then puts it back. Singleplayer keeps more in memory than the pack's limit for servers. |
 | `softHeapByRam` | Java (ZGC only) | Raises `SoftMaxHeapSize` when the game starts, on a PC with 16 GB of RAM or more, so Java collects garbage less often. 16 GB (reports at least 15 GiB): 4.5 GiB. 24 GB and up (at least 23 GiB): 6 GiB. Less RAM keeps the pack's 3.5 GiB, and any other limit was set by hand and stays. Never closer than 1 GiB to the maximum. |
@@ -71,6 +77,17 @@ nix build .#magic-vr-memory
 The build compiles against `stubs/`, which holds Minecraft and NeoForge signatures with no
 code in them. The real client jars contain Mojang's code, so they must not reach the binary
 cache.
+
+## After an Amalgam Lib update
+
+The build stops when the pack has another Amalgam Lib version than the one `amalgamModels` was
+tested with. Its licence does not allow sharing the jar, so the build can't check it.
+
+1. Read `AmalgamClient.wrapModels` in the new jar with `javap -p -c`. It should call `Map.forEach`
+   once, and keep `standalone` models whose path starts with `amalgam/`. `registerModels` should
+   register one for each `.json` file in `models/amalgam`. If not, change `AmalgamModelsPatch`.
+2. Set the new version in `AmalgamModels.TESTED_VERSION` and `testedAmalgamLib` in `default.nix`.
+3. Start the client, place a few decorations, and compare them with `-Dmagicvrmemory.amalgamModels=false`.
 
 ## After a Minecraft or NeoForge update
 

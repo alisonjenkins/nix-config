@@ -29,6 +29,7 @@ public final class Switches {
     public static final String JEI_FOCUS_LISTS = "jeiFocusLists";
     public static final String LAZY_RESOURCE_PATHS = "lazyResourcePaths";
     public static final String BLOCK_STATE_SHAPES = "blockStateShapes";
+    public static final String LAZY_CULLING_SHAPES = "lazyCullingShapes";
     public static final String SOFT_HEAP = "softHeap";
     public static final String SOFT_HEAP_BY_RAM = "softHeapByRam";
     public static final String KUBEJS_WEB_IDLE = "kubejsWebIdle";
@@ -50,11 +51,15 @@ public final class Switches {
     public static final String TEMPLATE_POSITIONS = "templatePositions";
     public static final String OWO_SKIP_WRAPPER = "owoSkipWrapper";
     public static final String NAMESPACED_RULES = "namespacedRules";
+    public static final String WOODCUTTER_RECIPES = "woodcutterRecipes";
+    public static final String LAZY_BACKPACK_SHAPES = "lazyBackpackShapes";
+    public static final String DIVINATION_ROD_OUTLINE = "divinationRodOutline";
+    public static final String AMALGAM_MODELS = "amalgamModels";
     public static final String[] PATCHES = {
         SPRITE_MIPS, MIXIN_TREES, SCAN_DATA,
         DH_LIGHT, DH_TEXTURE_CACHE, GECKO_DEDUP,
         JEI_LAZY_STACKS, OWO_DERIVED_MAPS, JEI_PATCH_POOL, JEI_START_CACHE, JEI_FOCUS_LISTS,
-        LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, SOFT_HEAP, SOFT_HEAP_BY_RAM, KUBEJS_WEB_IDLE,
+        LAZY_RESOURCE_PATHS, BLOCK_STATE_SHAPES, LAZY_CULLING_SHAPES, SOFT_HEAP, SOFT_HEAP_BY_RAM, KUBEJS_WEB_IDLE,
         DH_CHUNK_HASH, SAMPLER_NAMES,
         DH_QUAD_SORT,
         DH_QUAD_REUSE,
@@ -70,6 +75,10 @@ public final class Switches {
         TEMPLATE_POSITIONS,
         OWO_SKIP_WRAPPER,
         NAMESPACED_RULES,
+        WOODCUTTER_RECIPES,
+        LAZY_BACKPACK_SHAPES,
+        DIVINATION_ROD_OUTLINE,
+        AMALGAM_MODELS,
     };
 
     private static volatile Switches current = resolve(new Properties(), Collections.emptyMap());

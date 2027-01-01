@@ -13,6 +13,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -23,7 +24,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import magicvrmemory.core.AmalgamModels;
 import magicvrmemory.core.ChunkPosHash;
+import magicvrmemory.core.LazyMap;
 import magicvrmemory.core.MixinTable;
 import magicvrmemory.core.MixinTreePlan;
 import magicvrmemory.core.MixinTreePlan.Candidate;
@@ -57,12 +60,48 @@ public final class LogicTest {
         mixinTreeTests();
         poolTests();
         lazyStackTests();
+        lazyMapTests();
         nameTests();
         trustedTests();
         chunkPosHashTests();
         samplerNameTests();
+        amalgamModelTests();
 
         Checks.finish();
+    }
+
+    // ---- Amalgam Lib's models ---------------------------------------------
+
+    private static void amalgamModelTests() {
+        check("amalgamModels: names the model of a file",
+                AmalgamModels.modelPath("models/amalgam/thaumonomicon.json").equals("amalgam/thaumonomicon"));
+        check("amalgamModels: names the model of a file in a subfolder",
+                AmalgamModels.modelPath("models/amalgam/a/b.json").equals("amalgam/a/b"));
+
+        // ModernFix's map: it lists only block and item models, and loads any model on get.
+        List<String> loaded = new ArrayList<>();
+        Map<String, String> models = new HashMap<>(Map.of("block", "block model")) {
+            @Override
+            public String get(Object key) {
+                loaded.add((String) key);
+                return key.equals("gone") ? null : key + " model";
+            }
+
+            @Override
+            public Set<Map.Entry<String, String>> entrySet() {
+                throw new AssertionError("walks the map");
+            }
+        };
+        Map<String, String> kept = new HashMap<>();
+        AmalgamModels.forEachNamed(models, List.of("a", "gone", "b"), kept::put);
+        check("amalgamModels: hands over models that the map doesn't list",
+                kept.equals(Map.of("a", "a model", "b", "b model")));
+        check("amalgamModels: loads nothing else", loaded.equals(List.of("a", "gone", "b")));
+
+        check("amalgamModels: silent when it worked", AmalgamModels.warning("0.3.0", true) == null);
+        check("amalgamModels: warns when the call was not found", AmalgamModels.warning("0.3.0", false) != null);
+        check("amalgamModels: warns about an untested version, and names it",
+                AmalgamModels.warning("0.3.1", false).contains("0.3.1"));
     }
 
     // ---- chunk position hash ---------------------------------------------
@@ -176,7 +215,7 @@ public final class LogicTest {
         for (String patch : Switches.PATCHES) {
             check("switch: default " + patch + " on", defaults.isOn(patch));
         }
-        check("switch: 34 patches", Switches.PATCHES.length == 34);
+        check("switch: 39 patches", Switches.PATCHES.length == 39);
 
         Path file = tmp.resolve("switches.properties");
         Files.writeString(file, "spriteMips=false\nmixinTrees=off\nscanData=yes\n", StandardCharsets.UTF_8);
@@ -356,7 +395,7 @@ public final class LogicTest {
                         List.of(Switches.PATCHES).contains(patch));
             }
         }
-        check("table: 44 mixin classes listed", MixinTable.names().size() == 44);
+        check("table: 49 mixin classes listed", MixinTable.names().size() == 49);
 
         Path resources = Path.of(System.getProperty("magicvrmemory.resources"));
         JsonObject json = JsonParser.parseString(Files.readString(
@@ -466,6 +505,28 @@ public final class LogicTest {
         };
         List<String> fallback = LazyStackList.compact(input, mismatched);
         check("lazy: rebuild mismatch returns the original list", fallback == input);
+    }
+
+    // ---- map that works values out on demand -----------------------------
+
+    private static void lazyMapTests() {
+        List<String> asked = new ArrayList<>();
+        List<Throwable> failures = new ArrayList<>();
+        Map<String, String> map = new LazyMap<>(key -> {
+            asked.add(key);
+            if (key.equals("bad")) {
+                throw new IllegalStateException(key);
+            }
+            return key.equals("none") ? null : key + "!";
+        }, failures::add);
+        check("lazy map: nothing worked out up front", asked.isEmpty() && map.isEmpty());
+        check("lazy map: works a value out when asked", "a!".equals(map.get("a")));
+        check("lazy map: second read gives the same object", map.get("a") == map.get("a"));
+        check("lazy map: a null result reads as missing", map.get("none") == null && map.get("none") == null);
+        check("lazy map: a failure reads as missing", map.get("bad") == null && map.get("bad") == null);
+        check("lazy map: a failure is reported once", failures.size() == 1);
+        check("lazy map: each key worked out once", asked.equals(List.of("a", "none", "bad")));
+        check("lazy map: holds only the values found", map.equals(Map.of("a", "a!")));
     }
 
     // ---- reflection names (non-Minecraft owners) -------------------------

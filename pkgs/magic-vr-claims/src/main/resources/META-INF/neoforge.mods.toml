@@ -1,0 +1,50 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "magicvrclaims"
+version = "0.1.0"
+displayName = "Magic VR Claims"
+authors = "alisonjenkins"
+description = '''
+Makes Thaumaturgic Tinkerer and Thaumic Decoration items that change blocks respect FTB Chunks land claims.
+Only the server needs it. It adds no blocks, items or network messages.
+'''
+
+[[mixins]]
+config = "magicvrclaims.mixins.json"
+
+[[mixins]]
+config = "magicvrclaims.amalgam.mixins.json"
+
+[[mixins]]
+config = "magicvrclaims.decoration.mixins.json"
+
+[[dependencies.magicvrclaims]]
+modId = "ftbchunks"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.magicvrclaims]]
+modId = "thaumaturgictinkerer"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.magicvrclaims]]
+modId = "amalgam_lib"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.magicvrclaims]]
+modId = "thaumic_decoration"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

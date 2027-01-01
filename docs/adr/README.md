@@ -116,6 +116,7 @@ for the live-maintenance runbook.
 | # | Decision | Status |
 |---|---|---|
 | [0043](0043-rust-build-cache.md) | Share Rust compilation through sccache and sweep stale target directories | Accepted |
+| [0081](0081-remove-landed-worktrees-every-day.md) | Remove landed worktrees every day | Accepted |
 
 ## Memory tuning
 

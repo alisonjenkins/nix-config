@@ -18,6 +18,8 @@ public final class MixinTable {
     private static final Map<String, Entry> ENTRIES = Map.ofEntries(
             Map.entry("BlockStateShapesMixin",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
+            Map.entry("LazyCullingShapesMixin",
+                    new Entry("moreculling", List.of(Switches.LAZY_CULLING_SHAPES))),
             Map.entry("VoxelShapeAccessor",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
             Map.entry("SliceShapeAccessor",
@@ -43,7 +45,7 @@ public final class MixinTable {
             Map.entry("SpriteMipsMixin", new Entry(null, List.of(Switches.SPRITE_MIPS))),
             Map.entry("ShaderInstanceMixin", new Entry(null, List.of(Switches.SAMPLER_NAMES))),
             Map.entry("TitleScreenMixin", new Entry(null,
-                    List.of(Switches.MIXIN_TREES, Switches.SCAN_DATA, Switches.SPRITE_MIPS))),
+                    List.of(Switches.MIXIN_TREES, Switches.SCAN_DATA, Switches.SPRITE_MIPS, Switches.AMALGAM_MODELS))),
             Map.entry("IntegratedServerMixin", new Entry(null, List.of(Switches.SOFT_HEAP))),
             Map.entry("PathPackResourcesMixin",new Entry(null, List.of(Switches.LAZY_RESOURCE_PATHS))),
             Map.entry("DhBlockRenderRegistryMixin", new Entry("distanthorizons", List.of(Switches.DH_TEXTURE_CACHE))),
@@ -58,11 +60,16 @@ public final class MixinTable {
             Map.entry("GrindstoneRecipeMakerMixin", new Entry("jei", List.of(Switches.JEI_LAZY_STACKS))),
             Map.entry("DerivedComponentMapMixin", new Entry("owo", List.of(Switches.OWO_DERIVED_MAPS))),
             Map.entry("ItemStackWrapperMixin", new Entry("owo", List.of(Switches.OWO_SKIP_WRAPPER))),
+            Map.entry("WoodcutterRecipesMixin", new Entry("hexerei", List.of(Switches.WOODCUTTER_RECIPES))),
+            Map.entry("ClientBackpackShapesMixin",
+                    new Entry("sophisticatedbackpacks", List.of(Switches.LAZY_BACKPACK_SHAPES))),
             Map.entry("NormalizedTypedItemStackMixin", new Entry("jei", List.of(Switches.JEI_PATCH_POOL))),
             Map.entry("JeiStarterMixin", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("TypedItemStackAccessor", new Entry("jei", List.of(Switches.JEI_START_CACHE))),
             Map.entry("IngredientSupplierBuilderMixin", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
             Map.entry("FocusLinkSlotAccessor", new Entry("jei", List.of(Switches.JEI_FOCUS_LISTS))),
+            Map.entry("DivinationRodOutlineMixin", new Entry("occultism", List.of(Switches.DIVINATION_ROD_OUTLINE))),
+            Map.entry("AmalgamClientMixin", new Entry("amalgam_lib", List.of(Switches.AMALGAM_MODELS))),
             Map.entry("HttpServerIdleMixin", new Entry("kubejs", List.of(Switches.KUBEJS_WEB_IDLE))));
 
     private MixinTable() {
