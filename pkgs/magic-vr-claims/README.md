@@ -16,11 +16,15 @@ Without it, these items change blocks inside another team's claim:
 | Mobilizer | Each step, before it picks anything up. It turns round as at a wall | The claim the Mobilizer stands in |
 | Remote Placer | The spot it places in. A refusal keeps the block in the placer | The claim the placer stands in |
 | Awakened Ichorcloth Boots | Each block they turn to grass | The player wearing them |
-| Placement Mirror | Each block it places. Protected spots are skipped and use nothing up | The player using the mirror |
+| Placement Mirror | The spot each block is placed in. Protected spots are skipped and use nothing up | The player using the mirror |
 | Smelting focus | The block it smelts | The casting player |
 | Aqua effect | Each lava block it turns to obsidian | The player with the effect |
 
 Nothing is used up, lost or copied when a change is refused.
+
+The Remote Placer and the Placement Mirror check only the spot a block is placed in. So the second half of
+a bed, or of another item that fills more than one block, can still cross the edge of a claim. FTB Chunks
+has the same gap when a player places a bed by hand.
 
 ## The rule
 

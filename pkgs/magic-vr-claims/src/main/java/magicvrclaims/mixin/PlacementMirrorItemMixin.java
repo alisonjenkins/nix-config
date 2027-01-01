@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * FTB Chunks sees one placement with many blocks and checks only the first. The mirror asks this for each block
  * before it uses up any material, so a protected spot is skipped and costs nothing.
+ * It asks only about the spot itself, so the far half of a bed can still cross the edge of a claim.
  */
 @Mixin(PlacementMirrorItem.class)
 abstract class PlacementMirrorItemMixin {

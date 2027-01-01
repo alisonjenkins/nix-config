@@ -11,7 +11,10 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** The placer only uses up its block when the placement succeeds, so a refusal keeps the block in it. */
+/**
+ * The placer only uses up its block when the placement succeeds, so a refusal keeps the block in it.
+ * Only the spot itself is checked, so the far half of a bed can still cross the edge of a claim.
+ */
 @Mixin(RemotePlacerBlockEntity.class)
 abstract class RemotePlacerBlockEntityMixin {
     @WrapOperation(method = "place", at = @At(value = "INVOKE", target =
