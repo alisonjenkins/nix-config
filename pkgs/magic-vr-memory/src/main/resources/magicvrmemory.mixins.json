@@ -37,7 +37,8 @@
     "jei.NormalizedTypedItemStackMixin",
     "jei.TypedItemStackAccessor",
     "kubejs.HttpServerIdleMixin",
-    "backpacks.ClientBackpackShapesMixin"
+    "backpacks.ClientBackpackShapesMixin",
+    "occultism.DivinationRodOutlineMixin"
   ],
   "server": [],
   "mixins": [
