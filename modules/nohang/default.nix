@@ -22,6 +22,15 @@ let
     "sed -i -E 's|^${k}[[:space:]]*=.*|${k} = ${v}|' $out"
   ) cfg.settingsOverride);
 
+  # The preset gives empty Firefox preload processes +200, which outranks a
+  # process using 20 GiB once oom_score_adj no longer counts.
+  preferLargestCmds = lib.optionalString cfg.preferLargestProcess ''
+    sed -i -E \
+      -e 's|^ignore_positive_oom_score_adj[[:space:]]*=.*|ignore_positive_oom_score_adj = True|' \
+      -e '/^@BADNESS_ADJ_RE_NAME[[:space:]]+200[[:space:]].*Web Content/d' $out
+    grep -qx 'ignore_positive_oom_score_adj = True' $out
+  '';
+
   # Append protection rules to the base config, then apply key overrides.
   configFile = pkgs.runCommand "nohang.conf" { } ''
     cat ${baseConfigFile} > $out
@@ -30,6 +39,7 @@ let
 ## Protected processes added by NixOS module
 ${protectionLines}
 EXTRA
+    ${preferLargestCmds}
     ${overrideCmds}
   '';
 in
@@ -79,6 +89,18 @@ in
       description = ''
         Additional process names to protect, appended to protectedProcesses.
         Use this for role-specific processes (e.g. k3s, libvirtd, smbd).
+      '';
+    };
+
+    preferLargestProcess = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Choose victims by memory use, ignoring positive oom_score_adj values
+        and the preset's bonus for Firefox preload processes. Without this,
+        best-effort Kubernetes pods (oom_score_adj 1000) are killed first
+        however little memory they hold. The kernel's own OOM killer still
+        honours oom_score_adj.
       '';
     };
 
