@@ -14,6 +14,7 @@ Without it, these items change blocks inside another team's claim:
 | Nether and End phials | Where the rift opens, or the block that is cut | The player using the phial |
 | Dimensional Cutter | Every portal and frame block. One protected block refuses the whole cut | The player using the cutter |
 | Mobilizer | Each step, before it picks anything up. It turns round as at a wall | The claim the Mobilizer stands in |
+| Remote Placer | The spot it places in. A refusal keeps the block in the placer | The claim the placer stands in |
 
 Nothing is used up, lost or copied when a change is refused.
 

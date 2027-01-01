@@ -11,7 +11,8 @@
     "ImbuedFireBlockMixin",
     "MobilizerBlockEntityMixin",
     "PortalRiftEntityMixin",
-    "ReinforcedPhialItemMixin"
+    "ReinforcedPhialItemMixin",
+    "RemotePlacerBlockEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 0

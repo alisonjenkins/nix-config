@@ -35,6 +35,11 @@ public final class TargetShape {
                             MOBILIZER, "canMove", CAN_MOVE, 2),
                     new Call("canMove", CAN_MOVE, MOBILIZER, "between", "(Lnet/minecraft/core/BlockPos;"
                             + "Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Z", 1))),
+            Map.entry("RemotePlacerBlockEntityMixin", List.of(
+                    new Call("place", "(L" + SERVER_LEVEL + ";Lnet/minecraft/core/Direction;)V",
+                            "net/minecraft/world/item/BlockItem", "place",
+                            "(Lnet/minecraft/world/item/context/BlockPlaceContext;)"
+                                    + "Lnet/minecraft/world/InteractionResult;", 1))),
             Map.entry("ImbuedFireBlockMixin", List.of(
                     fireTick("setBlockAndUpdate", SET_BLOCK, 2),
                     fireTick("playSound", "(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;"
