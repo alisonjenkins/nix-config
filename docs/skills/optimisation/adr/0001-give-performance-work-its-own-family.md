@@ -59,13 +59,19 @@ waiting (as against CPU time), SQL, Nix evaluation, the JVM or C++.
   phrases reached it, 196 of 199 phrases overall reached their skill, and
   none of the 30 `not_fire` phrases fired wrongly. The three misses belong to
   `ci` and a Nix build skill. No run was taken before the change.
-- Not done: the behaviour evals in `home/skill-evals/optimisation` pass the
-  structure check only. They have not been run against a live model, because
-  the CLI was signed out. Nobody has yet shown that the skill changes an
-  outcome.
+- No benefit shown yet. Haiku answered each of the four behaviour evals once
+  with the skill and once without. Graded by reading against the written
+  criteria, all eight answers passed. The evals are too easy to show whether
+  the skill changes an outcome.
+- Limits of that comparison: one answer per case, agents were told to read
+  the skill, and the answers without it may still have seen the global
+  instructions. The eval runner was not used, because the CLI was signed out;
+  through it the evals have only passed the structure check.
+- Cost in that comparison: about 38,000 to 44,000 tokens per answer with the
+  skill, against 24,000 to 25,000 without.
 
 ## Revisit when
 
-- The behaviour evals have run with and without the skill. Cut what makes no
-  difference.
+- There are evals that a model fails without the skill. Run them both ways
+  and cut what makes no difference.
 - A real optimisation job shows a step that is missing or wrong.
