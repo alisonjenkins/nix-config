@@ -3,6 +3,8 @@ let
   cfg = config.modules.rustBuildCache;
   tomlFormat = pkgs.formats.toml { };
 
+  sweepUnits = pkgs.callPackage ./package.nix { };
+
   pruneExternalTargets = pkgs.writeShellApplication {
     name = "prune-external-cargo-targets";
     runtimeInputs = [ pkgs.coreutils pkgs.findutils ];
@@ -107,6 +109,23 @@ in {
         description = "systemd OnCalendar expression for the sweep.";
       };
 
+      unitRoots = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = cfg.sweep.roots ++ [ "${config.home.homeDirectory}/.cache" ];
+        defaultText = lib.literalExpression ''config.modules.rustBuildCache.sweep.roots ++ [ "''${config.home.homeDirectory}/.cache" ]'';
+        description = ''
+          Directories searched for target dirs in the layout cargo has used
+          since build/<crate>/<hash>, which cargo-sweep cannot read. Each
+          compiled crate not used within maxAgeDays is deleted.
+        '';
+      };
+
+      unitExclude = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ "${config.home.homeDirectory}/.cache/blood" ];
+        description = "Path globs the search of unitRoots does not enter.";
+      };
+
       externalTargetGlobs = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [
@@ -160,6 +179,28 @@ in {
 
     systemd.user.timers.cargo-sweep = lib.mkIf (cfg.sweep.enable && pkgs.stdenv.hostPlatform.isLinux) {
       Unit.Description = "Delete stale cargo build artifacts";
+      Timer = sweepSchedule;
+      Install.WantedBy = [ "timers.target" ];
+    };
+
+    systemd.user.services.cargo-sweep-units = lib.mkIf (cfg.sweep.enable && pkgs.stdenv.hostPlatform.isLinux) {
+      Unit.Description = "Delete stale cargo build units in the new target layout";
+      Service = {
+        Type = "oneshot";
+        Nice = 19;
+        IOSchedulingClass = "idle";
+        ExecStart = lib.escapeShellArgs ([
+          (lib.getExe sweepUnits)
+          "--days"
+          (toString cfg.sweep.maxAgeDays)
+        ]
+        ++ lib.concatMap (glob: [ "--exclude" glob ]) cfg.sweep.unitExclude
+        ++ cfg.sweep.unitRoots);
+      };
+    };
+
+    systemd.user.timers.cargo-sweep-units = lib.mkIf (cfg.sweep.enable && pkgs.stdenv.hostPlatform.isLinux) {
+      Unit.Description = "Delete stale cargo build units in the new target layout";
       Timer = sweepSchedule;
       Install.WantedBy = [ "timers.target" ];
     };
