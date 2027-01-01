@@ -30,6 +30,10 @@ Lives in the **`helldivers2-modding`** skill (`.claude/skills/helldivers2-moddin
 
 `modules.rustBuildCache` (`home/modules/rust-build-cache`, on by default for `modules.desktop` hosts) sets sccache as the cargo rustc wrapper and runs a daily `cargo-sweep` over `~/git` (targets unused for 1 day) so worktrees stop filling `/home`. Why and the measurements: ADR 0043.
 
+## Worktree clean-up
+
+`modules.worktreeTidy` (`home/modules/worktree-tidy`, on for ali-desktop) runs `tidy-worktrees` once a day. It fetches every repo under `~/git` that has linked worktrees, then removes the worktrees and local branches whose work is on the default branch (`pkgs/worktree-tidy`). `tidy-worktrees --list ~/git` previews it, and `journalctl --user -u worktree-tidy` shows what it did. Why, and what it leaves alone: ADR 0081.
+
 ## Cloud kit
 
 `packages.<linux>.cloud-kit` (`pkgs/cloud-kit`, `flake-modules/cloud-kit.nix`) carries the personal skills, the curated anthropics/skills subset, the user-level CLAUDE.md mandates, the agents and the skills' tools into Claude cloud sessions. CI pushes it to cache.nixcache.org and records its store path as the `cloud-kit` release asset; the cloud environment's setup script reads that path, substitutes it and runs its bootstrap. Setup, limits and how to change what it ships: `docs/cloud-kit.md`.
