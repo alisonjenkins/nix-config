@@ -73,6 +73,11 @@ group = "magic"
 curseforge = 1628024
 group = "magic"
 
+# Thaumaturgic Tinkerer
+[[mod]]
+curseforge = 1802868
+group = "magic"
+
 # --- difficulty-bosses ---
 [[mod]]
 modrinth = "l2hostility"
