@@ -458,6 +458,9 @@ in {
         modules.nohang = {
           enable = true;
           enableDesktopNotifications = true;
+          # The kind cluster's pods were killed instead of a 35 GiB
+          # rust-analyzer (ADR 0086).
+          preferLargestProcess = true;
           # Heavy parallel compiles (nix max-jobs × cores) spike memory PSI
           # while zstd reclaim fights the build for CPU — the preset's
           # full_avg10 soft threshold (40 held 30s) misreads this as OOM and
