@@ -456,7 +456,7 @@ in
     '';
 
     # Appended to the hooks in home/programs/claude-code, the way claude-monitor
-    # adds its own. The binary's two requests share one 8 s budget, under the 12 s hook timeout.
+    # adds its own. The binary waits up to 8 s for its one request, under the 12 s hook timeout.
     programs.claude-code.settings.hooks.UserPromptSubmit = [
       {
         hooks = lib.optional cfg.memory.enable {

@@ -1764,6 +1764,7 @@
         "steam-command-runner": "steam-command-runner",
         "steam-frame-nix": "steam-frame-nix",
         "stylix": "stylix",
+        "thaumation": "thaumation",
         "tmux-sessionizer": "tmux-sessionizer",
         "zen-browser": "zen-browser"
       }
@@ -2161,6 +2162,27 @@
         "owner": "alisonjenkins",
         "ref": "v0.18.2",
         "repo": "terraform-ls-rs",
+        "type": "github"
+      }
+    },
+    "thaumation": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798827012,
+        "narHash": "sha256-HTCxHE/5wvFZlMjf/7/U5YfEA+gfAE7eXo7b1AW5oNY=",
+        "owner": "alisonjenkins",
+        "repo": "Thaumation",
+        "rev": "0dd723c476c60761fb7f2c33bf65ebcd13b715bb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "alisonjenkins",
+        "ref": "main",
+        "repo": "Thaumation",
         "type": "github"
       }
     },
