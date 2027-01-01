@@ -75,6 +75,10 @@ runs:
         # the LTO kernel from source.
         SUBSTITUTERS="https://cache.nixcache.org https://nix-community.cachix.org https://cache.lantian.pub/lantian"
         TRUSTED_KEYS="nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+        # The host daemon does the fetching, so this loopback address is the
+        # host's proxy (modules/ncro), not the pod. The other caches stay
+        # listed in case it is down.
+        if [ -x "$NIX_SW/ncro" ]; then SUBSTITUTERS="http://127.0.0.1:8787?priority=10 $SUBSTITUTERS"; fi
         if [ -n "$EXTRA_SUBSTITUTERS" ]; then SUBSTITUTERS="$SUBSTITUTERS $EXTRA_SUBSTITUTERS"; fi
         if [ -n "$EXTRA_TRUSTED_KEYS" ]; then TRUSTED_KEYS="$TRUSTED_KEYS $EXTRA_TRUSTED_KEYS"; fi
 
@@ -91,13 +95,14 @@ runs:
         # ~149 GiB, and on 2026-11-28 it sat ~85% idle while jobs queued for
         # 30-65 min and a kernel build ran make -j4 for over an hour.
         #
-        # 6 x 8 = 48 compiler processes per runner, about one node's worth.
+        # cores is above one node's share so a lone build can use idle CPUs; the
+        # nix-daemon CPUWeight keeps k3s ahead when several runners overlap.
         # Builds run in the HOST nix-daemon, outside the runner pod's cgroup,
         # so the pod's memory limit does not bound them; the guard is the
         # nix-daemon.service MemoryHigh/MemoryMax on home-k8s-master-1, which
         # throttles or kills builds before k3s is starved.
         max-jobs = 6
-        cores = 8
+        cores = 16
         eval-cache = true
         http-connections = 128
         max-substitution-jobs = 128

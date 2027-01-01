@@ -24,6 +24,7 @@
     antigravity-cli = import ../home/modules/antigravity-cli;
     overseer = import ../home/modules/overseer;
     rootly = import ../home/modules/rootly;
+    strobes = import ../home/modules/strobes;
     printing-3d = import ../home/modules/printing-3d;
     wm-river = import ../home/wms/river;
 

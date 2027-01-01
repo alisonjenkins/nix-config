@@ -45,11 +45,14 @@ let
   hostnames = {
     work = "Alisons-MacBook-Pro";
   };
+  binaryCaches = (import ../../../lib/binary-caches.nix { inherit (inputs.nixpkgs) lib; }).darwin;
 in {
   flake.darwinConfigurations."${hostnames.work}" = inputs.darwin.lib.darwinSystem {
     system = darwinSystem;
     modules = [
       self.darwinModules.darwin-nix-maintenance
+      self.darwinModules.ncro
+      { modules.ncro.enable = true; }
       # Host-specific configuration (inlined from configuration.nix)
       ({ pkgs, inputs, username, hostname, ... }: {
         environment = {
@@ -168,7 +171,7 @@ in {
             typst
             typst-live
             unstable.delve
-            unstable.devenv
+            devenv
             unstable.github-copilot-cli
             unstable.opentofu
             unstable.prek
@@ -322,32 +325,8 @@ in {
             experimental-features = "nix-command flakes";
             extra-trusted-users = "${username}";
             extra-platforms = "x86_64-linux";
-            substituters = [
-              "https://cache.nixcache.org"
-              "https://cache.nixos.org"
-              "https://nix-community.cachix.org"
-              "https://fenix.cachix.org"
-              "https://cache.flox.dev"  # Additional macOS/Darwin binaries
-              "https://nix-darwin.cachix.org"  # nix-darwin builds
-              "https://devenv.cachix.org"  # devenv (used in your config)
-              "https://deploy-rs.cachix.org"  # deploy-rs (used for remote deployments)
-              "https://crane.cachix.org"  # Rust builds (you have 7 cargo- packages)
-              "https://numtide.cachix.org"  # devshell, treefmt, and other dev tools
-              "https://hercules-ci.cachix.org"  # flake-parts and CI tools
-            ];
-            trusted-public-keys = [
-              "nixcache.org-1:fd7sIL2BDxZa68s/IqZ8kvDsxsjt3SV4mQKdROuPoak="
-              "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-              "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-              "fenix.cachix.org-1:ecJhr+RdYEdcVgUkjruiYhjbBloIEGov7bos90cZi0Q="
-              "flox-cache-public-1:7F4OyH7ZCnFhcze3fJdfyXYLQw/aV7GEed86nQ7IsOs="
-              "nix-darwin.cachix.org-1:n7gkud0jAyzI+nqLlfCq6tpMGpz3Q8L4wQsz14b2cDo="
-              "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
-              "deploy-rs.cachix.org-1:xfNobmiwF/vzvK1gpfediPwpdIP0rpDFikKp5dGG7NA="
-              "crane.cachix.org-1:8Sw/sLmpKfTpXEd/ZEAxGHH2g6p5g+xOYnlz8+3nNQY="
-              "numtide.cachix.org-1:2ps1kLBUWjxIneOy1Ik6cQjb41X0iXVXeHigGmycPPE="
-              "hercules-ci.cachix.org-1:ZZeDl9Va+xe9j+KqdzoBZMFJHVQ42Uu/c/1/KMC5Lw0="
-            ];
+            substituters = map (c: c.url) binaryCaches;
+            trusted-public-keys = map (c: c.publicKey) binaryCaches;
           };
         };
 
@@ -417,9 +396,10 @@ in {
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${username} = { config, ... }: {
-          imports = [ self.homeModules.home-macos self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.rootly ];
+          imports = [ self.homeModules.home-macos self.homeModules.memory-recall self.homeModules.observability-stack self.homeModules.rootly self.homeModules.strobes ];
 
           modules.rootly.enable = true;
+          modules.strobes.enable = true;
 
           # Local Loki, Tempo, Prometheus and Grafana for Claude Code token spend.
           # Design: specs/007-local-observability-stack.

@@ -54,7 +54,8 @@
         "/media/disks/ata-TOSHIBA_MG08ACA16TE_7190A01VFVGG-part1" = {
           device = "/dev/disk/by-id/ata-TOSHIBA_MG08ACA16TE_7190A01VFVGG-part1";
           fsType = "btrfs";
-          options = [ "compress=zstd:-1" ];
+          # Takes ~75s to mount; the 90s systemd default left too little margin.
+          options = [ "compress=zstd:-1" "x-systemd.mount-timeout=5min" ];
         };
         "/media/disks/ata-TOSHIBA_MN10ADA10TS_Z5S2A05QFNGL-part1" = {
           device = "/dev/disk/by-id/ata-TOSHIBA_MN10ADA10TS_Z5S2A05QFNGL-part1";

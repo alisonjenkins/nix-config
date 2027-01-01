@@ -10,5 +10,9 @@
     "write a small command line tool in blood",
     "linking my rust binary takes ages, use a faster linker",
     "blood check fails with unhandled_failure in main.blood"
+  ],
+  "not_fire": [
+    "profile this rust parser, it takes 4 seconds on a 50 MB file",
+    "the daemon sits at 2 GB of memory when idle, find out why"
   ]
 }

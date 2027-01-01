@@ -22,7 +22,10 @@ let
         ) srcs
       );
     in
-    drv // { modelFile = "${drv}/${primaryFile}"; };
+    drv // {
+      modelFile = "${drv}/${primaryFile}";
+      weightFiles = map ({ src, ... }: src) srcs;
+    };
 in
 {
   # Heavy thinker / orchestrator — Qwen3.5-122B-A10B MoE

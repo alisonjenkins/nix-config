@@ -16,7 +16,7 @@ Build scratch already moved to its own disk (vdb, `/var/lib/nix-builds`, see `do
 
 `/nix` is mounted in the initrd (`neededForBoot`), because the system itself lives in the store. It is not `nofail`: without it the VM cannot boot. The boot loader is systemd-boot, which copies kernels and initrds to the ESP, so the boot itself never reads `/nix` on vda.
 
-When the 2 TB NVMe works (`docs/home-k8s-master-1-build-disk.md`, PR #1155), the same move can repeat from vdc to an LV on it.
+This is the layout this migration made. The disks have since been moved from these files to LVs on an NVMe, with the same guest mounts: see `docs/home-k8s-master-1-build-disk.md`. The paths and the rollback below are only for this older migration.
 
 ## Migration
 

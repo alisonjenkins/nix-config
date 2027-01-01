@@ -10,16 +10,16 @@
 }:
 
 let
-  version = "0.0.25";
+  version = "0.0.27";
 
   sources = {
     x86_64-linux = {
       host = "linux-x86_64";
-      sha256 = "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84";
+      sha256 = "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a";
     };
     aarch64-linux = {
       host = "linux-arm64";
-      sha256 = "68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249";
+      sha256 = "ad4bcbe4fe12e65ca046b0d20f3ee0da6071c7149c9a466cf1626da9133971a8";
     };
   };
 

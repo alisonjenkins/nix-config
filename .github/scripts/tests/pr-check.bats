@@ -18,6 +18,7 @@ setup() {
   done
   write_git_stub
   write_nix_stub
+  write_iets_stub
   export PATH="$WORK/bin:$PATH"
   export WORK
   cd "$WORK"
@@ -94,6 +95,9 @@ case "\$args" in
         fi ;;
     esac
     echo ok ;;
+  *nixosModules.m*)
+    if [ -n "\${STUB_BAD_MODULE:-}" ]; then exit 1; fi
+    echo ok ;;
   *".bad.drvPath"*) echo "error: bad does not evaluate" >&2; exit 1 ;;
   "build "*delegation-bats*)
     if [ -n "\${STUB_KILL_SECTION:-}" ]; then kill -9 \$PPID; fi ;;
@@ -107,6 +111,9 @@ case "\$args" in
       echo "error: builder for '/nix/store/0123456789abcdfghijklmnpqrsvwxyz-\${STUB_CHECK_FAIL}.drv' failed with exit code 1" >&2
       exit 1
     fi ;;
+  "build "*packages.x86_64-linux.iets*)
+    if [ -z "\${STUB_IETS:-}" ]; then echo "error: iets is not cached" >&2; exit 1; fi
+    echo "\$WORK/iets" ;;
   "build "*packages*) echo "\$args" >>"\$WORK/build.log" ;;
   "shell "*)
     shift
@@ -117,6 +124,79 @@ case "\$args" in
 esac
 EOF
   chmod +x "$WORK/bin/nix"
+}
+
+# iets, which nix's stub "fetches" only when STUB_IETS is set. STUB_IETS=fail
+# makes every evaluation fail, STUB_IETS=hang makes the packages one hang.
+write_iets_stub() {
+  mkdir -p "$WORK/iets/bin"
+  cat >"$WORK/iets/bin/iets" <<EOF
+#!$BASH
+echo "\$* NIX_CONFIG=\$(tr '\n' ';' <<<"\${NIX_CONFIG:-}")" >>"\$WORK/iets.log"
+case "\$STUB_IETS \$*" in
+  fail*) echo "error: iets has no such builtin" >&2; exit 1 ;;
+  hang*packages*) echo \$\$ >"\$WORK/hang.pid"; exec sleep 300 ;;
+  *"builtins.filter"*) echo '["host1"]' ;;
+  *) echo '"ok"' ;;
+esac
+EOF
+  chmod +x "$WORK/iets/bin/iets"
+}
+
+@test "iets evaluates every set, and Nix none of them" {
+  export STUB_IETS=1
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"ok: .#nixosModules (1 entries, batched)"* ]]
+  [[ "$output" == *"ok: .#packages.x86_64-linux (3 entries, batched)"* ]]
+  [[ "$output" == *"ok: aarch64-linux nixosConfigurations (1 hosts, batched)"* ]]
+  [ "$(grep -c deepSeq "$WORK/iets.log")" -eq 6 ]
+  ! grep -qE "deepSeq|builtins.filter" "$WORK/nix.log"
+}
+
+@test "iets is only substituted, never built" {
+  export STUB_IETS=1
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  grep "packages.x86_64-linux.iets" "$WORK/nix.log" | grep -q -- "--max-jobs 0 --builders "
+}
+
+@test "without iets, Nix evaluates and the check still passes" {
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"notice: iets is not available, evaluating with Nix:"*"iets is not cached"* ]]
+  [ ! -e "$WORK/iets.log" ]
+  [ "$(grep -c deepSeq "$WORK/nix.log")" -eq 6 ]
+}
+
+@test "a set iets cannot evaluate goes to Nix, which decides" {
+  export STUB_IETS=fail
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"notice: iets could not evaluate .#packages.x86_64-linux, using Nix:"* ]]
+  [[ "$output" == *"error: iets has no such builtin"* ]]
+  [[ "$output" == *"ok: .#packages.x86_64-linux (3 entries, batched)"* ]]
+
+  export STUB_BATCH_FAIL=1
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"FAILED: .#packages.x86_64-linux.bad"* ]]
+}
+
+@test "host evaluations may not build, with iets or Nix" {
+  export STUB_IETS=1
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 0 ]
+  grep "nixosConfigurations.*deepSeq" "$WORK/iets.log" | grep -q "max-jobs = 0"
+  ! grep "packages.*deepSeq" "$WORK/iets.log" | grep -q "max-jobs = 0"
+}
+
+@test "a failed module batch names the broken module" {
+  export STUB_BATCH_FAIL=1 STUB_BAD_MODULE=1
+  run bash .github/scripts/pr-check-x86_64-linux.sh
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"FAILED: .#nixosModules.m"* ]]
+  [[ "$output" == *"ok: .#homeModules.m"* ]]
 }
 
 @test "passes and batches each set when every eval succeeds" {
@@ -179,6 +259,15 @@ EOF
 
 @test "cancelling the script also stops the nix clients under its sections" {
   export STUB_HANG_PACKAGES=1
+  cancel_kills_the_hung_client
+}
+
+@test "cancelling the script also stops iets under its sections" {
+  export STUB_IETS=hang
+  cancel_kills_the_hung_client
+}
+
+cancel_kills_the_hung_client() {
   bash .github/scripts/pr-check-x86_64-linux.sh >"$WORK/out.log" 2>&1 &
   SCRIPT_PID=$!
   for _ in $(seq 1 50); do
@@ -259,6 +348,18 @@ EOF
     skills-time-management skills-repo-audit skills-docs-audit skills-local-llm-setup \
     skills-behaviour-evals skills-mutation skills-nix; do
     grep -q "checks.x86_64-linux.$c\( \|$\)" "$WORK/checks.log"
+  done
+}
+
+@test "changing the hire-your-mck package or its test runs its check" {
+  for f in home/programs/claude-code/hire-your-mck.nix \
+    flake-modules/skills-hire-your-mck-tests.py; do
+    : >"$WORK/nix.log"
+    export STUB_DIFF="$f"$'\n'
+    run bash .github/scripts/pr-check-x86_64-linux.sh
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"hire-your-mck skill, end to end: ok"* ]]
+    grep -q "checks.x86_64-linux.skills-hire-your-mck" "$WORK/nix.log"
   done
 }
 

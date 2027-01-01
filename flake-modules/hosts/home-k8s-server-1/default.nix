@@ -76,6 +76,8 @@ in {
         # The cluster's node-exporter DaemonSet binds host port 9100 on every
         # node; a host exporter on the same port crash-loops it.
         modules.servers.prometheus.nodeExporter.enable = !hasSecrets;
+        # Disk wear and errors, for home-cluster's disk-health alerts.
+        modules.servers.prometheus.smartctlExporter.enable = true;
 
         console.keyMap = "us";
         networking.hostName = "home-k8s-server-1";

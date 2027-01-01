@@ -7,7 +7,8 @@
   single most common shell bug.
 - `shellcheck` clean. In Nix, `writeShellApplication` runs it for you — prefer
   it over `writeShellScriptBin`.
-- Profiling/benchmarking tools: see `../performance.md`'s tool table first.
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a shell file.
 
 ## Portability
 - These scripts run on several machines. Do not assume a tool exists or sits

@@ -73,6 +73,11 @@
       "tier": "established"
     },
     {
+      "match": "github:numtide/iets",
+      "tier": "individual-code",
+      "note": "New evaluator, run by the CVE gate: a wrong evaluation could hide a vulnerability."
+    },
+    {
       "match": "github:cachix/*",
       "tier": "established"
     },
@@ -152,6 +157,11 @@
       "match": "github:yalter/niri",
       "tier": "individual-code",
       "note": "Compositor."
+    },
+    {
+      "match": "github:manic-systems/ncro",
+      "tier": "individual-code",
+      "note": "Proxy in front of the binary caches."
     },
     {
       "match": "github:noctalia-dev/*",

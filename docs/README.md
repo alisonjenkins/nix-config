@@ -21,6 +21,7 @@ Documentation, runbooks, architecture decision records, specifications, and benc
 - [Fix broken Nix store on ali-desktop](./ali-desktop-fix-broken-nix-store.md): Live-disk recovery steps to mount the root filesystem and repair the Nix store
 - [ali-desktop GPU tuning and hang triage](./ali-desktop-gpu.md): RX 9070 XT voltage curves, kernel parameters, and DRM hang diagnostics
 - [home-k8s-server-1](./home-k8s-server-1.md): Bare-metal fitlet2 k3s agent: hardware, LUKS unlock paths and the TPM plus Secure Boot runbook
+- [home-k8s-master-1 disks on the NVMe](./home-k8s-master-1-build-disk.md): All three master-1 disks on one NVMe: layout, move runbook, rollback and growing
 - [home-k8s-master-1 /nix disk](./home-k8s-master-1-nix-disk.md): Move master-1's /nix off its root disk onto its own qcow2: layout, migration and rollback
 - [Homelab LUKS unlock](./homelab-luks-unlock.md): Unlock the hypervisor and its encrypted VMs over initrd SSH, in boot order
 - [Hardware video on ali-mba-linux](./ali-mba-linux-hardware-video.md): VA-API hardware video decode configuration on Asahi Linux
@@ -107,6 +108,7 @@ Architectural decisions are tracked in `docs/adr/`. The recording process is est
 | 0054 | [Link desktop streams to an OBS sink by title, not by app](./adr/0054-link-desktop-streams-to-an-obs-sink-by-title.md) |
 | 0055 | [Hide user-typed and unused skills from the model's listing](./adr/0055-hide-user-typed-and-unused-skills-from-the-listing.md) |
 | 0062 | [Scope the PR check to what the PR changes](./adr/0062-scope-the-pr-check-to-what-the-pr-changes.md) |
+| 0082 | [Adopt the hire-your-mck skill for consulting-style decks](./adr/0082-adopt-hire-your-mck-for-consulting-decks.md) |
 
 ## Design specs and plans
 

@@ -1,4 +1,5 @@
 { stdenvNoCC, stdenv, lib, fetchurl, bash, python3, openjdk21_headless, minecraft-modpack-tools
+, magic-vr-memory
 , # Groups (see groups.nix) baked into the server tree. Narrow it to bisect:
   #   .override { enabledGroups = [ "core-libs" "magic" ]; }
   enabledGroups ? lib.attrNames
@@ -7,7 +8,7 @@
   jre ? openjdk21_headless
 }:
 let
-  version = "0.2.13";
+  version = "0.2.19";
   minecraftVersion = "1.21.1";
   neoforgeVersion = "21.1.269";
   minJavaVersion = "21.0.13.1";
@@ -128,6 +129,8 @@ stdenvNoCC.mkDerivation {
       ln -s "${m.jar}" "$out/mods/${m.filename}"
     '') serverMods}
     ln -s "${neoVelocity}" "$out/mods/neovelocity-1.2.6-nocrossstitch.jar"
+    # Not in `mods`: the client pack installs its own copy.
+    ln -s "${magic-vr-memory}/${magic-vr-memory.filename}" "$out/mods/${magic-vr-memory.filename}"
 
     install -m644 ${eulaFile}          $out/eula.txt
     install -m644 ${jvmArgsFile}       $out/user_jvm_args.txt
@@ -140,14 +143,23 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${./l2hostility-server.toml} $out/config/l2configs/l2hostility-server.toml
     # Crimson Cult: rare fixed portals instead of patrols that start on day 5.
     install -Dm644 ${./thaumaturge-common.toml} $out/config/thaumaturge-common.toml
+    # Better Days: crops and block entities catch up while players sleep.
+    install -Dm644 ${./betterdays-common.toml} $out/config/betterdays-common.toml
+
+    # Fixes for broken mod data; KubeJS loads this folder over the mods' own.
+    mkdir -p $out/kubejs
+    cp -r --no-preserve=mode ${./kubejs/data} $out/kubejs/data
+    (cd $out/kubejs && find . -type f -printf '%P\n' | sort) > $out/kubejs-files.txt
 
     python3 ${./quests}/gen.py $out
     # Server-side jars only: a quest item the server lacks never loads.
     registry-ids extract $out/mods ${vanillaClientJar} ${lib.escapeShellArgs questOnlyJars} > registry-ids.json
     registry-ids check --ids registry-ids.json $out/config/ftbquests/quests
+    registry-ids check-loot $out/mods --overrides $out/kubejs/data
 
     install -m755 ${./entrypoint.sh} $out/entrypoint.sh
     install -m644 ${./rcon.sh}       $out/rcon.sh
+    install -m644 ${./pack-files.sh} $out/pack-files.sh
     substituteInPlace $out/entrypoint.sh \
       --replace-fail '#!/usr/bin/env bash' '#!${bash}/bin/bash' \
       --replace-fail '@libstdcxxLib@'      '${stdenv.cc.cc.lib}/lib' \

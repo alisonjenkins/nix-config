@@ -55,7 +55,8 @@
   or unstructured `log.Println`: `slog.Error("order failed", "order_id",
   orderID, "err", err)` fields, not an interpolated string. See
   `../observability.md`.
-- Profiling/benchmarking tools: see `../performance.md`'s tool table first.
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a Go file.
 
 ## Concurrency
 - Every goroutine has an owner that can observe when it's done and

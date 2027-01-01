@@ -1,29 +1,33 @@
 name: Build and Cache Nix Flake
 
 on:
-  # Deliberately NOT push-to-main: this build saturates the self-hosted
-  # runner's disk, which the k8s node shares with the media server's
-  # postgres. A daytime PR merge kicking it off froze a watch party twice
-  # on 2026-08-24 (pharos T128: 78s SELECTs while nix built). The nightly
-  # 02:00 UTC lock-update chains into this via workflow_run below, so the
-  # cache still refreshes daily; merged-but-unbuilt changes wait for that
+  # Not on every push to main: this build saturates the self-hosted runner's
+  # disk, which the k8s node shares with the media server's postgres. A
+  # daytime PR merge kicking it off froze a watch party twice on 2026-08-24
+  # (pharos T128: 78s SELECTs while nix built). Only the push that lands the
+  # nightly flake.lock PR starts it (the job `if:`s below check the commit),
+  # so the cache refreshes daily; merged-but-unbuilt changes wait for that
   # (or a manual dispatch) instead of competing with evening playback.
+  #
+  # This used to chain off update.yaml with workflow_run. Since update.yaml
+  # stopped waiting for its PR to merge (update-shepherd.yaml follows it
+  # now), that run finished before the merge and built the previous main:
+  # each night's lock was only built the next night.
   workflow_dispatch:
     inputs:
       force_push:
         description: >-
-          Push closures to niks3 even when the dry-run says everything is
+          Push closures to niks3 even when everything is reported as
           cached. Use this to repopulate the remote cache after the
           self-hosted runners' persistent /nix/store has built paths that
           never made it to niks3.
         type: boolean
         default: false
-  workflow_run:
-    workflows: ["Update and push flake lock"]
-    types:
-      - completed
+  push:
     branches:
       - main
+    paths:
+      - flake.lock
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -39,7 +43,7 @@ jobs:
     # Backstop: never run fork-PR code on the home self-hosted runner, even if a
     # `pull_request` trigger is added here by mistake. Inert for push events
     # (github.event.pull_request is null → null != true → true).
-    if: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && github.event.pull_request.head.repo.fork != true }}
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, 'nightly flake.lock update')) && github.event.pull_request.head.repo.fork != true }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +53,8 @@ jobs:
           - .#nixosConfigurations.home-k8s-server-1.config.system.build.toplevel
           - .#nixosConfigurations.home-kvm-hypervisor-1.config.system.build.toplevel
           - .#nixosConfigurations.home-storage-server-1.config.system.build.toplevel
+          # The CVE scan and PR check substitute iets and never build it.
+          - .#packages.x86_64-linux.iets
     permissions:
       contents: read
       id-token: write
@@ -83,10 +89,10 @@ jobs:
             echo "All derivations are cached — skipping build"
           fi
       - name: Install niks3
-        if: steps.dry-run.outputs.needs_build == 'true'
+        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         run: .github/scripts/install-niks3.sh
       - name: Build and push to cache in parallel
-        if: steps.dry-run.outputs.needs_build == 'true'
+        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         env:
           NIKS3_TOKEN: ${{ secrets.NIKS3_TOKEN }}
         run: |
@@ -118,7 +124,7 @@ jobs:
     # Backstop: never run fork-PR code on the home self-hosted runner, even if a
     # `pull_request` trigger is added here by mistake. Inert for push events
     # (github.event.pull_request is null → null != true → true).
-    if: ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && github.event.pull_request.head.repo.fork != true }}
+    if: ${{ (github.event_name != 'push' || contains(github.event.head_commit.message, 'nightly flake.lock update')) && github.event.pull_request.head.repo.fork != true }}
     permissions:
       contents: read
       actions: read
@@ -127,8 +133,6 @@ jobs:
       # so the cluster-internal service DNS (niks3.niks3.svc.cluster.local) does
       # not resolve. Use the public ingress URL.
       NIKS3_SERVER_URL: https://api.nixcache.org
-      # Host nix daemon post-build-hook writes to /var/tmp/niks3-queue
-      NIKS3_QUEUE: /var/tmp/niks3-queue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -139,79 +143,16 @@ jobs:
       - name: Configure host Nix
         uses: ./.github/actions/setup-host-nix
 
-      - name: Check if any desktop build is needed
-        id: dry-run
-        run: |
-          needs_build=false
-          for cfg in ali-desktop ali-framework-laptop ali-steam-deck ali-work-laptop; do
-            if dry_output=$(nix build --dry-run ".#nixosConfigurations.${cfg}.config.system.build.toplevel" 2>&1); then
-              if echo "$dry_output" | grep -q 'will be built:'; then
-                needs_build=true
-                echo "$cfg needs building"
-              else
-                echo "$cfg is fully cached"
-              fi
-            else
-              needs_build=true
-              echo "$cfg dry-run failed (needs building)"
-            fi
-          done
-          # The standalone-package loop that lived here only ever held
-          # camoufox-browser, which no longer builds; see the note in the build
-          # step below.
-          echo "needs_build=$needs_build" >> "$GITHUB_OUTPUT"
-
       - name: Install niks3
-        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         run: .github/scripts/install-niks3.sh
 
+      # camoufox-browser used to be built here too. It is an upstream compile
+      # break against Firefox 150; add it back once it builds again.
       - name: Build and push to cache
-        if: steps.dry-run.outputs.needs_build == 'true' || inputs.force_push == true
         env:
           NIKS3_TOKEN: ${{ secrets.NIKS3_TOKEN }}
-        run: |
-          source .github/scripts/niks3-background-push.sh
-          niks3_start_drainer
-
-          # Build each config sequentially, appending output paths to queue.
-          # When force_push is set, the dry-run gate is bypassed, but `nix
-          # build` is still near-instant for paths already in the local
-          # store; --print-out-paths emits the toplevel paths into the
-          # queue, and the drainer expands them via `nix path-info
-          # --recursive` before pushing. niks3 server-side dedup skips paths
-          # already present in the remote cache.
-          set +e
-          any_failed=false
-          for cfg in ali-desktop ali-framework-laptop ali-steam-deck ali-work-laptop; do
-            echo "=== Building $cfg ==="
-            if nix build -L --keep-going --print-out-paths \
-              --out-link "$(niks3_gcroot_path "$cfg")" \
-              ".#nixosConfigurations.${cfg}.config.system.build.toplevel" \
-              2> >(tee -a /tmp/nix-build-stderr.log | grep --line-buffered -iE '(^[^ ]*> (building|configuring|installing|compiling|linking|cmake|make\[)|building .*/nix/store|copying path|fetching)' >&2) >> "$NIKS3_QUEUE"; then
-              echo "=== $cfg complete ==="
-            else
-              echo "::warning::$cfg build failed"
-              any_failed=true
-            fi
-          done
-          # Standalone packages built + pushed on this runner used to be built
-          # here. camoufox-browser was the only entry and it no longer compiles
-          # against Firefox 150.0.2:
-          #   webrender_ffi_generated.h:6708:53: error: use of undeclared
-          #   identifier 'COUNT'
-          # It is an upstream break unrelated to the host closures, and leaving
-          # it in made build-desktops red after every otherwise-successful run.
-          # Restore the loop once the package builds again.
-          set -e
-
-          niks3_stop_and_final_push
-
-          if [ "$any_failed" = true ]; then
-            echo "::group::Full nix build stderr log"
-            cat /tmp/nix-build-stderr.log 2>/dev/null || true
-            echo "::endgroup::"
-            exit 1
-          fi
+          NFB_FORCE: ${{ inputs.force_push == true }}
+        run: .github/scripts/nix-fast-build-desktops.sh push
 
   # aarch64-linux builds — self-hosted ARM runner with nix
   # Disabled: ARM runner offline pending re-enable on aws-k3s.
@@ -219,7 +160,7 @@ jobs:
   build-arm64:
     runs-on: aws-nix-builder-arm64
     timeout-minutes: 1440
-    if: ${{ false && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
+    if: ${{ false && (github.event_name != 'push' || contains(github.event.head_commit.message, 'nightly flake.lock update')) }}
     permissions:
       contents: read
       actions: read

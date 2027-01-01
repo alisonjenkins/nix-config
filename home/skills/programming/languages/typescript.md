@@ -4,8 +4,8 @@
 - Node and package manager come from the flake devshell. Lockfile is committed
   and authoritative; never regenerate it as a side effect of another change.
 - `tsc --noEmit` clean is the bar, alongside the project's linter.
-- Profiling/benchmarking/zero-copy tools: see `../performance.md`'s tool
-  table first.
+- Performance work (profiling, benchmarks, memory): invoke the `optimisation`
+  skill, which has a TypeScript file.
 - Guard rail: enable `noUncheckedIndexedAccess` in `tsconfig.json`. Without it,
   `arr[i]`/`obj[key]` types as the value type, not `T | undefined`: the
   equivalent of Rust's unchecked indexing panic, except here it's a silent

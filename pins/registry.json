@@ -173,16 +173,33 @@
       }
     },
     {
-      "id": "radicle-node-1.10.3-insecure",
+      "id": "radicle-node-1.11.0-insecure",
       "class": "exception",
       "kind": "insecure-package",
-      "site": {"file": "flake-modules/hosts/download-server-1/default.nix", "match": "radicle-node-1.10.3"},
-      "pinned": "permittedInsecurePackages entry for radicle-node-1.10.3",
-      "since": "2026-12-18",
-      "reviewed": "2026-12-20",
-      "review_by": "2027-03-18",
-      "reason": "nixpkgs marks radicle-node-1.10.3 insecure (knownVulnerabilities: \"Private repositories are insecure: traffic between nodes is not encrypted and not authenticated.\"), so download-server-1 failed to evaluate once services.radicle was enabled. Accepted risk: the host seeds public repositories only, so the missing private-repo encryption does not apply. 2026-12-20: lib/permitted-insecure-packages.nix (the desktop list) also permits it, for the rad CLI and a user radicle-node (home-manager programs.radicle and services.radicle) on ali-desktop; the same risk holds there only while no private repositories are created or cloned on that node. Advisory: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol. Upstream releases/1.10.3 is the newest tag as of 2026-12-18.",
-      "removal": "Delete the radicle-node permittedInsecurePackages lines in flake-modules/hosts/download-server-1/default.nix and lib/permitted-insecure-packages.nix, delete this entry, then build download-server-1 and ali-desktop.",
+      "site": {"file": "flake-modules/hosts/download-server-1/default.nix", "match": "radicle-node-1.11.0"},
+      "pinned": "permittedInsecurePackages entry for radicle-node-1.11.0",
+      "since": "2026-12-30",
+      "reviewed": "2026-12-30",
+      "review_by": "2027-03-28",
+      "reason": "nixpkgs ships radicle-node-1.11.0 from the 2026-12-30 lock update and still marks it insecure. Accepted risk: neither download-server-1 nor ali-desktop had a private repository on 2026-12-30, and both seed with a block policy. 1.11.0 fixes COB signing and replay flaws but not the network ones; upstream plans that fix for 2.0.0. Advisory: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol.",
+      "removal": "Delete radicle-node-1.11.0 from flake-modules/hosts/download-server-1/default.nix and lib/permitted-insecure-packages.nix, delete this entry, then build download-server-1 and ali-desktop.",
+      "probe": {
+        "type": "command",
+        "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta --apply 'm: m.knownVulnerabilities or []')\" = '[]'"],
+        "timeout": 600
+      }
+    },
+    {
+      "id": "radicle-node-1.12.0-insecure",
+      "class": "exception",
+      "kind": "insecure-package",
+      "site": {"file": "flake-modules/hosts/download-server-1/default.nix", "match": "radicle-node-1.12.0"},
+      "pinned": "permittedInsecurePackages entry for radicle-node-1.12.0",
+      "since": "2027-01-01",
+      "reviewed": "2027-01-01",
+      "review_by": "2027-03-31",
+      "reason": "nixpkgs ships radicle-node-1.12.0 from the 2027-01-01 lock update (#1603) and still marks it insecure (knownVulnerabilities: \"Private repositories are insecure: traffic between nodes is not encrypted and not authenticated.\"), so download-server-1 and ali-desktop fail to evaluate. Same accepted risk as radicle-node-1.11.0-insecure: no 1.x release fixes the network flaws, upstream plans that for 2.0.0, and neither host had a private repository when checked on 2026-12-30 (both seed with a block policy). Advisory: https://radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol.",
+      "removal": "Delete radicle-node-1.12.0 from flake-modules/hosts/download-server-1/default.nix and lib/permitted-insecure-packages.nix, delete this entry, then build download-server-1 and ali-desktop.",
       "probe": {
         "type": "command",
         "cmd": ["sh", "-c", "test \"$(nix eval --json .#nixosConfigurations.download-server-1.pkgs.radicle-node.meta --apply 'm: m.knownVulnerabilities or []')\" = '[]'"],
@@ -303,7 +320,7 @@
       "reviewed": "2026-12-26",
       "review_by": "2027-02-09",
       "reason": "duckdb 1.5.5 vendors brotli 1.1.0, which has CVE-2026-111497 (out-of-bounds write in the decoder, in CISA's known exploited list). Fixed upstream in 2.0.1; the 1.5 backport, duckdb/duckdb#29389, and the nixpkgs update to 2.0.1, NixOS/nixpkgs#579495, were both open on 2026-12-26. duckdb is build-only here, a test dependency of python narwhals. The override makes ali-desktop build ceph and qemu itself instead of fetching them.",
-      "removal": "Delete the duckdb-brotli-cve overlay, its line in modules/base/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.python3Packages.duckdb. Delete the duckdb-1.5.5 entry in pins/vulnix-whitelist.toml only once nixpkgs has moved past 1.5.5: vulnix matches on the version, so it still flags a 1.5.5 with the fix backported.",
+      "removal": "Delete the duckdb-brotli-cve overlay (with it goes its calibre doInstallCheck override), its line in modules/base/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.python3Packages.duckdb. Delete the duckdb-1.5.5 entry in pins/vulnix-whitelist.toml only once nixpkgs has moved past 1.5.5: vulnix matches on the version, so it still flags a 1.5.5 with the fix backported.",
       "upstream": "https://github.com/NixOS/nixpkgs/pull/579495",
       "probe": {
         "type": "command",
@@ -313,6 +330,53 @@
           "src=$(nix build --no-link --print-out-paths --inputs-from . nixpkgs#duckdb.src) && grep -q FORMAT_BLOCK_SWITCH \"$src/third_party/brotli/dec/decode.cpp\""
         ],
         "timeout": 600
+      }
+    },
+    {
+      "id": "prowlarr-dotnet-sdk",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "overlays/default.nix",
+        "match": "--replace-fail '\"10.0.405\"'"
+      },
+      "pinned": "prowlarr 3.2.1.5871 global.json: SDK 10.0.405 rewritten to the SDK nixpkgs has (10.0.404)",
+      "since": "2026-12-29",
+      "reviewed": "2026-12-29",
+      "review_by": "2027-02-12",
+      "reason": "The nightly lock of 2026-12-29 (#1527) moved nixpkgs (nixos-26.11) from 6aa7b2ce to c0e0185d, which updates prowlarr to 3.2.1.5871 and drops nixpkgs' own global.json substitution. Prowlarr's global.json asks for .NET SDK 10.0.405 and that rev ships 10.0.404, so the build stops with \"A compatible .NET SDK was not found. Requested SDK version: 10.0.405\" and download-server-1 does not build. release-26.11 (2b3e32f3, 2026-12-29) already has SDK 10.0.405; the nixos-26.11 channel had not caught up.",
+      "removal": "Delete the prowlarr-dotnet-sdk overlay in overlays/default.nix, its line in download-server-1's nixpkgs.overlays and this entry, then build .#nixosConfigurations.download-server-1.pkgs.prowlarr. The overlay already does nothing once the SDK is 10.0.405 or newer.",
+      "upstream": "https://github.com/NixOS/nixpkgs/tree/release-26.11/pkgs/development/compilers/dotnet/10.0/4xx",
+      "probe": {
+        "type": "version-at-least",
+        "input": "nixpkgs",
+        "attr": "dotnetCorePackages.sdk_10_0",
+        "version": "10.0.405"
+      }
+    },
+    {
+      "id": "ncro-crate-bumps",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "modules/ncro/package.nix",
+        "match": "crate \"rustls-webpki\" \"0.103.16\""
+      },
+      "pinned": "rustls-webpki 0.103.16, webpki-root-certs 1.0.10, ctutils 0.4.4, cmov 0.5.4 in ncro's Cargo.lock",
+      "since": "2026-12-30",
+      "reviewed": "2026-12-30",
+      "review_by": "2027-02-13",
+      "reason": "ncro 45aa2149 locks rustls-webpki 0.103.15 and webpki-root-certs 1.0.7 (CVE-2026-111943, distrusted emSign intermediates) and ctutils 0.4.2 (RUSTSEC-2026-0385, non-constant-time comparisons), so the CVE gate fails. The lock is rewritten to the fixed versions.",
+      "removal": "Delete modules/ncro/package.nix, use the flake's own package in modules/ncro (default.nix and darwin.nix, keeping LIBSQLITE3_SYS_USE_PKG_CONFIG if the libsqlite3-sys whitelist entry still exists), and delete this entry and the CLAUDE.md note.",
+      "upstream": "https://github.com/manic-systems/ncro",
+      "probe": {
+        "type": "command",
+        "cmd": [
+          "sh",
+          "-c",
+          "lock=$(curl -fsSL https://raw.githubusercontent.com/manic-systems/ncro/main/Cargo.lock) && test -n \"$lock\" && ! printf '%s\\n' \"$lock\" | awk '/^name = /{n=$3} /^version = /{print n\" \"$3}' | grep -qxE '\"rustls-webpki\" \"0\\.103\\.15\"|\"webpki-root-certs\" \"1\\.0\\.7\"|\"ctutils\" \"0\\.4\\.2\"'"
+        ],
+        "meaning": "update-available"
       }
     }
   ]

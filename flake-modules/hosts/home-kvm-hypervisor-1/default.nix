@@ -142,6 +142,9 @@ in {
             # DMA remapping on every transfer. Passthrough domains keep their
             # own translation — does not affect the HBA passthrough.
             "iommu=pt"
+            # Keep idle passthrough devices awake: the SAS card slept in D3hot
+            # when the host reset at 2026-12-29T13:38Z with no VM using it.
+            "vfio-pci.disable_idle_d3=1"
             "systemd.gpt_auto=no"
           ];
 
@@ -215,6 +218,18 @@ in {
         environment = {
           pathsToLink = [ "/share/zsh" ];
 
+          # 2 TB NVMe holding all of home-k8s-master-1's disks. LUKS on a GPT
+          # partition named k8s-master-1-data, so this needs no drive serial. The keyfile lives on this host's own
+          # encrypted root, so it opens after the usual remote unlock with no
+          # second prompt. nofail: a missing or broken drive must not drop the
+          # host into emergency mode; only the master-1 domain fails to start.
+          # The VG on top (k8s_master_1_data) holds one LV per guest disk.
+          # Setup steps: docs/home-k8s-master-1-build-disk.md.
+          etc."crypttab".text = ''
+            # <name>                  <device>                                    <key>                            <options>
+            k8s_master_1_data_crypt   /dev/disk/by-partlabel/k8s-master-1-data    /etc/luks/k8s-master-1-data.key  luks,discard,no-read-workqueue,no-write-workqueue,nofail
+          '';
+
           variables = {
             PATH = [
               "\${HOME}/.local/bin"
@@ -260,55 +275,17 @@ in {
         system.stateVersion = "24.05";
 
         systemd = {
-
-          # Sparse qcow2 for home-k8s-master-1's nix build scratch (vdb in its
-          # domain XML). CI builds run in master-1's host nix-daemon, so their
-          # sandbox trees used to land on its only disk and push kubelet into
-          # DiskPressure, evicting Pharos and the databases (9 times from
-          # 2026-11-29 to 2026-12-03). The file lives on this host's root,
-          # which has room to spare, and only grows as builds use it;
-          # discard=unmap in the domain hands freed blocks back.
-          # Created once, before NixVirt starts the domain; never resized or
-          # replaced here. Interim until the NVMe LV of PR #1155 exists.
-          services.home-k8s-master-1-nix-builds-image = {
-            description = "Create home-k8s-master-1 nix build scratch image";
-            wantedBy = [ "multi-user.target" ];
-            before = [ "nixvirt.service" ];
-            requiredBy = [ "nixvirt.service" ];
-            unitConfig.ConditionPathExists = "!/var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2";
-            serviceConfig = {
-              Type = "oneshot";
-              RemainAfterExit = true;
-            };
-            script = ''
-              ${pkgs.qemu-utils}/bin/qemu-img create -f qcow2 \
-                /var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2 150G
-            '';
-          };
-
-          # Sparse qcow2 for home-k8s-master-1's /nix (vdc, serial nix-store).
-          # The nix-builds disk above only took build scratch; finished build
-          # outputs still landed in /nix/store on master-1's root, and the
-          # daily build-desktops job adds 60-75 GB there in 15-30 min, which
-          # tainted the node and evicted pods every day from 2026-12-07 to
-          # 2026-12-12. 300G covers one such run plus nix's 50/100 GiB
-          # min-free/max-free headroom. Sparse: only grows as /nix uses it.
-          # Created once, before NixVirt starts the domain; never resized or
-          # replaced here. Migration: docs/home-k8s-master-1-nix-disk.md.
-          services.home-k8s-master-1-nix-store-image = {
-            description = "Create home-k8s-master-1 /nix image";
-            wantedBy = [ "multi-user.target" ];
-            before = [ "nixvirt.service" ];
-            requiredBy = [ "nixvirt.service" ];
-            unitConfig.ConditionPathExists = "!/var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2";
-            serviceConfig = {
-              Type = "oneshot";
-              RemainAfterExit = true;
-            };
-            script = ''
-              ${pkgs.qemu-utils}/bin/qemu-img create -f qcow2 \
-                /var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2 300G
-            '';
+          # The drive opens late (nofail). wants, not requires: without the
+          # drive this gives up at the device timeout and the other VMs start.
+          services.nixvirt = let
+            lvUnits = [
+              "dev-k8s_master_1_data-root.device"
+              "dev-k8s_master_1_data-nix\\x2dbuilds.device"
+              "dev-k8s_master_1_data-nix\\x2dstore.device"
+            ];
+          in {
+            wants = lvUnits;
+            after = lvUnits;
           };
 
           network = {
@@ -440,18 +417,9 @@ in {
                     definition = pkgs.writeText "download-server-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/download-server-1.xml.nix") {inherit pkgs;});
                   }
                   {
-                    # Re-enabled after the EPYC/ROMED8-2T board swap. The GPU
-                    # (1002:164e) was the previous CPU's iGPU and no longer exists on
-                    # EPYC, so the GPU <hostdev> is commented out in the domain XML and
-                    # this runs headless (Jellyfin software transcode) until a discrete
-                    # GPU is fitted.
-                    active = true;
-                    definition = pkgs.writeText "home-k8s-master-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-k8s-master-1.xml.nix") {inherit pkgs;});
-                  }
-                  {
                     # Re-enabled after the board swap. Passes through the SAS3008 HBA
                     # (1000:0097); on the new board the one dual-controller card sits at
-                    # host 84:00.0 + 86:00.0 (both are in the domain XML). vfio-pci binds
+                    # host 86:00.0 + 88:00.0 (both are in the domain XML). vfio-pci binds
                     # them via vfio-pci.ids so the address is fixed at boot.
                     active = true;
                     definition = pkgs.writeText "home-storage-server-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-storage-server-1.xml.nix") {inherit pkgs;});
@@ -463,6 +431,17 @@ in {
                     # home-k8s-master-1). Re-enable by flipping back to true.
                     active = false;
                     definition = pkgs.writeText "home-vpn-gateway-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-vpn-gateway-1.xml.nix") {inherit pkgs;});
+                  }
+                  {
+                    # Keep last: NixVirt starts domains in list order and stops at the
+                    # first failure, so a dead master-1 drive must not hold back storage.
+                    # Re-enabled after the EPYC/ROMED8-2T board swap. The GPU
+                    # (1002:164e) was the previous CPU's iGPU and no longer exists on
+                    # EPYC, so the GPU <hostdev> is commented out in the domain XML and
+                    # this runs headless (Jellyfin software transcode) until a discrete
+                    # GPU is fitted.
+                    active = true;
+                    definition = pkgs.writeText "home-k8s-master-1.xml" (import (self + "/libvirtd/home-kvm-hypervisor-1/domains/home-k8s-master-1.xml.nix") {inherit pkgs;});
                   }
                 ];
 

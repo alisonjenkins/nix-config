@@ -150,6 +150,50 @@ touches() {
     return 1
 }
 
+# find_iets — set IETS to iets (github:numtide/iets, a much faster evaluator),
+# or to nothing when it cannot be fetched. It is only substituted, never built
+# here: build-and-cache.yaml pushes it, so a PR that bumps it is still checked
+# with Nix (docs/adr/0085).
+IETS=""
+find_iets() {
+    local out err
+    err="$(mktemp)"
+    if out="$(nix build --no-link --no-warn-dirty --print-out-paths --max-jobs 0 --builders '' \
+        ".#packages.${TARGET_SYSTEM}.iets" 2>"${err}")"; then
+        IETS="${out}/bin/iets"
+    else
+        echo "notice: iets is not available, evaluating with Nix:"
+        tail -n 3 "${err}"
+    fi
+    rm -f "${err}"
+}
+
+# evaluate <flake-attr> <function> — print the function applied to the
+# attribute, as JSON. iets goes first; whatever it cannot evaluate goes to Nix,
+# so only Nix can fail a check. IETS_CACHE=0: its tracing cache would not
+# outlive the runner pod.
+evaluate() {
+    local out err rc=0
+    err="$(mktemp)"
+    if [ -n "${IETS}" ]; then
+        # --foreground keeps iets in the section's process group, which is
+        # what cancel_sections signals.
+        if out="$(IETS_CACHE=0 IETS_PROGRESS=0 timeout --foreground 120 \
+            "${IETS}" eval --json "$1" --apply "$2" 2>"${err}")"; then
+            rm -f "${err}"
+            printf '%s\n' "${out}"
+            return 0
+        fi
+        echo "notice: iets could not evaluate $1, using Nix:" >&2
+        tail -n 3 "${err}" >&2
+    fi
+    # Its warnings are only worth showing when it fails.
+    nix eval --json --no-warn-dirty "$1" --apply "$2" 2>"${err}" || rc=$?
+    [ "${rc}" = 0 ] || tail -n 20 "${err}" >&2
+    rm -f "${err}"
+    return "${rc}"
+}
+
 # list_attr_names <flake-attr> — one attribute name per line, non-zero when
 # the set cannot be evaluated. Callers must fail on that: treating it as an
 # empty set passed the check with nothing checked.
@@ -226,6 +270,13 @@ check_module_set() {
         FAILED=1
         return
     fi
+    # One eval for the whole set, as in check_drv_set.
+    if evaluate "${flake_attr}" \
+        'ms: builtins.deepSeq (builtins.mapAttrs (n: x: if builtins.isFunction x || builtins.isAttrs x then "ok" else throw "${n} is neither a function nor an attrset") ms) "ok"' \
+        >/dev/null; then
+        echo "ok: ${flake_attr} ($(wc -w <<<"${names}") entries, batched)"
+        return
+    fi
     for name in $names; do
         if nix eval --no-warn-dirty "${flake_attr}.${name}" \
             --apply 'x: if builtins.isFunction x || builtins.isAttrs x then "ok" else throw "neither a function nor an attrset"' \
@@ -251,9 +302,9 @@ check_drv_set() {
     # One eval for the whole set (a process per entry re-pays startup and
     # re-evaluates shared inputs); only on failure fall back to per-entry
     # evals to find which entry broke.
-    if nix eval --raw --no-warn-dirty "${flake_attr}" \
-        --apply 'ps: builtins.deepSeq (builtins.mapAttrs (_: p: p.drvPath) ps) "ok"' \
-        >/dev/null 2>&1; then
+    if evaluate "${flake_attr}" \
+        'ps: builtins.deepSeq (builtins.mapAttrs (_: p: p.drvPath) ps) "ok"' \
+        >/dev/null; then
         echo "ok: ${flake_attr} ($(wc -w <<<"${names}") entries, batched)"
         return
     fi
@@ -274,13 +325,14 @@ check_drv_set() {
 # arm64 job in build-and-cache.yaml is disabled), so a flake.lock bump broke
 # ali-mba-linux and dev-vm on main unnoticed. The desktop-sized ones take
 # ~25s each; the server images far less.
-# --max-jobs 0 because this x86 runner cannot build aarch64 derivations: any
+# max-jobs = 0 because this x86 runner cannot build aarch64 derivations: any
 # import-from-derivation must be substitutable, and one that is not fails
 # here rather than silently needing binfmt.
 check_hosts_for_system() {
     local system="$1"
     shift
     local names name dir
+    local -x NIX_CONFIG="${NIX_CONFIG}"$'\nmax-jobs = 0' # read by nix and iets
     # With host directories given, only hosts named after one (or after one
     # plus "-suffix": home-vpn-gateway-1-vm builds on home-vpn-gateway-1) are
     # candidates; the name test comes first so other hosts are never evaluated.
@@ -292,8 +344,8 @@ check_hosts_for_system() {
         done
         only+=" ]"
     fi
-    if ! names="$(nix eval --json --no-warn-dirty .#nixosConfigurations \
-        --apply "cs: builtins.filter (n: ${only} && cs.\${n}.pkgs.stdenv.hostPlatform.system == \"${system}\") (builtins.attrNames cs)" \
+    if ! names="$(evaluate .#nixosConfigurations \
+        "cs: builtins.filter (n: ${only} && cs.\${n}.pkgs.stdenv.hostPlatform.system == \"${system}\") (builtins.attrNames cs)" \
         | jq -r '.[]')"; then
         echo "FAILED: could not list ${system} nixosConfigurations"
         FAILED=1
@@ -308,19 +360,19 @@ check_hosts_for_system() {
         nix_list+=" \"${name}\""
     done
     nix_list+=" ]"
-    if nix eval --raw --no-warn-dirty --max-jobs 0 .#nixosConfigurations \
-        --apply "cs: builtins.deepSeq (map (n: cs.\${n}.config.system.build.toplevel.drvPath) ${nix_list}) \"ok\"" \
-        >/dev/null 2>&1; then
+    if evaluate .#nixosConfigurations \
+        "cs: builtins.deepSeq (map (n: cs.\${n}.config.system.build.toplevel.drvPath) ${nix_list}) \"ok\"" \
+        >/dev/null; then
         echo "ok: ${system} nixosConfigurations ($(wc -w <<<"${names}") hosts, batched)"
         return
     fi
     for name in $names; do
         local attr=".#nixosConfigurations.${name}.config.system.build.toplevel.drvPath"
-        if nix eval --raw --no-warn-dirty --max-jobs 0 "${attr}" >/dev/null 2>&1; then
+        if nix eval --raw --no-warn-dirty "${attr}" >/dev/null 2>&1; then
             echo "ok: nixosConfigurations.${name}"
         else
             echo "FAILED: nixosConfigurations.${name}"
-            nix eval --raw --no-warn-dirty --max-jobs 0 "${attr}" 2>&1 | tail -20
+            nix eval --raw --no-warn-dirty "${attr}" 2>&1 | tail -20
             FAILED=1
         fi
     done
@@ -440,6 +492,7 @@ section_skills() {
         skills-docs-audit skills-local-llm-setup skills-behaviour-evals \
         skills-mutation skills-nix
 }
+section_hire_your_mck() { build_check skills-hire-your-mck; }
 section_hetzner_bats() { build_check hetzner-volume-verify-bats; }
 section_pr_check_bats() { build_check pr-check-bats; }
 section_try_pr_bats() { build_check try-pr-bats; }
@@ -487,12 +540,15 @@ want() {
 
 fetch_base
 select_sections
+if needs_eval || needs_packages; then find_iets; fi
 
 want "nixosModules, homeModules, overlays, devShells.${TARGET_SYSTEM}" section_modules needs_eval
 want "packages.${TARGET_SYSTEM} (evaluated; changed ones built)" section_packages needs_packages
 want "copilot-cli script tests (bats)" section_copilot_bats touches home/programs/copilot-cli/
 want "delegation script tests (bats)" section_delegation_bats touches home/skills/delegation/
 want "shared skills (lint, triggers, script tests)" section_skills touches home/skills/
+want "hire-your-mck skill, end to end" section_hire_your_mck \
+    touches home/programs/claude-code/hire-your-mck.nix flake-modules/skills-hire-your-mck-tests.
 want "hetzner-volume-verify script tests (bats)" section_hetzner_bats touches scripts/hetzner-volume-verify/
 want "pr-check script tests (bats)" section_pr_check_bats touches .github/scripts/
 want "try-pr script tests (bats)" section_try_pr_bats touches scripts/try-pr/

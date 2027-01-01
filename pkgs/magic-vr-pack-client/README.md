@@ -5,18 +5,18 @@ Magic-focused Minecraft 1.21.1 pack on NeoForge, with VR support through Vivecra
 ## Install
 
 1. Import this zip in Prism Launcher (`Add Instance` → `Import`) or the CurseForge launcher.
-2. Set the JVM arguments in `JVM-ARGS.md`. Java 21.0.13.1+ is required.
+2. Pick Java 21.0.13.1 or newer. Prism sets the memory and Java arguments from the pack. In the CurseForge launcher, set them by hand from `JVM-ARGS.md`.
 3. Launch once without VR to check the pack loads.
 
 ## Updating in Prism Launcher
 
 Update the instance you already have. A new instance starts with no map, waypoints or distant terrain.
 
-1. Close the game. If you have changed the instance's settings in Prism, note them down.
+1. Close the game. If you have changed the instance's settings in Prism, note them down. The update puts back the pack's own memory and Java arguments, and clears your other changes.
 2. Choose `Add Instance` → `Import` and paste the link to the new `magic-vr-pack-client.zip` from the release page. Leave the name as it is.
 3. Choose `Update existing instance`.
 4. Tick the trust box and press `OK`.
-5. Set the Java options in `JVM-ARGS.md` again. Prism 12.0.0 resets the instance's own settings on every update.
+5. If you had picked a Java version for this instance, pick it again. The memory and Java arguments are already set.
 
 If Prism does not offer `Update existing instance`, cancel the import. It finds the instance by the zip's file name, so a second download named `magic-vr-pack-client(1).zip` does not match.
 
@@ -63,11 +63,14 @@ Pack updates never overwrite your own settings.
 - `extra/config/DistantHorizons.toml`: LODs hidden behind cave ceilings, no update pop-up.
 - `extra/config/vivecraft-client-config.json`: seated-mode turning speed.
 - `extra/config/colered-crosshair.json`: crosshair colours (the file name copies the mod's spelling).
+- `extra/config/immersive_mc-client.json`: ImmersiveMC (in-world crafting, chests and other blocks) works only while you are in VR.
 - `extra/config/inventoryprofilesnext/inventoryprofiles.json`: Inventory Profiles Next's purple Auto Refill arrows hidden. Auto Refill still works.
 
 To get a default back, delete your own copy of that file in the instance folder and relaunch.
 
 An instance from before 0.2.11 still shows the arrows. To hide them, open the Inventory Profiles Next settings, go to `Auto Refill`, and turn off `Show Icons on Enabled Slots` and `Also Show Icons in the Hotbar`.
+
+An instance from before this default still uses ImmersiveMC on a flat screen. To limit it to VR, press `F7` (`,` on older key layouts) in a world, or use the mod's `Config` button in the Mods list, and turn on `Disable ImmersiveMC Unless in VR`. Or delete `config/immersive_mc-client.json` in the instance folder and relaunch.
 
 ### Keys
 
@@ -121,6 +124,27 @@ Updates replace these.
 - `ftbquests/`: the quest book (Archmage Veyla's guide), the same one the server ships.
 - `l2configs/l2hostility-server.toml`: L2 Hostility with per-section difficulty off (`allowSectionDifficulty = false`), the same file the server ships.
 - `thaumaturge-common.toml`: Thaumaturge with no Crimson Cult patrols (`crimsonPatrolChance = 0.0`) and rare fixed Crimson portals in new land (`crimsonPortalRarity = 600`), the same file the server ships.
+- `betterdays-common.toml`: Better Days passes the night quickly while anyone sleeps, and crops, furnaces and other block entities catch up (`randomTickEffect` and `blockEntityEffect` set to `SLEEPING`), the same file the server ships.
+
+- `modernfix-mixins.properties`: ModernFix loads block and item models when they are needed (`mixin.perf.dynamic_resources=true`), which saves over 1 GB. An update also replaces any ModernFix options you set yourself.
+
+## Memory use
+
+The pack includes `magic-vr-memory`, a small mod written for it. It frees or shares data that the game and its mods hold more than once, and removes no feature.
+
+Each of its patches has a switch. If something looks wrong, create `config/magicvrmemory.properties` and turn patches off one at a time, then restart. Updates keep this file.
+
+| Line to add | What to check for |
+|---|---|
+| `spriteMips=false` | Block and item textures |
+| `geckoDedup=false` | Boss, armour and creature animations |
+| `dhLight=false`, `dhTextureCache=false` | Distant Horizons terrain light and colour |
+| `jeiLazyStacks=false`, `jeiPatchPool=false`, `jeiStartCache=false`, `jeiFocusLists=false` | Recipe viewer |
+| `lazyBackpackShapes=false` | Outline of a placed backpack |
+| `blockStateShapes=false`, `lazyCullingShapes=false` | Missing or see-through block faces |
+| `lazyResourcePaths=false` | Missing textures, sounds or models |
+| `owoDerivedMaps=false` | Item tooltips and item data |
+| `mixinTrees=false`, `scanData=false` | Crashes while loading or changing dimension |
 
 ## L2 Hostility difficulty
 
@@ -132,7 +156,7 @@ Updates replace these.
 
 The server overwrites these files and the quest book on its data volume at every start, so a server update applies them.
 
-For an existing single-player world, copy `overrides/config/l2configs/l2hostility-server.toml` and `overrides/config/thaumaturge-common.toml` from this zip over the same paths in the instance folder, then restart the game.
+For an existing single-player world, copy `overrides/config/l2configs/l2hostility-server.toml`, `overrides/config/thaumaturge-common.toml` and `overrides/config/betterdays-common.toml` from this zip over the same paths in the instance folder, then restart the game.
 
 ## Chat on restricted accounts
 

@@ -448,6 +448,10 @@ group = "qol"
 modrinth = "rapid-leaf-decay"   # server logic only; ships to clients for single player
 group = "qol"
 
+[[mod]]
+modrinth = "betterdays"   # bundles its WhiteNoise library; needed on both sides
+group = "qol"
+
 # FTB Ultimine
 [[mod]]
 curseforge = 386134

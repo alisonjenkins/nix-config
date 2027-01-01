@@ -62,33 +62,32 @@
     </pm>
     <devices>
       <emulator>/run/libvirt/nix-emulators/qemu-system-x86_64</emulator>
-      <disk type='file' device='disk'>
-        <driver name='qemu' type='qcow2' cache='none' io='native' discard='unmap' iothread='1' queues='4'/>
-        <source file='/var/lib/libvirt/images/home-k8s-master-1.qcow2'/>
+      <!-- All three disks are LVs on the LUKS-backed 2 TB NVMe (host VG
+           k8s_master_1_data, see docs/home-k8s-master-1-build-disk.md). -->
+      <disk type='block' device='disk'>
+        <driver name='qemu' type='raw' cache='none' io='native' discard='unmap' iothread='1' queues='4'/>
+        <source dev='/dev/k8s_master_1_data/root'/>
         <target dev='vda' bus='virtio'/>
         <boot order='2'/>
         <address type='pci' domain='0x0000' bus='0x04' slot='0x00' function='0x0'/>
       </disk>
-      <!-- Nix build scratch: sparse qcow2 on the hypervisor root, created by
-           home-k8s-master-1-nix-builds-image.service. The guest mounts
-           /dev/disk/by-id/virtio-nix-builds as nix build-dir, so CI build bursts
-           fill this disk instead of the one kubelet watches. iothread 2 keeps
-           build I/O off vda's thread (etcd fsyncs). -->
-      <disk type='file' device='disk'>
-        <driver name='qemu' type='qcow2' cache='none' io='native' discard='unmap' iothread='2' queues='4'/>
-        <source file='/var/lib/libvirt/images/home-k8s-master-1-nix-builds.qcow2'/>
+      <!-- Nix build scratch: LV nix-builds. The guest mounts
+           /dev/disk/by-id/virtio-nix-builds as nix build-dir, so CI build bursts fill this disk instead of the one kubelet watches. iothread 2
+           keeps build I/O off vda's thread (etcd fsyncs). -->
+      <disk type='block' device='disk'>
+        <driver name='qemu' type='raw' cache='none' io='native' discard='unmap' iothread='2' queues='4'/>
+        <source dev='/dev/k8s_master_1_data/nix-builds'/>
         <target dev='vdb' bus='virtio'/>
         <serial>nix-builds</serial>
       </disk>
-      <!-- /nix: sparse qcow2 on the hypervisor root, created by
-           home-k8s-master-1-nix-store-image.service. The guest mounts it at /nix
+      <!-- /nix: LV nix-store. The guest mounts it at /nix
            (label nix), so CI build outputs in /nix/store no longer fill the root
            disk kubelet watches. Shares iothread 2 with the build scratch disk,
            keeping both off vda's thread (etcd fsyncs). See
            docs/home-k8s-master-1-nix-disk.md. -->
-      <disk type='file' device='disk'>
-        <driver name='qemu' type='qcow2' cache='none' io='native' discard='unmap' iothread='2' queues='4'/>
-        <source file='/var/lib/libvirt/images/home-k8s-master-1-nix-store.qcow2'/>
+      <disk type='block' device='disk'>
+        <driver name='qemu' type='raw' cache='none' io='native' discard='unmap' iothread='2' queues='4'/>
+        <source dev='/dev/k8s_master_1_data/nix-store'/>
         <target dev='vdc' bus='virtio'/>
         <serial>nix-store</serial>
       </disk>

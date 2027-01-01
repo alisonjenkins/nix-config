@@ -122,6 +122,7 @@ in {
       {
         nixpkgs.overlays = [
           self.overlays.additions
+          self.overlays.prowlarr-dotnet-sdk
         ];
       }
 
@@ -945,8 +946,24 @@ in {
 
             VPN_GATEWAY="10.2.0.1"
             PORT_FILE="/var/lib/protonvpn-port"
-            QBITTORRENT_CONFIG="/var/lib/qBittorrent/qBittorrent/config/qBittorrent.conf"
+            QBITTORRENT_API="http://localhost:8080/api/v2/app"
             DELUGE_CONFIG="/var/lib/deluge/.config/deluge/core.conf"
+
+            # The port qBittorrent is using now. Its config file can already hold
+            # a port the running process never picked up.
+            qbt_listen_port() {
+              ${pkgs.curl}/bin/curl -fsS --max-time 5 "$@" "$QBITTORRENT_API/preferences" \
+                | ${pkgs.jq}/bin/jq -er .listen_port
+            }
+
+            # nft deletes rules by handle only, not by matching their text.
+            close_port() {
+              ${pkgs.nftables}/bin/nft -a list chain inet filter input \
+                | sed -nE "s/^[[:space:]]*(tcp|udp) dport $1 accept # handle ([0-9]+)$/\2/p" \
+                | while read -r handle; do
+                    ${pkgs.nftables}/bin/nft delete rule inet filter input handle "$handle"
+                  done
+            }
 
             # Request port forwarding via NAT-PMP
             echo "[$(date)] Requesting port forward from ProtonVPN..."
@@ -972,15 +989,12 @@ in {
                 if [ "$OLD_PORT" != "$FORWARDED_PORT" ]; then
                   echo "[$(date)] Port changed from $OLD_PORT to $FORWARDED_PORT. Updating firewall (nftables)..."
 
-                  # Remove old rules (loop to handle duplicates)
                   if [ "$OLD_PORT" != "0" ] && [ "$OLD_PORT" != "" ]; then
-                    while ${pkgs.nftables}/bin/nft delete rule inet filter input tcp dport "$OLD_PORT" accept 2>/dev/null; do :; done
-                    while ${pkgs.nftables}/bin/nft delete rule inet filter input udp dport "$OLD_PORT" accept 2>/dev/null; do :; done
+                    close_port "$OLD_PORT"
                   fi
 
                   # Remove existing rules for the NEW port (to avoid duplicates if script runs again)
-                  while ${pkgs.nftables}/bin/nft delete rule inet filter input tcp dport "$FORWARDED_PORT" accept 2>/dev/null; do :; done
-                  while ${pkgs.nftables}/bin/nft delete rule inet filter input udp dport "$FORWARDED_PORT" accept 2>/dev/null; do :; done
+                  close_port "$FORWARDED_PORT"
 
                   # Insert new rules at the TOP of the chain
                   ${pkgs.nftables}/bin/nft insert rule inet filter input tcp dport "$FORWARDED_PORT" accept
@@ -1002,43 +1016,35 @@ in {
                 SAVED_PORT_FILE="/var/lib/qBittorrent/saved-port"
 
                 if systemctl is-active --quiet qbittorrent; then
-                  echo "[$(date)] qBittorrent is active, updating port..."
+                  echo "[$(date)] qBittorrent is active, checking its port..."
 
-                  # Read current port from config file (more reliable than API which requires auth)
-                  if [ -f "$QBITTORRENT_CONFIG" ]; then
-                    CURRENT_PORT=$(grep "Session\\\\Port=" "$QBITTORRENT_CONFIG" | cut -d= -f2 || echo "")
-                  else
-                    CURRENT_PORT=""
+                  # Saved first, so a qBittorrent restart picks the port up even
+                  # when the API is not answering.
+                  echo "$FORWARDED_PORT" > "$SAVED_PORT_FILE"
+
+                  # "active" comes seconds before the WebUI answers, so retry.
+                  # Capped at 15s: the port lease lasts 60s and renews every 45s.
+                  if ! CURRENT_PORT=$(qbt_listen_port --retry 5 --retry-delay 2 --retry-connrefused --retry-max-time 15); then
+                    echo "[$(date)] ERROR: qBittorrent's API did not answer, so its port is unknown (want $FORWARDED_PORT). The next run tries again."
+                    exit 1
                   fi
 
-                  if [ "$CURRENT_PORT" != "$FORWARDED_PORT" ]; then
-                    echo "[$(date)] Updating qBittorrent port from '$CURRENT_PORT' to $FORWARDED_PORT"
-
-                    # Save port to persistent file (survives restarts)
-                    echo "$FORWARDED_PORT" > "$SAVED_PORT_FILE"
-
-                    # Update config file
-                    if [ -f "$QBITTORRENT_CONFIG" ]; then
-                      if grep -q "Session\\\\Port=" "$QBITTORRENT_CONFIG"; then
-                        sed -i "s/^Session\\\\Port=.*/Session\\\\Port=$FORWARDED_PORT/" "$QBITTORRENT_CONFIG"
-                      else
-                        sed -i "/^\[BitTorrent\]/a Session\\\\Port=$FORWARDED_PORT" "$QBITTORRENT_CONFIG"
-                      fi
-                    fi
-
-                    # Try to update via WebUI API first (avoids restart if it works)
-                    API_RESULT=$(${pkgs.curl}/bin/curl -s -X POST "http://localhost:8080/api/v2/app/setPreferences" \
-                      -d "json={\"listen_port\": $FORWARDED_PORT}" 2>&1 || true)
-
-                    if [ -z "$API_RESULT" ] || [ "$API_RESULT" = "Ok." ]; then
-                      echo "[$(date)] Successfully updated qBittorrent port to $FORWARDED_PORT via API (no restart needed)"
-                    else
-                      echo "[$(date)] API requires auth, restarting qBittorrent to apply port change"
-                      systemctl restart qbittorrent
-                      echo "[$(date)] Restarted qBittorrent with new port"
-                    fi
-                  else
+                  if [ "$CURRENT_PORT" = "$FORWARDED_PORT" ]; then
                     echo "[$(date)] qBittorrent already using correct port $FORWARDED_PORT"
+                  else
+                    echo "[$(date)] Updating qBittorrent port from '$CURRENT_PORT' to $FORWARDED_PORT"
+                    if ! ${pkgs.curl}/bin/curl -fsS --max-time 5 -X POST "$QBITTORRENT_API/setPreferences" \
+                      -d "json={\"listen_port\": $FORWARDED_PORT}"; then
+                      echo "[$(date)] ERROR: qBittorrent's API refused port $FORWARDED_PORT. The next run tries again."
+                      exit 1
+                    fi
+
+                    CURRENT_PORT=$(qbt_listen_port || true)
+                    if [ "$CURRENT_PORT" != "$FORWARDED_PORT" ]; then
+                      echo "[$(date)] ERROR: qBittorrent reports port '$CURRENT_PORT' after being set to $FORWARDED_PORT. The next run tries again."
+                      exit 1
+                    fi
+                    echo "[$(date)] Successfully updated qBittorrent port to $FORWARDED_PORT"
                   fi
                 elif systemctl is-active --quiet deluged; then
                   echo "[$(date)] Deluge is active, updating port..."
@@ -2319,7 +2325,7 @@ EOF
 
         # radicle-node is flagged insecure only for *private* repos (traffic
         # unencrypted/unauthenticated). This host seeds public repos only.
-        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.10.3" ];
+        nixpkgs.config.permittedInsecurePackages = [ "radicle-node-1.11.0" "radicle-node-1.12.0" ];
 
         sops = {
           defaultSopsFile = self + "/secrets/main.enc.yaml";

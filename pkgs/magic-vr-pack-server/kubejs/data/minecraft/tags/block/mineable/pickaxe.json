@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "advancedperipherals:peripheral_casing",
+      "required": false
+    },
+    {
+      "id": "goety:mixed_end_limestone",
+      "required": false
+    },
+    {
+      "id": "goety:snowy_siltstone_pillar",
+      "required": false
+    },
+    {
+      "id": "hexerei:coffer",
+      "required": false
+    },
+    {
+      "id": "hexerei:entangled_coffer",
+      "required": false
+    },
+    {
+      "id": "thaumaturge:advanced_alchemical_furnace",
+      "required": false
+    }
+  ]
+}
