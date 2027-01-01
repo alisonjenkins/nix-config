@@ -18,6 +18,8 @@ public final class MixinTable {
     private static final Map<String, Entry> ENTRIES = Map.ofEntries(
             Map.entry("BlockStateShapesMixin",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
+            Map.entry("LazyCullingShapesMixin",
+                    new Entry("moreculling", List.of(Switches.LAZY_CULLING_SHAPES))),
             Map.entry("VoxelShapeAccessor",
                     new Entry("moreculling", List.of(Switches.BLOCK_STATE_SHAPES))),
             Map.entry("SliceShapeAccessor",

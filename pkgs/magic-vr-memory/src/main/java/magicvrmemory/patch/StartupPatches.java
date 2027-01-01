@@ -27,6 +27,9 @@ public final class StartupPatches {
         if (switches.isOn(Switches.SPRITE_MIPS)) {
             guarded(Switches.SPRITE_MIPS, () -> SpriteMipsPatch.logSummary());
         }
+        if (switches.isOn(Switches.LAZY_CULLING_SHAPES) && LazyCullingShapesPatch.CHECK) {
+            guarded(Switches.LAZY_CULLING_SHAPES, () -> LazyCullingShapesPatch.check());
+        }
     }
 
     private interface Body {

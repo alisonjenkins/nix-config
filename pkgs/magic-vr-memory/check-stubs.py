@@ -151,6 +151,10 @@ def compare(name: str, stub: dict[str, object], real: dict[str, object],
         # (String, int) parameters with a flag that depends on constant bodies, so skip enum ctors
         if mname.startswith('$') or (mname == '<init>' and 'java.lang.Enum' in sh['supers']):
             continue
+        # A private stub constructor can't be called from the mod: it only stands in for one whose
+        # parameter types would need many more stubs.
+        if mname == '<init>' and 'private' in sm['mods'] and key not in real['members']:
+            continue
         rm = real['members'].get(key)
         inherited = False
         if rm is None and lookup is not None:

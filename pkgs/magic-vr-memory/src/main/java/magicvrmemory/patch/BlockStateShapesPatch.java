@@ -41,7 +41,7 @@ public final class BlockStateShapesPatch {
                 LOG.info("blockStateShapes: sharing MoreCulling face shapes");
             }
             VoxelShape[] faces = (VoxelShape[]) field.get(state);
-            if (faces != null) {
+            if (faces != null && faces.length != LazyCullingShapesPatch.PENDING_LENGTH) {
                 VoxelShape[] shared = POOL.faces(faces);
                 if (shared != faces) {
                     field.set(state, shared);
@@ -54,6 +54,10 @@ public final class BlockStateShapesPatch {
             cullingOff = true;
             LOG.warn("blockStateShapes: MoreCulling face sharing off: {}", t.toString());
         }
+    }
+
+    static VoxelShape[] share(VoxelShape[] faces) {
+        return POOL.faces(faces);
     }
 
     public static void logSummary() {
