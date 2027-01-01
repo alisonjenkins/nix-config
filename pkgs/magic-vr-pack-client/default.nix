@@ -117,6 +117,8 @@ stdenvNoCC.mkDerivation {
     install -Dm644 ${server}/config/l2configs/l2hostility-server.toml overrides/config/l2configs/l2hostility-server.toml
     # Same Crimson Cult settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/thaumaturge-common.toml overrides/config/thaumaturge-common.toml
+    # Must match the server: the KAMI switch decides which items exist.
+    install -Dm644 ${server}/config/thaumaturgictinkerer-common.toml overrides/config/thaumaturgictinkerer-common.toml
     # Same sleep settings as the server, for single-player worlds.
     install -Dm644 ${server}/config/betterdays-common.toml overrides/config/betterdays-common.toml
 

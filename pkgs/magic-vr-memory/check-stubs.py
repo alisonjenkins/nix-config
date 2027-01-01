@@ -8,6 +8,8 @@ Needs a JDK 21 on PATH and --real, a colon-separated classpath of an installed c
 Compiles stubs/, then for every stub type compares with the real class on that classpath:
 kind, access and static/final/abstract flags, supertypes, and for each stub member its name,
 descriptor, modifiers and constant value. Stub members with no real counterpart are mismatches.
+--partial is for stubs that leave out supertypes and constructors (pkgs/magic-vr-claims): what they
+do declare must still match.
 
 Exit 0 when every stub matches, 1 with a mismatch list otherwise, 2 on tool errors.
 """
@@ -136,14 +138,14 @@ def find_inherited(key: tuple[str, str], real_dotted: str, real_cp: str, cache: 
 
 
 def compare(name: str, stub: dict[str, object], real: dict[str, object],
-            lookup=None) -> list[str]:
+            lookup=None, partial: bool = False) -> list[str]:
     problems = []
     sh, rh = stub['header'], real['header']
     if sh['kind'] != rh['kind']:
         problems.append(f'kind stub={sh["kind"]} real={rh["kind"]}')
     if sh['mods'] != rh['mods']:
         problems.append(f'flags stub={sorted(sh["mods"])} real={sorted(rh["mods"])}')
-    if sh['supers'] != rh['supers']:
+    if not (sh['supers'] <= rh['supers'] if partial else sh['supers'] == rh['supers']):
         problems.append(f'supertypes stub={sorted(sh["supers"])} real={sorted(rh["supers"])}')
     for key, sm in stub['members'].items():
         mname, desc = key
@@ -154,6 +156,8 @@ def compare(name: str, stub: dict[str, object], real: dict[str, object],
         # A private stub constructor can't be called from the mod: it only stands in for one whose
         # parameter types would need many more stubs.
         if mname == '<init>' and 'private' in sm['mods'] and key not in real['members']:
+            continue
+        if partial and key == ('<init>', '()V') and key not in real['members']:
             continue
         rm = real['members'].get(key)
         inherited = False
@@ -183,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--src', default=str(HERE / 'stubs'))
     ap.add_argument('--real', required=True, help='colon-separated real classpath')
+    ap.add_argument('--partial', action='store_true', help='allow missing supertypes and constructors')
     args = ap.parse_args(argv)
     real_cp = args.real
     try:
@@ -200,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
                                simple_name(name))
             cache: dict = {}
             lookup = (lambda key, d=dotted: find_inherited(key, d, real_cp, cache))
-            for problem in compare(name, stub, real, lookup):
+            for problem in compare(name, stub, real, lookup, args.partial):
                 mismatches.append(f'{dotted}: {problem}')
     except CheckError as exc:
         print(f'check: {exc}', file=sys.stderr)

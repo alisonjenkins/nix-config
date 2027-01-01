@@ -1,0 +1,24 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "magicvrclaims.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "magicvrclaims.plugin.MagicVrClaimsPlugin",
+  "mixins": [
+    "DimensionalCutterItemMixin",
+    "DislocateEffectMixin",
+    "DislocatorBlockEntityMixin",
+    "IchorArmorItemMixin",
+    "ImbuedFireBlockMixin",
+    "InfusedEffectsMixin",
+    "MobilizerBlockEntityMixin",
+    "PlacementMirrorItemMixin",
+    "PortalRiftEntityMixin",
+    "ReinforcedPhialItemMixin",
+    "RemotePlacerBlockEntityMixin",
+    "SmeltEffectMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

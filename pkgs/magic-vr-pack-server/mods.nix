@@ -937,6 +937,23 @@
     };
   }
   {
+    slug      = "thaumaturgic-tinkerer";
+    title     = "Thaumaturgic Tinkerer";
+    source    = "curseforge";
+    projectID = 1802868;
+    fileID    = 10342454;
+    version   = "thaumaturgictinkerer-1.21.1-1.7.0.jar";  # release
+    group     = "magic";
+    kind      = "mod";
+    side      = "both";
+    filename  = "thaumaturgictinkerer-1.21.1-1.7.0.jar";
+    jar = fetchurl {
+      url    = "https://mediafilez.forgecdn.net/files/10342/454/thaumaturgictinkerer-1.21.1-1.7.0.jar";
+      name   = "thaumaturgictinkerer-1.21.1-1.7.0.jar";
+      sha256 = "1zzkl9fwrkhqdq7lbi9dz9mvjv90w0sj1wxry9xn1vqjpbyafdg3";
+    };
+  }
+  {
     slug      = "theurgy";
     title     = "Theurgy";
     source    = "modrinth";
