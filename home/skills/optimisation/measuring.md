@@ -54,6 +54,15 @@ control for turns that answer back into a guess.
 - **One side is stale or different.** Check that both builds have the same
   flags and features. A disabled default feature has silently dropped SIMD
   and threads, and looked like a 3x code regression.
+- **The new path never ran.** Check that the optimised code or format is the
+  one in use. A server asked for a smaller image format can silently send the
+  old one, and the numbers then compare the old path with itself.
+- **Counting repeats as work.** Count new results, not output events. A video
+  sender can report 30 frames a second while capturing a new picture every
+  two seconds.
+- **An old baseline.** Compare with the current version of what you would
+  keep. A new toolchain looked like a big win against a five-month-old
+  compiler, and the current stable release had most of the same gain.
 - **Cold and warm mixed together.** Measure them apart. The first run pays
   for the page cache, the JIT and the connection pool.
 - **Too many counters.** `perf stat` time-slices when it runs out of hardware

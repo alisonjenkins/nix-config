@@ -50,6 +50,8 @@ and costs less to maintain.
   cores, all threads) and plot it. One workload took 330 to 490 s on 32
   threads and 16 to 37 s on 4 to 16, with the same output.
 - Size pools from the CPU limit of the container, not the host's core count.
+  Some native libraries ignore the limit and start one thread per host core,
+  so count the threads in the running process.
 - Give each task enough work to pay for the hand-off: aim for well over
   10 µs.
 - On chips with several L3 caches, threads that share data run best on one of
