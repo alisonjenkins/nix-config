@@ -659,6 +659,28 @@ in
       else prev.prowlarr;
   };
 
+  # Python 3.14.11's docs look for tools/static/search_scorer.js relative to
+  # Doc/, but nixpkgs runs sphinx from the directory above it, so
+  # python314.doc stops with FileNotFoundError. Hosts that install python3
+  # with documentation on build it, and none of the desktops built. This is
+  # nixpkgs#607275; release-26.11 has it (#609762), the nixos-26.11 channel
+  # does not yet. Only the docs are rebuilt, not Python. It switches itself
+  # off once nixpkgs has the fix. See pins/registry.json.
+  python314-doc-sphinx = _final: prev: {
+    python314 =
+      if prev.python314.doc ? preBuildSphinx then
+        prev.python314
+      else
+        # Through overrideAttrs, so python3.withPackages has it too.
+        prev.python314.overrideAttrs (old: {
+          passthru = old.passthru // {
+            doc = old.passthru.doc.overrideAttrs {
+              preBuildSphinx = "ln -s Doc/tools tools";
+            };
+          };
+        });
+  };
+
   # fetchpatch strips binary blobs from the amdxdna NPU firmware patch,
   # producing 0-byte files. This overlay used to pin a kernel.org snapshot
   # (20260514) for the AMD GC 12.0.1 (gfx1201, RX 9070 XT) firmware before a

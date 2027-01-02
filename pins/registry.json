@@ -378,6 +378,32 @@
         ],
         "meaning": "update-available"
       }
+    },
+    {
+      "id": "python314-doc-sphinx",
+      "class": "workaround",
+      "kind": "overlay-override",
+      "site": {
+        "file": "overlays/default.nix",
+        "match": "preBuildSphinx = \"ln -s Doc/tools tools\""
+      },
+      "pinned": "python314.doc (3.14.11): Doc/tools linked where sphinx looks for it",
+      "since": "2027-01-02",
+      "reviewed": "2027-01-02",
+      "review_by": "2027-02-16",
+      "reason": "The nightly lock of 2027-01-02 (0e37272f) moved nixos-26.11 to 32495c76, which has Python 3.14.11. Its docs look for tools/static/search_scorer.js relative to Doc/, but nixpkgs runs sphinx one directory up, so python314.doc stops with FileNotFoundError. All four desktops need it and failed in build-desktops run 53280251832. The fix is in release-26.11 since 2026-12-31 (NixOS/nixpkgs#609762), but the nixos-26.11 channel had not reached it.",
+      "removal": "Delete the python314-doc-sphinx overlay in overlays/default.nix, its line in modules/base/default.nix and this entry, then build .#nixosConfigurations.ali-desktop.pkgs.python314.doc. The overlay already does nothing once nixpkgs sets preBuildSphinx itself.",
+      "upstream": "https://github.com/NixOS/nixpkgs/pull/609762",
+      "probe": {
+        "type": "command",
+        "cmd": [
+          "sh",
+          "-c",
+          "nix eval --raw --inputs-from . nixpkgs#python314.doc.preBuildSphinx"
+        ],
+        "timeout": 600,
+        "meaning": "removable"
+      }
     }
   ]
 }
