@@ -291,6 +291,7 @@ in
           outputs.overlays.cve-fixes
           outputs.overlays.duckdb-brotli-cve
           outputs.overlays.freeplane-hardened
+          outputs.overlays.python314-doc-sphinx
         ] ++ lib.optionals cfg.enableCachyOSKernel [
           inputs.nix-cachyos-kernel.overlays.pinned
         ];
