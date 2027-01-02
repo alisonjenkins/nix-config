@@ -28,7 +28,7 @@ Lives in the **`helldivers2-modding`** skill (`.claude/skills/helldivers2-moddin
 
 ## Rust build cache
 
-`modules.rustBuildCache` (`home/modules/rust-build-cache`, on by default for `modules.desktop` hosts) sets sccache as the cargo rustc wrapper and runs a daily `cargo-sweep` over `~/git` (targets unused for 1 day) so worktrees stop filling `/home`. Why and the measurements: ADR 0043.
+`modules.rustBuildCache` (`home/modules/rust-build-cache`, on by default for `modules.desktop` hosts) sets sccache as the cargo rustc wrapper and runs a daily `cargo-sweep` over `~/git` (targets unused for 1 day), plus `sweep-cargo-units` over `~/git` and `~/.cache` for the newer `build/<crate>/<hash>` layout that cargo-sweep cannot read, so worktrees stop filling `/home`. Why and the measurements: ADR 0043.
 
 ## Worktree clean-up
 

@@ -30,6 +30,9 @@ A home-manager module, `home/modules/rust-build-cache`
   in it changed within `maxAgeDays`, and only if it holds the `CACHEDIR.TAG`
   that cargo writes, so a non-cargo `target` dir is left alone.
 
+- Runs a third daily unit, `cargo-sweep-units` (added 2027-01-01), for the
+  target layout that cargo-sweep cannot read. See the update below.
+
 Why these settings:
 
 - `--hidden` is required. `--recursive` skips dot-directories by default (the
@@ -46,6 +49,36 @@ Why these settings:
 
 Related PRs: #643 (module and desktop wiring), #644 (default age 14 to 1 day),
 #645 (this record).
+
+## Update 2027-01-01: the new target layout
+
+`/home` went from 156 GiB free to 8.5 GiB in five days while every sweep timer
+ran on schedule. With cargo 1.100.1, a crate is built in
+`target/<profile>/build/<crate>/<hash>/`, which holds its own `fingerprint`.
+cargo-sweep 0.8.0, the latest release, looks in the old `.fingerprint` and
+`deps` folders. A dry run on four projects last built three days earlier
+reported "nothing" to clean for each.
+
+`sweep-cargo-units` deletes each `<hash>` folder, and each `incremental`
+entry, in which no file was read or written within `maxAgeDays`:
+
+- Reads count, because cargo reads the fingerprint of every crate it reuses.
+  `relatime` records a read at most once a day, so the recorded time can be
+  nearly a day behind. The read age therefore gets one extra day, and a unit
+  goes one to two days after its last use when `maxAgeDays` is 1.
+- On a `noatime` mount, as on both laptops, reads leave no trace. There it
+  sweeps a profile only when nothing in it was written within `maxAgeDays`.
+- It takes cargo's own build lock first and skips the profile if a build holds
+  it.
+- It searches `~/.cache` as well as `~/git`, at any depth. Agents had left
+  target dirs at `~/.cache/<name>/<checkout>/target`, one level deeper than
+  `externalTargetGlobs` reaches. `~/.cache/blood` is excluded.
+- cargo-sweep stays for target dirs still in the old layout.
+
+A dry run on ali-desktop found about 21 GiB to delete in 32 seconds.
+
+This is the custom `find` script rejected below. It is now needed because no
+released tool reads the new layout.
 
 ## Alternatives rejected
 
@@ -112,6 +145,8 @@ The first real sweep ran with `systemctl --user start cargo-sweep.service`.
 - `sccache --show-stats` shows a low hit rate on real work, for example because
   worktrees on different commits miss far more than the identical-source test
   did.
+- cargo-sweep reads the `build/<crate>/<hash>` layout. Then drop
+  `sweep-cargo-units`.
 - `/home` is still short of space with the sweep running. Then try
   `cargo-sweep --maxsize`, or delete abandoned worktrees.
 - The sweep's age turns out to count from mtime and removes files a build still
