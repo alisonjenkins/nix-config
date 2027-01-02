@@ -51,10 +51,10 @@ cve = ["CVE-2021-24028"]
 until = "2027-02-25"
 comment = "False positive. CVE-2021-24028 is for Facebook's fbthrift, not Apache Thrift. Build-only as well: arrow-cpp under pyarrow, reached through font build tooling and test dependencies. Checked for a fix on 2026-12-29: 0.25.0 is Apache Thrift's newest release and is not affected."
 
-["memcached-1.6.45"]
+["memcached-1.6.47"]
 cve = ["CVE-2022-26635"]
-until = "2027-02-25"
-comment = "False positive. CVE-2022-26635 is for php-memcached, not the memcached server. Build-only as well: a test-dependency chain (django -> pymemcache -> python-memcached) under akonadi's build inputs on the installer ISO. Checked for a fix on 2026-12-29: the memcached server is not affected, so there is nothing to upgrade."
+until = "2027-03-31"
+comment = "False positive (previously recorded for memcached-1.6.45): CVE-2022-26635 is for php-memcached (the PHP extension), not the memcached server. The 2027-01-01 lock update moved memcached to 1.6.47, and this whitelist is version-exact, so it flagged again. Checked 2027-01-01: nothing to upgrade, because the memcached server is not affected at any version."
 
 ["avahi-0.8"]
 cve = ["CVE-2021-26720"]
