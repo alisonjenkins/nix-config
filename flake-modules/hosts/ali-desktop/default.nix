@@ -79,6 +79,7 @@ in {
       self.nixosModules.docker
       self.nixosModules.locale
       self.nixosModules.niks3-cache-push
+      self.nixosModules.claude-scratch
       self.nixosModules.nohang
       self.nixosModules.opentrack
       self.nixosModules.uresourced
@@ -129,6 +130,15 @@ in {
             repo = "alisonjenkins/nix-config";
             worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
             requiredChecks = [ "flake-check" "cve-scan" ];
+          };
+
+          # rust-analyzer once grew this service to 47 GiB. The caps leave room
+          # for several workspaces and end a runaway before it fills swap
+          # (ADR 0086).
+          systemd.user.services.lspmux.Service = {
+            MemoryHigh = "14G";
+            MemoryMax = "16G";
+            MemorySwapMax = "4G";
           };
 
           # Removes landed worktrees and branches under ~/git every day (ADR 0081).
@@ -458,6 +468,9 @@ in {
         modules.nohang = {
           enable = true;
           enableDesktopNotifications = true;
+          # The kind cluster's pods were killed instead of a 35 GiB
+          # rust-analyzer (ADR 0086).
+          preferLargestProcess = true;
           # Heavy parallel compiles (nix max-jobs × cores) spike memory PSI
           # while zstd reclaim fights the build for CPU — the preset's
           # full_avg10 soft threshold (40 held 30s) misreads this as OOM and
@@ -467,6 +480,12 @@ in {
             psi_excess_duration = "60";
             soft_threshold_max_psi = "60";
           };
+        };
+
+        # / is a 32G tmpfs; scratch files there end up filling swap (ADR 0086).
+        modules.claudeScratch = {
+          enable = true;
+          directory = "/persistence/claude-tmp";
         };
 
         modules.uresourced.enable = true;
