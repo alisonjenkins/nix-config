@@ -120,16 +120,11 @@ in {
           modules.observabilityStack.enable = true;
           modules.overseer.enable = true;
 
-          # Batches PRs labelled queue:ready into one tested train and
-          # fast-forwards main to it (decision git/0004). Its checkout is a
-          # clone used by nothing else, never ~/git/personal/nix-config.
-          # flake-check and cve-scan are the PR gates of docs/update-policy.md.
+          # The Rust merge train, for the repos in home/machines/ali-desktop.
+          # nix-config's own train runs as the merge-train CronJob in the
+          # home cluster (decision git/0006), so it has no entry here: two
+          # trains on one repo force-push each other's queue/train.
           modules.mergeTrain.package = pkgs.merge-train;
-          modules.mergeTrain.repos.nix-config = {
-            repo = "alisonjenkins/nix-config";
-            worktree = "/home/${specialArgs.username}/git/merge-trains/nix-config";
-            requiredChecks = [ "flake-check" "cve-scan" ];
-          };
 
           # Removes landed worktrees and branches under ~/git every day (ADR 0081).
           modules.worktreeTidy.enable = true;
