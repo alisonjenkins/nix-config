@@ -67,9 +67,9 @@ in
               assert "sector: 512 [bytes]" in dump, dump
               machine.succeed(f"cryptsetup isLuks --type luks2 {part}")
               assert machine.succeed(f"stat -c '%a %s' {key}").strip() == "400 64"
-              # Exact sizes of the qcow2 disks that are copied in.
+              # Exact size of the qcow2 disk that was copied in.
               assert size("root") == 311385128960, size("root")
-              assert size("nix-store") == 322122547200, size("nix-store")
+              assert size("nix-store") == 600 * 1024**3, size("nix-store")
               assert size("nix-builds") == 400 * 1024**3, size("nix-builds")
               label = machine.succeed(f"blkid -o value -s LABEL {vg}/nix-builds").strip()
               assert label == "nix-builds", label

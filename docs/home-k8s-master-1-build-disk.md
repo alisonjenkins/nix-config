@@ -16,7 +16,7 @@ home-kvm-hypervisor-1
         LVM VG k8s_master_1_data
           LV root        290G  -> vda                     guest /boot and / (LVM inside the guest)
           LV nix-builds  400G  -> vdb, serial nix-builds  guest /var/lib/nix-builds (build-dir)
-          LV nix-store   300G  -> vdc, serial nix-store   guest /nix
+          LV nix-store   600G  -> vdc, serial nix-store   guest /nix
           free space           -> growth, or a CSI LV later
 ```
 
@@ -27,6 +27,8 @@ home-kvm-hypervisor-1
 - **If the drive is missing:** the crypttab entry is `nofail`, so the hypervisor still boots. `nixvirt.service` waits for the three LVs until the device timeout, then starts the VMs anyway. master-1 is last in the list, so only master-1 stays down.
 
 ## The move
+
+This section is a record of the move, made when `/nix` was still 300G. It was grown to 600G on 2027-01-02. To repeat these steps with the old 300G image, first set `nix-store.size` back to `300G` in `k8s-master-1-data-disk.nix`: the copy in step 4 needs equal sizes.
 
 master-1, and the cluster with it, is down from step 3 until step 6. Everything before step 3 runs while it is up. Run the commands on home-kvm-hypervisor-1 unless a step says otherwise.
 
@@ -241,7 +243,7 @@ If step 4 of the move or anything before it fails, there is nothing to roll back
 
 ## Moving to another drive
 
-The plan is to move these LVs to the U.2 drives later. That needs no downtime: open the new drive with LUKS (512-byte sectors), then `pvcreate` it, `vgextend k8s_master_1_data` onto it, `pvmove` off the old drive and `vgreduce` the old one out. Add the new drive's crypttab entry before the next reboot. The three LVs use 990 GB of address space, so they fit on one 1.6 TB drive.
+The plan is to move these LVs to the U.2 drives later. That needs no downtime: open the new drive with LUKS (512-byte sectors), then `pvcreate` it, `vgextend k8s_master_1_data` onto it, `pvmove` off the old drive and `vgreduce` the old one out. Add the new drive's crypttab entry before the next reboot. The three LVs use 1290 GiB (about 1385 GB) of address space, so they fit on one 1.6 TB drive.
 
 ## Growing a disk
 
