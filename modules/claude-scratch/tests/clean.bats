@@ -50,6 +50,26 @@ clean() {
   [ -f "$BATS_TEST_TMPDIR/outside/file" ]
 }
 
+@test "removes nothing when s is a symlink" {
+  mkdir -p "$BATS_TEST_TMPDIR/outside/child"
+  rm -r "$root/s"
+  ln -s "$BATS_TEST_TMPDIR/outside" "$root/s"
+  sleep 0.1
+  clean 0
+  [ -d "$BATS_TEST_TMPDIR/outside/child" ]
+  [[ "$output" == *"is a symlink: nothing removed"* ]]
+}
+
+@test "removes nothing when the root is a symlink" {
+  mkdir -p "$BATS_TEST_TMPDIR/outside/child"
+  rm -r "$root"
+  ln -s "$BATS_TEST_TMPDIR/outside" "$root"
+  sleep 0.1
+  clean 0
+  [ -d "$BATS_TEST_TMPDIR/outside/child" ]
+  [[ "$output" == *"is a symlink: nothing removed"* ]]
+}
+
 @test "removes nothing while the user is logged in" {
   mkdir "$CLAUDE_SCRATCH_RUNTIME_DIR"
   sleep 0.1

@@ -17,6 +17,14 @@ if [ ! -d "$root" ]; then
   exit 0
 fi
 
+# The globs below would follow these links and remove files elsewhere.
+for folder in "$root" "$root/s"; do
+  if [ -L "$folder" ]; then
+    echo "$folder is a symlink: nothing removed"
+    exit 0
+  fi
+done
+
 shopt -s nullglob dotglob
 removed=0
 for entry in "$root"/* "$root"/s/*; do
