@@ -2100,6 +2100,9 @@ in
           { name = "rustfmt"; type = "BG_CPUIO"; }
           { name = "clippy-driver"; type = "BG_CPUIO"; }
 
+          # Started by `cargo run`, it would keep cargo's idle priority: Chat sets no scheduler
+          { name = "photon-iced"; type = "Chat"; sched = "normal"; }
+
           # Linkers
           { name = "ld"; type = "BG_CPUIO"; }
           { name = "ld.lld"; type = "BG_CPUIO"; }
