@@ -510,6 +510,13 @@ group = "qol"
 modrinth = "jade-addons-forge"
 group = "qol"
 
+# Controlify: controller and Steam Deck play. Client only: on NeoForge it sends
+# no packets, so nobody needs it on the server.
+[[mod]]
+modrinth = "controlify"
+group = "qol"
+side = "client"
+
 # --- quests-teams-map ---
 [[mod]]
 modrinth = "xaeros-minimap"
@@ -595,3 +602,8 @@ side = "both"
 modrinth = "fusion-connected-textures"  # rechiseled needs it server-side
 group = "core-libs"
 side = "both"
+
+[[mod]]
+modrinth = "yacl"               # Controlify's settings library; else it lands on the server too
+group = "core-libs"
+side = "client"

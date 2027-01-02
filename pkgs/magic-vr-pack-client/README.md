@@ -41,6 +41,22 @@ Versions up to 0.2.12 made instances named like `magic-vr-pack-client-0.2.12`. D
 - Without a headset, the game stays in desktop mode.
 - The pack pre-sets faster seated-mode turning and a yellow crosshair that turns red on hit.
 
+## Controllers and Steam Deck
+
+Controlify adds controller support. With no controller plugged in, nothing changes.
+
+The first time it sees a controller, it asks to calibrate it. Put the controller down, leave the sticks alone and press `Ready`.
+
+- Controller settings have their own button under `Options` → `Controls`. Bind the mods' own keys there, such as the spell wheel, or put them on the radial menu.
+- To keep a plugged-in controller out of the game, pick `Keyboard & Mouse` there.
+
+On a Steam Deck:
+
+1. Add Prism Launcher to Steam as a non-Steam game, and start it from Gaming Mode.
+2. In its Steam controller settings, pick a `Gamepad` layout. Controlify then sees the Deck as an Xbox controller.
+3. Set the right trackpad to act as a mouse. Some mod screens, such as the world map, are easier with a pointer.
+4. In the game, open the controller settings and turn on `Mixed Input` in the `Advanced` group. Without it, the game keeps switching between controller and mouse.
+
 ## Shaders
 
 - Iris, Complementary Reimagined, Euphoria Patches and Noble are included.

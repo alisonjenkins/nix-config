@@ -479,6 +479,23 @@
     };
   }
   {
+    slug      = "yacl";
+    title     = "YetAnotherConfigLib (YACL)";
+    source    = "modrinth";
+    projectID = "1eAoo2KR";
+    versionID = "7TVdVtxF";
+    version   = "3.8.2+1.21.1-neoforge";  # release
+    group     = "core-libs";
+    kind      = "mod";
+    side      = "client";
+    filename  = "yet_another_config_lib_v3-3.8.2+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/1eAoo2KR/versions/7TVdVtxF/yet_another_config_lib_v3-3.8.2%2B1.21.1-neoforge.jar";
+      name   = "yet_another_config_lib_v3-3.8.2+1.21.1-neoforge.jar";
+      sha512 = "583de19b927ce8050c2b7d5e60b75accc69e325e5aac85c27994c82a9dec2e4e078343fa1d4c3a10d4bd7e0e524e0b3b246a18cf03db01e363a1e6f865adcf48";
+    };
+  }
+  {
     slug      = "aquamirae";
     title     = "Aquamirae";
     source    = "modrinth";
@@ -1376,6 +1393,23 @@
       url    = "https://cdn.modrinth.com/data/b5GyyYkp/versions/bfg1ghkD/charmofundying-neoforge-9.1.0%2B1.21.1.jar";
       name   = "charmofundying-neoforge-9.1.0+1.21.1.jar";
       sha512 = "645ac2932458a2af489e679d3a244a76d8776f72390c692e56951c069782e34e1327057f72e63132aee3ab471042765425ecc73d0c2dc1959ae649e25c55ba43";
+    };
+  }
+  {
+    slug      = "controlify";
+    title     = "Controlify (Controller support)";
+    source    = "modrinth";
+    projectID = "DOUdJVEm";
+    versionID = "tVXp3YKm";
+    version   = "2.4.4";  # release
+    group     = "qol";
+    kind      = "mod";
+    side      = "client";
+    filename  = "controlify-2.4.4+1.21.1-neoforge.jar";
+    jar = fetchurl {
+      url    = "https://cdn.modrinth.com/data/DOUdJVEm/versions/tVXp3YKm/controlify-2.4.4%2B1.21.1-neoforge.jar";
+      name   = "controlify-2.4.4+1.21.1-neoforge.jar";
+      sha512 = "4d4acd436cbe756a3bf12d15253943a88a304f219fe1e26dcd574449fc09b7cb1de1f3fe8f9ba813efa775a2e3817d990b2885ae2afc051032fac9cec45636ac";
     };
   }
   {
