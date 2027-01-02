@@ -10,7 +10,7 @@
     # niri with virtual outputs and projections: upstream niri plus the
     # fork's commits, used when modules.desktop.niriVirtualOutputs is on.
     niri-virtual = {
-      url = "github:alisonjenkins/niri/sync/upstream-2026-12-18";
+      url = "github:alisonjenkins/niri/sync/upstream-2026-12-31";
       inputs.nixpkgs.follows = "nixpkgs_unstable";
     };
     # eks-creds = {
