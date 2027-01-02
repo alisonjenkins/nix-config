@@ -26,7 +26,11 @@ mutants an earlier run already caught. Scoping alone is not enough: scoped
 runs here still took 52 to 110 minutes with `-j 1` and a fixed
 `--timeout 180`. Leave the timeout to cargo-mutants (it derives one from
 the baseline test time; tune with `--timeout-multiplier`), and raise `-j`
-as far as RAM allows, since each job links its own build. Each run rewrites functions (return defaults,
+as far as RAM allows, since each job links its own build.
+When `CARGO_MAKEFLAGS` names a shared jobserver (`modules.rustBuildCache` on
+Linux sets one), pass `--jobserver=false`: cargo-mutants otherwise starts its
+own jobserver sized to the CPU count and replaces `CARGO_MAKEFLAGS`, so it
+competes with every other build instead of sharing their pool. Each run rewrites functions (return defaults,
 flip operators) and re-runs the suite.
 A *missed* mutant is a test gap: add an assertion that kills it, or justify
 the survivor (`#[mutants::skip]` with a reason; needs the `mutants` crate as a

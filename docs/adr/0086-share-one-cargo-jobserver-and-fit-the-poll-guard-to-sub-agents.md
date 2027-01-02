@@ -54,8 +54,14 @@ generation 1688, live 2026-12-18T17:11Z, checked to 2026-12-19T08:00Z) showed:
   threads inside sccache-served compiles are outside that count, so when
   load runs high during concurrent builds, look at the sccache pool too.
 - If the service is down, cargo warns once that it cannot reach the
-  jobserver and runs with its own -j; the FIFO is removed on stop so it can
-  never serialise builds with an empty token pool.
+  jobserver and runs with its own -j. The FIFO is removed on stop, so builds
+  started afterwards never attach to an unrefilled pool; builds already
+  running keep the old pool until they exit, and can drop to one job each if
+  a killed client took tokens with it.
+- cargo-mutants starts its own CPU-sized jobserver by default and replaces
+  CARGO_MAKEFLAGS for its children. Run it with `--jobserver=false` (the
+  Rust testing skill and `just update-policy-mutants` do) so its builds draw
+  from the shared pool.
 - Test binaries (`cargo test` harness threads) and nix daemon builds do not
   use the jobserver; nix is capped separately (max-jobs 4, cores 8).
 
