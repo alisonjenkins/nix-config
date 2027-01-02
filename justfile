@@ -25,7 +25,7 @@ update-policy-bump:
 
 # Mutation-test pkgs/update-policy; every mutant should be caught
 update-policy-mutants:
-    cd pkgs/update-policy && nix shell nixpkgs#cargo-mutants nixpkgs#cargo nixpkgs#rustc --command cargo mutants --no-shuffle --timeout 60
+    cd pkgs/update-policy && nix shell nixpkgs#cargo-mutants nixpkgs#cargo nixpkgs#rustc --command cargo mutants --no-shuffle --timeout 60 --jobserver=false
 
 # Check the skill-authoring guidance sources for stale or overdue entries (network)
 skill-currency:

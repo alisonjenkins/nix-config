@@ -2,8 +2,11 @@
 # Claude Code hooks that nudge a session towards faster routes, quietly.
 #
 #   claude-time-hooks pre    PreToolUse on Bash: records the start time and
-#                            warns when the command polls (sleep loops,
-#                            gh pr checks --watch, gh run watch).
+#                            warns when a foreground command polls (sleep
+#                            loops, gh pr checks --watch, gh run watch) or
+#                            sizes its Bash timeout to a sleep. A sub-agent
+#                            gets its own advice, since background exit
+#                            notifications rarely reach it.
 #   claude-time-hooks post   PostToolUse on Bash: when the command blocked the
 #                            session for a long time, or the harness had to
 #                            background it, asks for a background sub-agent to
@@ -85,7 +88,8 @@ is_polling() {
     if grep -Eq 'gh[[:space:]]+run[[:space:]]+watch' <<<"$cmd"; then
         return 0
     fi
-    if grep -Eq '(^|[;&|[:space:]])(while|until)[[:space:]]' <<<"$cmd" && grep -Eq '(^|[;&|[:space:]])sleep[[:space:]]+[0-9]' <<<"$cmd"; then
+    # Quotes and parentheses count as boundaries: `timeout 175 bash -c 'until ...'`.
+    if grep -Eq "(^|[;&|[:space:]'\"(])(while|until)[[:space:]]" <<<"$cmd" && grep -Eq "(^|[;&|[:space:]'\"(])sleep[[:space:]]+[0-9]" <<<"$cmd"; then
         return 0
     fi
     # A bare sleep of 30 s or more before a check: `sleep 300 && tail log`.
@@ -95,15 +99,41 @@ is_polling() {
         if ((secs >= 30)); then
             return 0
         fi
-    done < <(grep -Eo '(^|[;&|[:space:]])sleep[[:space:]]+[0-9.]+[smhd]?[[:space:]]*(;|&&)' <<<"$cmd" \
+    done < <(grep -Eo "(^|[;&|[:space:]'\"(])sleep[[:space:]]+[0-9.]+[smhd]?[[:space:]]*(;|&&)" <<<"$cmd" \
         | sed -E 's/^.*sleep[[:space:]]+([0-9.]+[smhd]?).*$/\1/')
     return 1
 }
 
+# Longest wait the command asks for, in seconds: the largest `sleep N` or
+# `timeout N` argument. Prints 0 when there is none.
+longest_wait() {
+    local arg secs max=0
+    while read -r arg; do
+        secs="$(sleep_seconds "$arg")" || continue
+        ((secs > max)) && max=$secs
+    done < <(grep -Eo "(^|[;&|[:space:]'\"(])(sleep|timeout)[[:space:]]+[0-9.]+[smhd]?([[:space:];&|)]|$)" <<<"$1" \
+        | sed -E 's/^.*(sleep|timeout)[[:space:]]+([0-9.]+[smhd]?).*$/\2/')
+    echo "$max"
+}
+
+# Succeeds when the Bash timeout (ms) sits just above the command's own wait,
+# so a sleep-and-check finishes before the harness can background it: the
+# session blocks for the whole wait. `sleep 178; tail log` with timeout 178000.
+timeout_fits_wait() {
+    local cmd="$1" timeout_ms="$2" w t
+    [[ "$timeout_ms" =~ ^[0-9]+$ ]] || return 1
+    w="$(longest_wait "$cmd")"
+    ((w >= 30)) || return 1
+    t=$((timeout_ms / 1000))
+    ((t >= w - 1 && t <= w + 60))
+}
+
 readonly POLL_MSG="Time hook: this command polls. For your own job, start it with run_in_background and let its exit notification wake you; for CI, run the same command locally first. Polling is fine for outside state (a pod, a remote host, a deploy). Do not mention this note to the user."
+readonly SUBAGENT_POLL_MSG="Time hook: this command polls, and you are a sub-agent: background exit notifications often do not reach you, so do not sleep-and-check a log. Run the job itself in the foreground with a Bash timeout up to 600000 ms. If it needs longer, return to your parent with the job's log path and let it wait. Polling is fine for outside state (a pod, a remote host, a deploy). Do not mention this note to the user."
+readonly TIMEOUT_MSG="The Bash timeout is sized to this command's own wait, which keeps the wait in the foreground and blocks the session for all of it."
 
 hook_pre() {
-    local input="$1" session id cmd dir
+    local input="$1" session id cmd dir bg agent timeout_ms
     session="$(jq -r '.session_id // "nosession"' <<<"$input" 2>/dev/null)" || return 0
     id="$(jq -r '.tool_use_id // empty' <<<"$input" 2>/dev/null)" || return 0
     cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)" || return 0
@@ -116,9 +146,27 @@ hook_pre() {
             find "$state_root" -type f -mmin +1440 -delete 2>/dev/null || true
         fi
     fi
-    if [[ -n "$cmd" ]] && is_polling "$cmd"; then
-        emit PreToolUse "$POLL_MSG"
+    [[ -n "$cmd" ]] || return 0
+    # A backgrounded wait blocks nothing, and the skills allow it.
+    bg="$(jq -r '.tool_input.run_in_background // false' <<<"$input" 2>/dev/null)"
+    [[ "$bg" == "true" ]] && return 0
+    agent="$(jq -r '.agent_id // empty' <<<"$input" 2>/dev/null)"
+    timeout_ms="$(jq -r '.tool_input.timeout // empty' <<<"$input" 2>/dev/null)"
+    local msg=""
+    if is_polling "$cmd"; then
+        if [[ -n "$agent" ]]; then msg="$SUBAGENT_POLL_MSG"; else msg="$POLL_MSG"; fi
     fi
+    if timeout_fits_wait "$cmd" "$timeout_ms"; then
+        if [[ -n "$msg" ]]; then
+            msg="${msg% Do not mention this note to the user.} $TIMEOUT_MSG Do not mention this note to the user."
+        elif [[ -z "$agent" ]]; then
+            # A sub-agent running its own job in the foreground is what its
+            # advice asks for, so only the main agent hears this.
+            msg="Time hook: $TIMEOUT_MSG Start your own job with run_in_background instead. Do not mention this note to the user."
+        fi
+    fi
+    [[ -n "$msg" ]] && emit PreToolUse "$msg"
+    return 0
 }
 
 hook_post() {

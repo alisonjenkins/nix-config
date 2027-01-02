@@ -218,3 +218,62 @@ context_of() {
     run bash "$SCRIPT" post <<<"$(post_input false ok)"
     [ -z "$output" ]
 }
+
+pre_full() {
+    # $1 command, $2 run_in_background, $3 timeout ms or "" , $4 agent_id or ""
+    jq -cn --arg c "$1" --argjson bg "$2" --arg t "$3" --arg a "$4" \
+        '{session_id: "s1", tool_use_id: "t1", tool_name: "Bash",
+          tool_input: ({command: $c, run_in_background: $bg} + (if $t == "" then {} else {timeout: ($t | tonumber)} end))}
+         + (if $a == "" then {} else {agent_id: $a, agent_type: "general-purpose"} end)'
+}
+
+@test "pre: a backgrounded gh pr checks --watch is quiet" {
+    run bash "$SCRIPT" pre <<<"$(pre_input 'gh pr checks 12 --watch' true)"
+    [ -z "$output" ]
+}
+
+@test "pre: a backgrounded until/sleep loop is quiet" {
+    run bash "$SCRIPT" pre <<<"$(pre_input 'until gh pr checks 705; do sleep 30; done' true)"
+    [ -z "$output" ]
+}
+
+@test "pre: a sub-agent poll gets the sub-agent advice" {
+    run bash "$SCRIPT" pre <<<"$(pre_full 'sleep 600; tail -c 300 build.log' false '' a1)"
+    [[ "$(context_of "$output")" == *"you are a sub-agent"* ]]
+    [[ "$(context_of "$output")" == *"return to your parent"* ]]
+    [[ "$(context_of "$output")" != *"exit notification wake you"* ]]
+}
+
+@test "pre: the main agent keeps the background advice" {
+    run bash "$SCRIPT" pre <<<"$(pre_full 'sleep 600; tail -c 300 build.log' false '' '')"
+    [[ "$(context_of "$output")" == *"exit notification wake you"* ]]
+}
+
+@test "pre: a Bash timeout sized to the sleep is flagged" {
+    run bash "$SCRIPT" pre <<<"$(pre_full 'sleep 178; tail -5 build.log' false 178000 a1)"
+    [[ "$(context_of "$output")" == *"sized to this command's own wait"* ]]
+    [[ "$(context_of "$output")" == *"you are a sub-agent"* ]]
+    [ "$(context_of "$output" | grep -o 'Do not mention' | wc -l)" -eq 1 ]
+}
+
+@test "pre: a quoted until loop under timeout N is caught" {
+    run bash "$SCRIPT" pre <<<"$(pre_full "timeout 175 bash -c 'until ! tail -1 x.log | grep -q waiting; do sleep 5; done'" false 200000 a1)"
+    [[ "$(context_of "$output")" == *"polls"* ]]
+    [[ "$(context_of "$output")" == *"sized to this command's own wait"* ]]
+}
+
+@test "pre: a generous timeout on a sleep is not flagged as sized" {
+    run bash "$SCRIPT" pre <<<"$(pre_full 'sleep 60; tail log' false 600000 '')"
+    [[ "$(context_of "$output")" == *"polls"* ]]
+    [[ "$(context_of "$output")" != *"sized"* ]]
+}
+
+@test "pre: a long build with a matching timeout prefix is flagged once" {
+    run bash "$SCRIPT" pre <<<"$(pre_full 'timeout 590 cargo build' false 600000 '')"
+    [[ "$(context_of "$output")" == *"sized to this command's own wait"* ]]
+}
+
+@test "pre: a sub-agent running its job in the foreground is quiet" {
+    run bash "$SCRIPT" pre <<<"$(pre_full 'timeout 590 cargo build' false 600000 a1)"
+    [ -z "$output" ]
+}
