@@ -16,7 +16,7 @@ home-kvm-hypervisor-1
         LVM VG k8s_master_1_data
           LV root        290G  -> vda                     guest /boot and / (LVM inside the guest)
           LV nix-builds  400G  -> vdb, serial nix-builds  guest /var/lib/nix-builds (build-dir)
-          LV nix-store   300G  -> vdc, serial nix-store   guest /nix
+          LV nix-store   600G  -> vdc, serial nix-store   guest /nix
           free space           -> growth, or a CSI LV later
 ```
 
@@ -241,7 +241,7 @@ If step 4 of the move or anything before it fails, there is nothing to roll back
 
 ## Moving to another drive
 
-The plan is to move these LVs to the U.2 drives later. That needs no downtime: open the new drive with LUKS (512-byte sectors), then `pvcreate` it, `vgextend k8s_master_1_data` onto it, `pvmove` off the old drive and `vgreduce` the old one out. Add the new drive's crypttab entry before the next reboot. The three LVs use 990 GB of address space, so they fit on one 1.6 TB drive.
+The plan is to move these LVs to the U.2 drives later. That needs no downtime: open the new drive with LUKS (512-byte sectors), then `pvcreate` it, `vgextend k8s_master_1_data` onto it, `pvmove` off the old drive and `vgreduce` the old one out. Add the new drive's crypttab entry before the next reboot. The three LVs use 1290 GiB (about 1385 GB) of address space, so they fit on one 1.6 TB drive.
 
 ## Growing a disk
 

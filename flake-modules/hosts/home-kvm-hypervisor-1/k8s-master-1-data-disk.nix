@@ -40,7 +40,7 @@ let
         lvs = {
           # No content: these two receive an exact copy of the old disks.
           root.size = "290G";
-          nix-store.size = "300G";
+          nix-store.size = "600G";
           nix-builds = {
             size = "400G";
             content = {
