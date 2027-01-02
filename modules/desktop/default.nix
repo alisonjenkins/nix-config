@@ -1804,6 +1804,7 @@ in
     nixpkgs.overlays = mkMerge [
       (mkIf cfg.logitech.enable [ outputs.overlays.solaar-pro-x3-superstrike ])
       [ outputs.overlays.deepfilternet-latency-ratchet ]
+      [ outputs.overlays.easyeffects-dpdfnet ]
     ];
 
     hardware = {
