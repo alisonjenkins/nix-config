@@ -28,7 +28,8 @@ generation 1688, live 2026-12-18T17:11Z, checked to 2026-12-19T08:00Z) showed:
    own advice: run the job in the foreground with a Bash timeout up to 10
    minutes, or return to the parent with the log path.
 2. A Bash timeout within 60 s above the command's longest `sleep N` or
-   `timeout N` is flagged. A sub-agent running its own job in the
+   `timeout N` is flagged, for waits of 30 s or more; shorter waits are
+   left alone. A sub-agent running its own job in the
    foreground is not, since that is its advice.
 3. `modules.rustBuildCache.jobserver` runs one GNU make jobserver (a FIFO
    with nproc - 1 tokens, held by the `cargo-jobserver` user service) and
@@ -36,6 +37,10 @@ generation 1688, live 2026-12-18T17:11Z, checked to 2026-12-19T08:00Z) showed:
    rustc inherit it, so concurrent builds share the CPUs and a lone build
    still gets all of them. When no process has the FIFO open the service
    refills it, so tokens leaked by a killed build come back once idle.
+   Compiles that the sccache server runs get the server's own jobserver,
+   not the FIFO. Cargo still holds a token for each wrapper call, so the
+   number of concurrent compiles stays bounded, but their codegen threads
+   draw from sccache's pool.
 
 ## Alternatives rejected
 - CARGO_BUILD_JOBS = nproc / slots: slows a lone build, and misses builds
@@ -45,7 +50,9 @@ generation 1688, live 2026-12-18T17:11Z, checked to 2026-12-19T08:00Z) showed:
 - Fewer build-slot slots: lives in one repo, and misses cargo mutants.
 
 ## Consequences
-- Builds of any repo share 31 + one token per running build.
+- Builds of any repo share 31 + one token per running build. Codegen
+  threads inside sccache-served compiles are outside that count, so when
+  load runs high during concurrent builds, look at the sccache pool too.
 - If the service is down, cargo warns once that it cannot reach the
   jobserver and runs with its own -j; the FIFO is removed on stop so it can
   never serialise builds with an empty token pool.
