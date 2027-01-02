@@ -58,6 +58,8 @@ delta.
 - Prefer `regex` graders; use `llm` only for behaviour a pattern cannot see.
 - Add a `tool_used: Skill` grader so a with-arm pass that never loaded the
   skill shows up.
+- Let the prompt use tools. "No tool runs" also discourages the `Skill` call,
+  and advice in a child file needs `Read` in `allowed_tools`.
 
 `scripts/run-behaviour-evals.sh --check` validates every case offline (the
 `skills-behaviour-evals` flake check runs it). The live run spends credit, so

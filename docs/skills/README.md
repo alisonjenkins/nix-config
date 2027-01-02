@@ -53,6 +53,7 @@ history.
 | # | Decision | Status |
 |---|---|---|
 | [0001](testing/adr/0001-mutants-cap-lints-keep-linker-out-of-rustflags.md) | Choose the linker with `linker`, not rustflags, when cargo-mutants caps lints | Accepted |
+| [0002](testing/adr/0002-name-the-symptom-of-a-heavy-test-run.md) | Name the symptom of a heavy test run in the trigger text | Accepted, live check pending |
 
 ## vr-retrofit
 
