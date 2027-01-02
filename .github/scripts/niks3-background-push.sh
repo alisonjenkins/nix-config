@@ -26,8 +26,8 @@ NIKS3_GCROOT_DIR="${NIKS3_GCROOT_DIR:-/nix/var/nix/gcroots/gha}"
 _NIKS3_QUEUE_STOP="${NIKS3_QUEUE}.stop"
 _NIKS3_DRAINER_PID=""
 
-# The builder host runs the nix daemon with min-free=50G / max-free=100G, so it
-# prunes mid-build under disk pressure. `nix build --no-link` leaves no GC root,
+# The builder host collects garbage whenever /nix runs low
+# (modules/nix-store-space), also while a build runs. `nix build --no-link` leaves no GC root,
 # so freshly built outputs could be collected in the window between the build
 # finishing and the drainer pushing them — which showed up as
 # "error: path '...' is not valid" killing an entire push batch.

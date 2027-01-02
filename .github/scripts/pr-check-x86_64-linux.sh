@@ -496,6 +496,7 @@ section_hire_your_mck() { build_check skills-hire-your-mck; }
 section_hetzner_bats() { build_check hetzner-volume-verify-bats; }
 section_pr_check_bats() { build_check pr-check-bats; }
 section_try_pr_bats() { build_check try-pr-bats; }
+section_nix_store_space_bats() { build_check nix-store-space-bats; }
 # The Rust train on the bash train's own cases, and the image's entrypoint.
 section_merge_train() { build_checks merge-train-rust-bats merge-train-entrypoint-bats; }
 section_rea_ghidra() { build_check rea-ghidra; }
@@ -552,6 +553,8 @@ want "hire-your-mck skill, end to end" section_hire_your_mck \
 want "hetzner-volume-verify script tests (bats)" section_hetzner_bats touches scripts/hetzner-volume-verify/
 want "pr-check script tests (bats)" section_pr_check_bats touches .github/scripts/
 want "try-pr script tests (bats)" section_try_pr_bats touches scripts/try-pr/
+want "nix-store-space script tests (bats)" section_nix_store_space_bats \
+    touches modules/nix-store-space/ flake-modules/nix-store-space-tests.nix
 want "merge train parity and entrypoint tests (bats)" section_merge_train \
     touches pkgs/merge-train/ pkgs/merge-train-image/ home/skills/git/scripts/
 want "REA with the pinned Ghidra and JDK" section_rea_ghidra touches home/programs/rea/ pkgs/rea/

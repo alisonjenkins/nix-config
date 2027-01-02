@@ -29,6 +29,7 @@
     netboot-node = import ../modules/netboot-node;
     netboot-server = import ../modules/netboot-server;
     niks3-cache-push = import ../modules/niks3-cache-push;
+    nix-store-space = import ../modules/nix-store-space;
     nohang = import ../modules/nohang;
     llama-cpp = import ../modules/llama-cpp;
     llama-swap = import ../modules/llama-swap/nixos.nix;

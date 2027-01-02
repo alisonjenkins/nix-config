@@ -18,6 +18,7 @@ in {
       self.nixosModules.home-lan-hosts
       self.nixosModules.k8s-dns-vip
       self.nixosModules.netboot-server
+      self.nixosModules.nix-store-space
       self.nixosModules.nohang
       self.nixosModules.home-k8s-master-1-hardware
       self.nixosModules.home-k8s-master-1-disko-config
@@ -38,6 +39,10 @@ in {
           extraProtectedProcesses = [ "k3s" "containerd" ];
         };
         modules.homeLanHosts.enable = true;
+
+        # One garbage collection for all CI jobs when /nix runs low. Nix's own
+        # min-free runs one per job and holds the job up (ADR 0086).
+        modules.nixStoreSpace.enable = true;
 
         # PXE server for the RAM-only garage nodes (proxyDHCP beside the UDM).
         # Stays stopped until /var/lib/garage-netboot/k3s-token exists; see
@@ -205,8 +210,8 @@ in {
         };
 
         # GC-root drop box for the GHA runner pods. They build via the host
-        # daemon but `nix build --no-link` leaves no root, so min-free pruning
-        # below could delete a freshly built path before the workflow pushed it
+        # daemon but `nix build --no-link` leaves no root, so a garbage
+        # collection could delete a freshly built path before the workflow pushed it
         # to niks3 ("error: path '...' is not valid"). The workflow points
         # --out-link here, and a root only counts if it lives under
         # /nix/var/nix/gcroots where the HOST daemon can see it.
@@ -230,10 +235,15 @@ in {
 
         # Run the tmpfiles clean hourly rather than daily, so an expired root
         # is gone within an hour rather than lingering up to another day.
-        systemd.timers.systemd-tmpfiles-clean.timerConfig.OnUnitActiveSec = [
-          ""
-          "1h"
-        ];
+        #
+        # An empty value resets every trigger of the timer, not only its own,
+        # so the reset must come before all of them. NixOS writes the settings
+        # in alphabetical order: it belongs on OnBootSec. On OnUnitActiveSec
+        # it also dropped OnBootSec, and the timer never fired.
+        systemd.timers.systemd-tmpfiles-clean.timerConfig = {
+          OnBootSec = [ "" "15min" ];
+          OnUnitActiveSec = "1h";
+        };
 
         # Nix build scratch on its own disk (vdb, LV nix-builds on the
         # hypervisor's 2 TB NVMe; see
@@ -360,8 +370,8 @@ in {
         # hostPath-mount /nix/store + /nix/var and build via the host
         # daemon, so every desktop closure lands here. Outputs are pushed
         # to api.nixcache.org by the workflow before the pod exits, so
-        # local copies are disposable — keep retention short and let the
-        # daemon prune mid-build under disk pressure.
+        # local copies are disposable: keep retention short, and let
+        # modules.nixStoreSpace prune when the disk fills.
         nix = {
           gc = {
             dates = lib.mkForce "daily";
@@ -369,8 +379,6 @@ in {
           };
 
           settings = {
-            min-free = 50 * 1024 * 1024 * 1024;
-            max-free = 100 * 1024 * 1024 * 1024;
             auto-optimise-store = lib.mkForce true;
 
             # This node also runs the k3s control plane (apiserver + etcd),
