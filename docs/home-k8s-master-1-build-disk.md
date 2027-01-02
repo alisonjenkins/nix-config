@@ -28,6 +28,8 @@ home-kvm-hypervisor-1
 
 ## The move
 
+This section is a record of the move, made when `/nix` was still 300G. It was grown to 600G on 2027-01-02. To repeat these steps with the old 300G image, first set `nix-store.size` back to `300G` in `k8s-master-1-data-disk.nix`: the copy in step 4 needs equal sizes.
+
 master-1, and the cluster with it, is down from step 3 until step 6. Everything before step 3 runs while it is up. Run the commands on home-kvm-hypervisor-1 unless a step says otherwise.
 
 ### 1. Prepare

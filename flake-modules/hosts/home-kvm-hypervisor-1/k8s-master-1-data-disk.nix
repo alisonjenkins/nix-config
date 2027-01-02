@@ -38,7 +38,8 @@ let
       lvm_vg.k8s_master_1_data = {
         type = "lvm_vg";
         lvs = {
-          # No content: these two receive an exact copy of the old disks.
+          # No content: these two hold a copy of the old disks. nix-store
+          # was 300G then and has been grown since.
           root.size = "290G";
           nix-store.size = "600G";
           nix-builds = {
