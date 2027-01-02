@@ -30,11 +30,16 @@ removed=0
 for entry in "$root"/* "$root"/s/*; do
   [ "$entry" = "$root/s" ] && continue
   # ctime, because copied files can keep an old mtime.
-  recent=$(find "$entry" -newerct "$keep_days days ago" -print -quit)
+  if ! recent=$(find "$entry" -newerct "$keep_days days ago" -print -quit); then
+    echo "kept $entry: cannot read all of it"
+    continue
+  fi
   [ -n "$recent" ] && continue
   # Copies of Nix store paths and Go's module cache hold read-only folders.
-  find "$entry" -type d ! -perm -u=rwx -exec chmod u+rwx {} +
-  rm -rf -- "$entry"
+  if ! { find "$entry" -type d ! -perm -u=rwx -exec chmod u+rwx {} + && rm -rf -- "$entry"; }; then
+    echo "could not remove all of $entry"
+    continue
+  fi
   removed=$((removed + 1))
 done
 echo "removed $removed entries unchanged for $keep_days days from $root"

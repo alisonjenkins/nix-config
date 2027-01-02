@@ -40,6 +40,18 @@ clean() {
   [ ! -e "$root/s/one" ]
 }
 
+@test "keeps an unreadable folder and still removes the others" {
+  mkdir -p "$root/a-locked/inner" "$root/s/zz-later"
+  chmod 000 "$root/a-locked/inner"
+  sleep 0.1
+  clean 0
+  chmod 700 "$root/a-locked/inner"
+  [ -d "$root/a-locked/inner" ]
+  [ ! -e "$root/s/one" ]
+  [ ! -e "$root/s/zz-later" ]
+  [[ "$output" == *"kept $root/a-locked: cannot read all of it"* ]]
+}
+
 @test "does not follow a symlink out of the folder" {
   mkdir "$BATS_TEST_TMPDIR/outside"
   echo keep >"$BATS_TEST_TMPDIR/outside/file"
