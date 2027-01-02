@@ -53,6 +53,12 @@ in {
           text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./drive-bays.sh);
         };
 
+        diskApmScript = pkgs.writeShellApplication {
+          name = "disk-apm";
+          runtimeInputs = [ pkgs.coreutils pkgs.hdparm ];
+          text = lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile ./disk-apm.sh);
+        };
+
         # Self-healing watchdog for ghost dentries / stale mergerfs views (see
         # the media-storage-watchdog systemd unit below for the incident this
         # guards against). shellcheck-clean via writeShellApplication; every
@@ -402,40 +408,8 @@ in {
         # Put the rotational pool disks on BFQ (the 16+ HBA-passthrough SATA
         # disks are sd*; the virtio system disk vda is excluded by the sd[a-z]
         # match; rotational==1 excludes any SSD). See boot.kernelModules above.
-        #
-        # Second rule: force every disk's Advanced Power Management to level
-        # 254 (max performance, standby still permitted) and disable the ATA
-        # standby timer outright (-S 0). This is NOT a power-saving spindown —
-        # it's the opposite: several drives in this pool ship with a vendor
-        # default APM level of 128, which lets the drive aggressively
-        # load/unload (park) its heads on every few seconds of idle. Read
-        # live off the fleet (2026-09-04): the Seagate laptop/desktop drives
-        # (ST5000LM000, ST3000DM008 x2) were already at 221k-336k head-load
-        # cycles from this alone — well past what a drive this age should
-        # have racked up from actual use. -B 254 -S 0 is the standard fix:
-        # it stops the idle-unload thrashing (less mechanical wear, and
-        # marginally less power than constant park/unpark) while never
-        # letting a disk actually spin down, so NFS clients never see a
-        # spin-up stall. Two exceptions this can't reach, matched by their
-        # stable ID_SERIAL_SHORT (not the kernel name, which can reassign
-        # sdX letters across a reboot or rescan) rather than guessed at
-        # further: WD-WCAZAC311606 is sdh, a WDC WD20EARX (WD Green) with no
-        # ATA APM feature exposed at all — its head-parking comes from an
-        # internal "IntelliPark"/idle3 timer that only wdidle3/idle3-tools
-        # can reprogram, and doing that safely needs the drive quiesced
-        # first. S2RXJ9AB908545 is sdj, a Samsung HN-M101MBB that already
-        # reports APM "disabled" yet still racks up load cycles — its
-        # parking isn't APM-controlled either. Both are already flagged for
-        # replacement on other grounds (pending/reallocated sectors);
-        # revisit this with that work instead of fighting each vendor's
-        # firmware individually. The RUN target itself uses the by-id path
-        # (built from ID_SERIAL, the same value /dev/disk/by-id/ata-* is
-        # named from) rather than /dev/%k, so the command it logs and the
-        # command it runs both name the physical disk, not a reassignable
-        # kernel node.
         services.udev.extraRules = ''
           ACTION=="add|change", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ENV{DEVTYPE}=="disk", ATTR{queue/scheduler}="bfq"
-          ACTION=="add", KERNEL=="sd[a-z]*", ATTR{queue/rotational}=="1", ENV{DEVTYPE}=="disk", ENV{ID_SERIAL_SHORT}!="WD-WCAZAC311606", ENV{ID_SERIAL_SHORT}!="S2RXJ9AB908545", RUN+="${pkgs.hdparm}/bin/hdparm -q -B 254 -S 0 /dev/disk/by-id/ata-$env{ID_SERIAL}"
         '';
 
         # This VM only has 8GB RAM and has 32GB LVM swap; zram causes OOM during boot
@@ -452,6 +426,36 @@ in {
         systemd.services.smartd.serviceConfig = {
           Restart = "on-failure";
           RestartSec = "10s";
+        };
+
+        # Stops the pool disks parking their heads on every short idle. Not a udev
+        # RUN: on the boot of 2026-12-29 every one of those failed about 25 s after
+        # boot, and udev does not retry. Only the timer starts this: the disks have
+        # settled by then, and a disk that refuses cannot fail a deploy.
+        systemd.services.disk-apm = {
+          description = "Stop pool disks parking their heads on idle";
+          after = [ "scsi-rescan-and-mount.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RuntimeDirectory = "disk-apm";
+            RuntimeDirectoryPreserve = true;
+            ExecStart = lib.escapeShellArgs [
+              (lib.getExe diskApmScript)
+              # WD Green: no APM. Only idle3-tools can change its parking timer.
+              "--skip"
+              "WD-WCAZAC311606"
+              # Samsung, failing: APM is already off, and it still parks.
+              "--skip"
+              "S2RXJ9AB908545"
+            ];
+          };
+        };
+        systemd.timers.disk-apm = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnActiveSec = "5min";
+            OnUnitInactiveSec = "6h";
+          };
         };
 
         # Rescan SCSI bus after boot to detect disks the LSI controller missed,
@@ -835,7 +839,11 @@ in {
               mail.enable = true;
               wall.enable = true;
             };
-            defaults.monitored = "-a -o on -s (S/../.././02|L/../../6/03)";
+            # Short test daily at 02:00. Long test monthly, as each one reads the
+            # whole disk. ":036" starts each disk 36 h after the one before, from
+            # the 1st at 03:00, so the biggest disk (31 h) ends before the next
+            # starts. That spreads 19 disks over 27 days.
+            defaults.monitored = "-a -o on -s (S/../.././02|L/../01/./03:036)";
           };
 
           # NFS Server - runs alongside Samba for performance comparison
@@ -1022,11 +1030,17 @@ in {
               lib.strings.hasPrefix "/media/parity" mountPoint
             ) config.fileSystems;
 
-            # Data disks only. The parity disk is full to within a few GiB by the
-            # parity file itself, so a content file (3.6 GB, rewritten via a temp
-            # copy) there ran out of space and failed every sync; each data disk
-            # already holds its own copy.
-            contentFilesOpt = lib.lists.map (item: "${item}/snapraid.content") (builtins.attrNames dataDisks);
+            # Every sync rewrites every copy (about 4 GB each), so keep four, not
+            # one per disk. SnapRAID needs at least one more copy than it has
+            # parity files: two here. These disks reported no reallocated, pending
+            # or uncorrectable sectors on 2027-01-01.
+            contentCopyDisks = [
+              "ata-TOSHIBA_MG08ACA16TE_7190A01VFVGG-part1"
+              "ata-TOSHIBA_MG08ACA16TE_71W0A3GYFWTG-part1"
+              "ata-TOSHIBA_MN10ADA10TS_Z5S2A05QFNGL-part1"
+              "ata-ST6000DM003-2CY186_ZCT2D6JS-part1"
+            ];
+            contentFilesOpt = map (disk: "/media/disks/${disk}/snapraid.content") contentCopyDisks;
             parityFilesOpt = lib.lists.map (item: "${item}/snapraid.parity") (builtins.attrNames parityDisks);
 
             dataDisksOpt = builtins.map (mountPoint:
@@ -1049,9 +1063,36 @@ in {
             # qBittorrent's incomplete-download dir (download-server-1 TempPath).
             # Partial files change constantly and hold 1.7 TB on the two 16 TB
             # disks that size the parity file; they are re-fetched on failure.
-            exclude = [ "/downloads/downloading/" ];
+            exclude = [
+              "/downloads/downloading/"
+              # SnapRAID only skips the content files it is configured with. The
+              # other disks still hold an old copy, which would be synced as data.
+              "/snapraid.content*"
+              # 1.7 TB of old copies on the 6 TB Seagate, kept out of parity. Drop
+              # this line once the folder is deleted.
+              "/old-copies-ZCT2D6JS-2026-12-27/"
+            ];
           };
         };
+
+        assertions = lib.mkIf config.services.snapraid.enable (let
+          copyDirs = map builtins.dirOf config.services.snapraid.contentFiles;
+          dataDirs = builtins.attrValues config.services.snapraid.dataDisks;
+          strayDirs = lib.subtractLists dataDirs copyDirs;
+        in [
+          {
+            assertion = builtins.length (lib.unique copyDirs) >= 2;
+            message = "SnapRAID content files must be on at least 2 different disks; got: ${toString copyDirs}";
+          }
+          {
+            assertion = lib.allUnique copyDirs;
+            message = "SnapRAID content files must each be on a different disk; got: ${toString copyDirs}";
+          }
+          {
+            assertion = strayDirs == [ ];
+            message = "SnapRAID content files must be on configured data disks; not one: ${toString strayDirs}";
+          }
+        ]);
 
         # Defer the daily SnapRAID sync AND scrub while the array is busy (heavy
         # NFS downloads / Jellyfin scans saturate the spinning disks, and parity
